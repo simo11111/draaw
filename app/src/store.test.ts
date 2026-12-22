@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeCloudProfile, mergeCloudSettings, type PlayerProfile, type UserSettings } from './store';
+import { dedupeFriends, mergeCloudProfile, mergeCloudSettings, type Friend, type PlayerProfile, type UserSettings } from './store';
 import type { CloudProfile, CloudSettings } from './lib/supabase';
 
 const localProfile: PlayerProfile = {
@@ -80,10 +80,31 @@ describe('cloud profile mapping', () => {
   });
 });
 
+describe('friend list dedupe', () => {
+  const base: Friend = { id: 'cloud-1', userId: 'u1', username: 'amine', displayName: 'Amine', avatar: 'owl', level: 3, online: false, status: 'Online', country: 'FR' };
+  const optimistic: Friend = { id: 'f_req1', username: 'amine', displayName: 'Amine', avatar: 'blob', level: 1, online: true, status: 'Just added', country: '—' };
+
+  it('keeps one card per person and merges the online state', () => {
+    const result = dedupeFriends([optimistic, base]);
+    expect(result).toHaveLength(1);
+    expect(result[0].userId).toBe('u1');
+    expect(result[0].id).toBe('cloud-1');
+    expect(result[0].online).toBe(true);
+    expect(result[0].level).toBe(3);
+    expect(result[0].status).toBe('Online');
+  });
+
+  it('leaves genuinely different friends alone', () => {
+    const other: Friend = { ...base, id: 'cloud-2', userId: 'u2', username: 'sara', displayName: 'Sara' };
+    expect(dedupeFriends([base, other])).toHaveLength(2);
+  });
+});
+
 describe('cloud settings mapping', () => {
   const localSettings: UserSettings = {
     language: 'en',
     sound: true,
+    soundVolumes: { game: 0.8, social: 0.6, tools: 0.5 },
     music: true,
     notifications: true,
     reducedMotion: false,
@@ -104,6 +125,7 @@ describe('cloud settings mapping', () => {
     expect(mergeCloudSettings(localSettings, cloudSettings)).toEqual({
       language: 'ar',
       sound: false,
+      soundVolumes: { game: 0.8, social: 0.6, tools: 0.5 },
       music: false,
       notifications: false,
       reducedMotion: true,

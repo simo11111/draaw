@@ -10,6 +10,7 @@
 - [ ] Set Worker secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`).
 - [x] Created Cloudflare Pages project `mimo-draw` connected to `simo11111/draaw` (build triggered by this commit).
 - [ ] Apply `supabase/migrations/0005_room_invites.sql` in the Supabase SQL editor (needed for friend room invitations; the live check reports it as the only failing table).
+- [ ] Apply `supabase/migrations/0006_editable_username.sql` in the Supabase SQL editor (needed to change usernames on cloud accounts; the UI explains this until it runs).
 - [ ] Promote your first admin account from the Supabase SQL editor.
 - [ ] Two-device test over the internet: register both players, join by link, draw, guess, reconnect, verify the saved match.
 - [ ] Invite between two real accounts after 0005 is applied (friend request, accept, invite from a room, join by invite).
@@ -42,7 +43,20 @@
 - [x] Synthesized game sounds with a mute toggle tied to the sound setting.
 - [x] Live lobby WebSocket so closed rooms disappear immediately (Durable Object hibernation API + local server).
 
+## Done in the Supabase connection and live fixes pass (2026-12-23)
+
+- [x] Session expiry: expired/unrefreshable sessions sign out and return to the login screen with a clear message (verified by expiring the token in the browser).
+- [x] One-second refresh for friends, requests and invites (and room-list fallback) with change detection, so nothing flickers or loses focus; chat no longer jumps when the reader scrolled up.
+- [x] Duplicate friend cards deduplicated by user id and username, including the optimistic "Just added" entry.
+- [x] Editable username from Settings and the profile editor, with validation, availability check and friendly errors (cloud save needs migration 0006).
+- [x] Drawer chat: the drawer gets a chat-only field and the server masks the secret word if the drawer types it.
+- [x] Sixteen distinct synthesized sounds, three volume groups with sliders, mute silence and first-tap audio unlock.
+- [x] Live indicators: connection badges, online dots, drawing-now pulse, live counts, animated chat/invites/scores.
+- [x] TypeScript, 71 tests and the production build pass; the expired-session and drawer-chat flows were checked in a real browser.
+
 ## Still blocked on credentials
+
+- [ ] Apply `0005_room_invites.sql` and `0006_editable_username.sql` to the live Supabase project. No management credential (service-role key, database password or CLI login) is available in this session; the publishable key cannot run DDL.
 
 - [ ] Apply `0005_room_invites.sql` to the live Supabase project. It could not be applied from this workspace: there is no database password, service-role key or Supabase CLI session here, and the publishable key cannot run DDL. Run it once in the Supabase SQL editor (it is idempotent).
 - [ ] Enable Google and Facebook providers in the Supabase dashboard before the OAuth buttons can complete a sign-in.

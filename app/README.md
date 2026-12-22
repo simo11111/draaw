@@ -69,7 +69,7 @@ VITE_WEBSOCKET_URL=
 
 This workspace is already connected to the MIMO DRAW Supabase project through the gitignored `app/.env`; the Cloudflare URLs are still empty. Nothing is faked: when a value is missing, the app says so and stays in local demo mode. `src/config.ts` reports exactly which values are needed and what each one unlocks, and refuses a server-secret Supabase key in the browser. Server-side secrets (service-role key, admin token) go in `server/.dev.vars` locally or Cloudflare Worker secrets in production - never in a `VITE_` variable.
 
-The database setup is in [supabase/migrations/](supabase/migrations/), explained in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): `0001_init.sql`, `0002_match_results.sql`, `0003_social_hardening.sql`, `0004_fix_match_rls.sql` and `0005_room_invites.sql`. The first four are applied to the live project; `0005` (friend room invitations) is prepared and must be applied before invites work online. The verified connection status is tracked in [docs/SUPABASE_CONNECTION.md](docs/SUPABASE_CONNECTION.md).
+The database setup is in [supabase/migrations/](supabase/migrations/), explained in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): `0001_init.sql`, `0002_match_results.sql`, `0003_social_hardening.sql`, `0004_fix_match_rls.sql`, `0005_room_invites.sql` and `0006_editable_username.sql`. The first four are applied to the live project; `0005` (friend room invitations) and `0006` (editable username) are prepared and must be applied before those features work online. The verified connection status is tracked in [docs/SUPABASE_CONNECTION.md](docs/SUPABASE_CONNECTION.md).
 
 ## Scripts
 

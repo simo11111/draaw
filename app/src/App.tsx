@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
 import { Button, Icon, ToastViewport } from './components/ui';
+import { playSound } from './lib/audio';
 import { Landing } from './pages/Landing';
 import { Lobby } from './pages/Lobby';
 import { CreateRoom } from './pages/CreateRoom';
@@ -21,9 +23,21 @@ import { isSupabaseConfigured } from './config';
 function Screens() {
   const path = useRoute();
   const { page, param } = matchRoute(path);
-  const { toasts, cloudUser, isGuest, roomInvites, joinInvite, dismissInvite } = useApp();
+  const { toasts, cloudUser, isGuest, roomInvites, joinInvite, dismissInvite, settings } = useApp();
   const immersive = page === 'room' || page === 'blocked';
   const latestInvite = roomInvites[0];
+  const playedInvites = useRef<Set<string>>(new Set());
+
+  // A soft chime once per newly received invitation, never a replay loop.
+  useEffect(() => {
+    let fresh = false;
+    for (const invite of roomInvites) {
+      if (playedInvites.current.has(invite.id)) continue;
+      playedInvites.current.add(invite.id);
+      fresh = true;
+    }
+    if (fresh) playSound('invite', settings.sound, settings.soundVolumes);
+  }, [roomInvites, settings.sound, settings.soundVolumes]);
 
   // The login screen is the first thing a visitor sees. Confirmation links
   // and the archived Cloudflare capture page stay reachable without it.

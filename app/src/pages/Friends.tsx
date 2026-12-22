@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useApp } from '../store';
+import { dedupeFriends, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, EmptyState, Icon, LevelBadge, Modal } from '../components/ui';
+import { Avatar, Badge, Button, Card, ConnectionBadge, EmptyState, Icon, LevelBadge, Modal } from '../components/ui';
 import { LADDER } from '../data/demo';
 import { isSupabaseConfigured } from '../config';
 import { searchCloudProfiles, type CloudPublicProfile } from '../lib/supabase';
@@ -16,7 +16,7 @@ interface SearchPlayer {
 }
 
 export function Friends() {
-  const { friends, requests, roomInvites, joinInvite, dismissInvite, sendRoomInvite, profile, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, toast, go, tr, recentRoomCodes } = useApp();
+  const { friends, requests, roomInvites, roomInvitesError, joinInvite, dismissInvite, sendRoomInvite, profile, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, toast, go, tr, recentRoomCodes, cloudUser } = useApp();
   const [tab, setTab] = useState<'friends' | 'requests'>('friends');
   const [search, setSearch] = useState('');
   const [onlineOnly, setOnlineOnly] = useState(false);
@@ -26,7 +26,8 @@ export function Friends() {
 
   const incoming = requests.filter((request) => request.direction === 'in');
   const outgoing = requests.filter((request) => request.direction === 'out');
-  const visibleFriends = friends.filter((friend) => (!onlineOnly || friend.online));
+  const uniqueFriends = dedupeFriends(friends);
+  const visibleFriends = uniqueFriends.filter((friend) => (!onlineOnly || friend.online));
 
   useEffect(() => {
     const term = search.trim();
@@ -87,7 +88,12 @@ export function Friends() {
         kicker={tr('Your circle', 'Votre cercle', 'دائرتك')}
         title={tr('Friends', 'Amis', 'الأصدقاء')}
         subtitle={tr('Good games are better with someone to blame for the impossible words.', 'Les bons jeux sont meilleurs avec quelqu’un à blâmer pour les mots impossibles.', 'الألعاب الجيدة أفضل مع صديق تلومه على الكلمات المستحيلة.')}
-        action={<Badge tone="success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> {friends.filter((f) => f.online).length} {tr('online', 'en ligne', 'متصل')}</Badge>}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <ConnectionBadge status={cloudUser ? 'live' : 'practice'} />
+            <Badge tone="success"><span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse-soft" /> {uniqueFriends.filter((f) => f.online).length} {tr('online', 'en ligne', 'متصل')}</Badge>
+          </div>
+        }
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -118,7 +124,7 @@ export function Friends() {
           ) : (
             <div className="divide-y divide-line/40">
               {results.map((player) => {
-                const isFriend = friends.some((friend) => friend.username === player.username);
+                const isFriend = uniqueFriends.some((friend) => friend.username === player.username);
                 const incoming = requests.find((request) => request.username === player.username && request.direction === 'in');
                 const isPending = requests.some((request) => request.username === player.username);
                 return (
@@ -162,6 +168,17 @@ export function Friends() {
         </Card>
       )}
 
+      {roomInvitesError && roomInvites.length === 0 && (
+        <Card className="mb-5 flex items-start gap-2 border-gold/30 bg-gold/5 px-4 py-3 text-[11px] leading-relaxed text-gold">
+          <Icon name="alert" size={13} className="mt-0.5 shrink-0" />
+          {tr(
+            'Room invitations are waiting for a database update. Invites start working once the room_invites table is applied.',
+            'Les invitations attendent une mise à jour de la base. Elles fonctionneront dès que la table room_invites sera appliquée.',
+            'دعوات الغرف تنتظر تحديث قاعدة البيانات. ستعمل بعد إضافة جدول room_invites.',
+          )}
+        </Card>
+      )}
+
       {roomInvites.length > 0 && (
         <Card className="mb-5 overflow-hidden border-accent/30">
           <div className="flex items-center justify-between border-b border-line/60 bg-accent/5 px-4 py-2.5">
@@ -170,7 +187,7 @@ export function Friends() {
           </div>
           <div className="divide-y divide-line/40">
             {roomInvites.map((roomInvite) => (
-              <div key={roomInvite.id} className="flex items-center gap-3 px-4 py-3">
+              <div key={roomInvite.id} className="animate-message-in flex items-center gap-3 px-4 py-3">
                 <Avatar seed={roomInvite.senderAvatar} name={roomInvite.senderName} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-cream">
@@ -208,7 +225,7 @@ export function Friends() {
       {tab === 'friends' ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visibleFriends.map((friend) => (
-            <Card key={friend.id} className="group p-4 transition hover:border-accent/40">
+            <Card key={friend.id} className="group animate-message-in p-4 transition hover:border-accent/40">
               <div className="flex items-start gap-3">
                 <div className="relative">
                   <Avatar seed={friend.avatar} name={friend.displayName} size={48} frame={friend.online ? 'crimson' : 'none'} />
@@ -244,7 +261,7 @@ export function Friends() {
             </div>
             <div className="divide-y divide-line/40">
               {incoming.map((request) => (
-                <div key={request.id} className="flex items-center gap-2.5 p-3">
+                <div key={request.id} className="animate-message-in flex items-center gap-2.5 p-3">
                   <Avatar seed={request.avatar} name={request.displayName} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5"><span className="truncate text-xs font-semibold">{request.displayName}</span><LevelBadge level={request.level} size="sm" /></div>

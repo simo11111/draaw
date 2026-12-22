@@ -4,7 +4,8 @@ import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Progress, Segmented, Select, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
 import { isSupabaseConfigured } from '../config';
-import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset, signOutCloud } from '../lib/supabase';
+import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset } from '../lib/supabase';
+import { SOUND_GROUPS, playSound } from '../lib/audio';
 import { flagEmoji } from '../lib/format';
 
 const SECTIONS = [
@@ -44,8 +45,11 @@ function AccountConnection() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { profile, cloudUser, updateProfile, toast } = useApp();
+  const { profile, cloudUser, updateProfile, changeUsername, toast, signOut } = useApp();
   const [username, setUsername] = useState(profile.username);
+  const [newUsername, setNewUsername] = useState(profile.username);
+  const [usernameBusy, setUsernameBusy] = useState(false);
+  const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
 
   if (!supabase) {
     return (
@@ -99,6 +103,16 @@ function AccountConnection() {
       setMessage(result.error ?? 'Password updated.');
       if (!result.error) setPassword('');
     };
+    const saveUsername = async (event: React.FormEvent) => {
+      event.preventDefault();
+      if (usernameBusy) return;
+      setUsernameBusy(true);
+      setUsernameMessage(null);
+      const error = await changeUsername(newUsername);
+      setUsernameBusy(false);
+      setUsernameMessage(error ?? 'Username updated everywhere.');
+      if (!error) toast('Username updated', 'success');
+    };
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5">
@@ -107,7 +121,7 @@ function AccountConnection() {
             <span className="text-success">Signed in</span>
             <span className="text-muted">{cloudUser.email ?? cloudUser.id}</span>
           </div>
-          <Button type="button" size="sm" variant="ghost" icon="logout" onClick={() => { void signOutCloud(); }}>Sign out</Button>
+          <Button type="button" size="sm" variant="ghost" icon="logout" onClick={signOut}>Sign out</Button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -131,6 +145,31 @@ function AccountConnection() {
             <Button type="submit" size="sm" variant="secondary" icon="lock" disabled={busy}>Update password</Button>
           </form>
         </div>
+        <form onSubmit={saveUsername} className="mt-4 rounded-xl border border-line/60 bg-ink-2/40 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold text-cream">Username</div>
+              <div className="text-[10px] text-muted">Your public handle. Rooms, friends and your profile use it.</div>
+            </div>
+            <Badge tone="neutral">@{profile.username}</Badge>
+          </div>
+          <div className="mt-2 flex flex-wrap items-start gap-2">
+            <div className="min-w-[180px] flex-1">
+              <Input
+                label="New username"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20))}
+                minLength={3}
+                maxLength={20}
+                hint="3-20 characters: a-z, 0-9 and _"
+              />
+            </div>
+            <Button type="submit" size="sm" variant="secondary" icon="edit" disabled={usernameBusy || newUsername === profile.username}>
+              {usernameBusy ? 'Saving…' : 'Save username'}
+            </Button>
+          </div>
+          {usernameMessage && <p className="mt-1.5 text-[10px] text-muted">{usernameMessage}</p>}
+        </form>
         {message && <p className="text-[11px] text-muted">{message}</p>}
       </div>
     );
@@ -263,6 +302,41 @@ export function Settings() {
             <Toggle checked={settings.sound} onChange={(sound) => updateSettings({ sound })} label="Sound effects" description="Guesses, countdown ticks, reactions and medal unlocks" />
             <div className="my-2 border-t border-line/50" />
             <Toggle checked={settings.music} onChange={(music) => updateSettings({ music })} label="Background music" description="A soft crimson lounge loop while you browse the lobby" />
+            <div className="mt-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Effect volume by group</span>
+                {!settings.sound && <Badge tone="danger">muted</Badge>}
+              </div>
+              {SOUND_GROUPS.map((group) => {
+                const volume = settings.soundVolumes[group.id] ?? 0;
+                const testSound = group.id === 'game' ? 'correct' : group.id === 'social' ? 'invite' : 'fill';
+                return (
+                  <div key={group.id} className={`rounded-xl border border-line/60 bg-ink-2/40 p-3 ${settings.sound ? '' : 'opacity-60'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[11px] font-semibold text-cream">{group.label}</div>
+                        <div className="text-[10px] text-muted">{group.description}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] tabular-nums text-muted">{Math.round(volume * 100)}%</span>
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => playSound(testSound, settings.sound, settings.soundVolumes)}>Test</Button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(volume * 100)}
+                      onChange={(event) => updateSettings({ soundVolumes: { ...settings.soundVolumes, [group.id]: Number(event.target.value) / 100 } })}
+                      className="mt-2 h-1.5 w-full cursor-pointer accent-[#E54858]"
+                      aria-label={`${group.label} volume`}
+                    />
+                  </div>
+                );
+              })}
+              <p className="text-[10px] text-muted">The mute toggle above silences every group. Audio starts after your first tap, as browsers require.</p>
+            </div>
           </SectionCard>
 
           <SectionCard id="notifications" title={tr('Notifications', 'Notifications', 'الإشعارات')} subtitle="What MIMO DRAW tells you about" icon="bell">

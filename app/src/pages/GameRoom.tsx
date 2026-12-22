@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
-import { useRoomSession } from '../game/useRoomSession';
+import { useRoomSession, type SessionStatus } from '../game/useRoomSession';
 import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
-import { Avatar, Badge, Button, Card, Chip, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select } from '../components/ui';
 import { RoomDoodle, LoadingMark } from '../components/Art';
 import { navigate } from '../router';
 import { RANK_TIERS } from '../store';
@@ -52,12 +52,13 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
       type="button"
       onClick={onOpenActions}
       disabled={!onOpenActions}
-      className={`group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start transition enabled:hover:bg-white/[0.06] disabled:cursor-default ${!player.connected ? 'opacity-45' : ''}`}
+      className={`group animate-message-in flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start transition enabled:hover:bg-white/[0.06] disabled:cursor-default ${!player.connected ? 'opacity-45' : ''}`}
       aria-label={onOpenActions ? `Player actions for ${player.name}` : undefined}
     >
       <div className="relative shrink-0">
         <Avatar seed={player.avatar} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
-        {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white"><Icon name="pencil" size={9} /></span>}
+        <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? 'online' : 'offline'} />
+        {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white animate-pulse-soft"><Icon name="pencil" size={9} /></span>}
         {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
       </div>
       <div className="min-w-0 flex-1">
@@ -69,7 +70,7 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
         </div>
         {!compact && <div className="text-[10px] text-muted">{isDrawer ? 'drawing now' : guessed ? 'guessed it' : player.connected ? 'ready' : 'disconnected'}</div>}
       </div>
-      <span className="font-display text-xs font-bold text-cream">{player.score}</span>
+      <span key={player.score} className="animate-score-pop font-display text-xs font-bold text-cream">{player.score}</span>
       {onOpenActions && <Icon name="chevronRight" size={12} className="shrink-0 text-muted/50 transition group-hover:text-cream rtl:rotate-180" />}
     </button>
   );
@@ -77,23 +78,23 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
 
 function MessageLine({ message }: { message: ChatMessage }) {
   if (message.kind === 'join' || message.kind === 'leave' || message.kind === 'reaction') return null;
-  if (message.kind === 'system') return <div className="py-1 text-center text-[10px] text-muted/80">{message.text}</div>;
+  if (message.kind === 'system') return <div className="animate-message-in py-1 text-center text-[10px] text-muted/80">{message.text}</div>;
   if (message.kind === 'correct') {
     return (
-      <div className="flex items-center gap-1.5 py-0.5 text-[11px] font-semibold text-success">
+      <div className="animate-message-in flex items-center gap-1.5 py-0.5 text-[11px] font-semibold text-success">
         <Icon name="check" size={11} /> {message.text}
       </div>
     );
   }
   if (message.kind === 'close') {
     return (
-      <div className="flex items-center gap-1.5 py-0.5 text-[11px] font-medium text-gold">
+      <div className="animate-message-in flex items-center gap-1.5 py-0.5 text-[11px] font-medium text-gold">
         <Icon name="sparkles" size={11} /> {message.text}
       </div>
     );
   }
   return (
-    <div className="flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
+    <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
       <span className="shrink-0 font-semibold text-accent/90">{message.name}</span>
       <span className="min-w-0 break-words text-cream/85">{message.text}</span>
     </div>
@@ -108,6 +109,8 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
 }) {
   const [text, setText] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
   const me = room.players.find((player) => player.id === myId);
   const isDrawer = room.drawerId === myId;
   const guessed = me?.guessed ?? false;
@@ -115,7 +118,8 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
   const canGuess = drawing && !isDrawer && !guessed;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
+    const list = listRef.current;
+    if (list && stickToBottomRef.current) list.scrollTop = list.scrollHeight;
   }, [room.messages.length]);
 
   const submit = (event: React.FormEvent) => {
@@ -131,8 +135,18 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> chat</span>
+        {isDrawer && drawing && (
+          <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-ink-2/70 px-1.5 py-0.5 text-[9px] text-muted"><Icon name="pencil" size={9} className="text-accent" /> drawer chat</span>
+        )}
       </div>
-      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+      <div
+        ref={listRef}
+        onScroll={() => {
+          const list = listRef.current;
+          if (list) stickToBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+        }}
+        className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2"
+      >
         {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? 'Chat with your guessers while you draw.' : 'Be the first to guess!') : 'Say hi to the room.'}</p>}
         {room.messages.slice(-60).map((message) => <MessageLine key={message.id} message={message} />)}
         <div ref={bottomRef} />
@@ -142,9 +156,9 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
           value={text}
           onChange={(event) => setText(event.target.value)}
           maxLength={140}
-          placeholder={canGuess ? 'Type your guess…' : 'Say something…'}
+          placeholder={canGuess ? 'Type your guess…' : isDrawer ? 'Chat with players…' : 'Say something…'}
           className={`h-9 min-w-0 flex-1 rounded-lg border bg-ink-2 px-3 text-xs text-cream placeholder:text-muted/50 focus:outline-none ${canGuess ? 'border-accent/40 focus:border-accent' : 'border-line focus:border-accent/50'}`}
-          aria-label={canGuess ? 'Your guess' : 'Chat message'}
+          aria-label={canGuess ? 'Your guess' : isDrawer ? 'Drawer chat message' : 'Chat message'}
           disabled={room.phase === 'gameEnd'}
         />
         <button type="submit" className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label="Send">
@@ -554,48 +568,71 @@ export function GameRoom({ code }: { code: string }) {
   }, [room?.drawerId, room?.turnsPlayed]);
 
   // ------------------------------------------------------------ sound effects
-  const audioReadyRef = useRef(false);
+  const volumes = settings.soundVolumes;
   const lastMessageRef = useRef<string | null>(null);
   useEffect(() => {
     const messages = room?.messages;
-    if (!messages) return;
-    const last = messages[messages.length - 1];
-    if (!audioReadyRef.current) {
-      audioReadyRef.current = true;
-      lastMessageRef.current = last?.id ?? null;
+    if (!messages?.length) return;
+    const lastKnown = lastMessageRef.current;
+    if (lastKnown === null) {
+      lastMessageRef.current = messages[messages.length - 1].id;
       return;
     }
-    if (!last || last.id === lastMessageRef.current) return;
-    lastMessageRef.current = last.id;
-    if (last.kind === 'join') playSound('join', settings.sound);
-    else if (last.kind === 'correct') playSound('correct', settings.sound);
-    else if (
-      last.kind === 'chat' &&
-      last.playerId === session.myId &&
-      room?.phase === 'drawing' &&
-      !room.players.find((player) => player.id === session.myId)?.guessed
-    ) {
-      playSound('wrong', settings.sound);
+    const index = messages.findIndex((message) => message.id === lastKnown);
+    const fresh = index === -1 ? messages.slice(-1) : messages.slice(index + 1);
+    if (!fresh.length) return;
+    lastMessageRef.current = fresh[fresh.length - 1].id;
+    const me = room?.players.find((player) => player.id === session.myId);
+    const isDrawerNow = room?.drawerId === session.myId;
+    for (const message of fresh.slice(-4)) {
+      if (message.kind === 'join') playSound('join', settings.sound, volumes);
+      else if (message.kind === 'leave') playSound('leave', settings.sound, volumes);
+      else if (message.kind === 'correct') playSound('correct', settings.sound, volumes);
+      else if (message.kind === 'close') playSound('close', settings.sound, volumes);
+      else if (message.kind === 'chat') {
+        const mine = message.playerId === session.myId;
+        const myWrongGuess = mine && room?.phase === 'drawing' && !isDrawerNow && !me?.guessed;
+        if (myWrongGuess) playSound('wrong', settings.sound, volumes);
+        else if (!mine) playSound('chat', settings.sound, volumes);
+      }
     }
-  }, [room?.messages, room?.phase, session.myId, settings.sound]);
+  }, [room?.messages, room?.phase, room?.drawerId, room?.players, session.myId, settings.sound, volumes]);
 
   const lastPhaseRef = useRef<string | null>(null);
+  const lastDrawerRef = useRef<string | null>(null);
   useEffect(() => {
-    const phase = room?.phase;
-    if (!phase) return;
+    const phaseNow = room?.phase;
+    if (!phaseNow) return;
     const previous = lastPhaseRef.current;
-    lastPhaseRef.current = phase;
-    if (!previous || previous === phase) return;
-    if (phase === 'roundEnd') playSound('roundEnd', settings.sound);
-    else if (phase === 'gameEnd') playSound('gameEnd', settings.sound);
-  }, [room?.phase, settings.sound]);
+    lastPhaseRef.current = phaseNow;
+    if (previous && previous !== phaseNow) {
+      if (phaseNow === 'drawing') playSound('roundStart', settings.sound, volumes);
+      else if (phaseNow === 'roundEnd') playSound('roundEnd', settings.sound, volumes);
+      else if (phaseNow === 'gameEnd') {
+        const place = (room?.ranking.findIndex((player) => player.id === session.myId) ?? -1) + 1;
+        playSound(place === 1 ? 'gameWin' : 'gameLose', settings.sound, volumes);
+      }
+    }
+    const drawerNow = room?.drawerId ?? null;
+    if (lastDrawerRef.current && drawerNow && drawerNow !== lastDrawerRef.current && phaseNow !== 'lobby') {
+      playSound('turnChange', settings.sound, volumes);
+    }
+    lastDrawerRef.current = drawerNow;
+  }, [room?.phase, room?.drawerId, room?.ranking, session.myId, settings.sound, volumes]);
 
   const timeLeft = room?.timeLeft ?? 0;
   const phase = room?.phase;
+  const lastTickRef = useRef<number | null>(null);
   useEffect(() => {
-    if (phase !== 'drawing') return;
-    if (timeLeft > 0 && timeLeft <= 10) playSound('warning', settings.sound);
-  }, [timeLeft, phase, settings.sound]);
+    if (phase !== 'drawing') {
+      lastTickRef.current = null;
+      return;
+    }
+    if (timeLeft > 0 && timeLeft <= 10 && lastTickRef.current !== timeLeft) {
+      lastTickRef.current = timeLeft;
+      playSound('tick', settings.sound, volumes);
+    }
+  }, [timeLeft, phase, settings.sound, volumes]);
 
   const invite = room ? roomInvite(room.code) : '';
   const share = async () => {
@@ -610,7 +647,10 @@ export function GameRoom({ code }: { code: string }) {
     if (await copyText(invite)) toast('Invite link copied', 'success');
   };
 
-  const handleBegin = (stroke: StrokeStart) => session.beginStroke(stroke);
+  const handleBegin = (stroke: StrokeStart) => {
+    if (stroke.tool === 'fill') playSound('fill', settings.sound, volumes);
+    session.beginStroke(stroke);
+  };
 
   const submitPlayerReport = async () => {
     if (!reportTarget) return;
@@ -763,7 +803,7 @@ export function GameRoom({ code }: { code: string }) {
   if (room.phase === 'lobby') {
     return (
       <div>
-        <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} />
+        <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} status={session.status} />
         <RoomLobby room={room} session={session} onOpenPlayer={setActionTarget} />
         {actionModal}
       </div>
@@ -775,7 +815,7 @@ export function GameRoom({ code }: { code: string }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} />
+      <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} status={session.status} />
 
       <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
         <div className="flex min-w-0 flex-col gap-3">
@@ -881,8 +921,8 @@ export function GameRoom({ code }: { code: string }) {
                 setColor={setColor}
                 width={width}
                 setWidth={setWidth}
-                onUndo={session.undo}
-                onClear={session.clear}
+                onUndo={() => { playSound('undo', settings.sound, volumes); session.undo(); }}
+                onClear={() => { playSound('clear', settings.sound, volumes); session.clear(); }}
                 onSkip={session.skipTurn}
               />
             )}
@@ -948,8 +988,10 @@ export function GameRoom({ code }: { code: string }) {
   );
 }
 
-function RoomTopBar({ room, onShare, soundOn, onToggleSound }: { room: RoomView; onShare: () => void; soundOn: boolean; onToggleSound: () => void }) {
+function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: RoomView; onShare: () => void; soundOn: boolean; onToggleSound: () => void; status: SessionStatus }) {
   const { tr, toast } = useApp();
+  const connection =
+    status === 'open' ? 'live' : status === 'local' ? 'practice' : status === 'connecting' || status === 'reconnecting' ? 'reconnecting' : 'offline';
   const copyCode = async () => {
     if (await copyText(room.code)) toast('Room code copied', 'success');
     else toast('Could not copy the code', 'error');
@@ -966,6 +1008,7 @@ function RoomTopBar({ room, onShare, soundOn, onToggleSound }: { room: RoomView;
               <button onClick={copyCode} className="font-mono tracking-widest transition hover:text-cream" title="Copy room code" aria-label="Copy room code">{room.code} ⧉</button>
               <span className="hidden sm:inline">·</span>
               <span className="hidden items-center gap-0.5 sm:inline-flex"><Icon name="users" size={8} /> {room.players.length}</span>
+              <ConnectionBadge status={connection} className="ms-1" />
             </div>
           </div>
         </div>

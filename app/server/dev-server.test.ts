@@ -148,6 +148,40 @@ describe('multiplayer room over WebSockets', () => {
     b.close();
   }, 15_000);
 
+  it('masks the secret word when the drawer chats it over the socket', async () => {
+    const code = 'CHAT01';
+    const a = await TestClient.connect(server.port, code);
+    const b = await TestClient.connect(server.port, code);
+
+    a.send({ t: 'join', code, playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Chat guard', pointsGoal: 300, roundSeconds: 60, language: 'en', maxPlayers: 8 } });
+    await a.waitFor((m) => m.t === 'welcome');
+    b.send({ t: 'join', code, playerId: 'player_B', name: 'Bob', avatar: 'owl' });
+    await b.waitFor((m) => m.t === 'welcome');
+
+    a.send({ t: 'start' });
+    const choosingA = await a.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing');
+    const choosingB = await b.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing');
+    if (choosingA.t !== 'state' || choosingB.t !== 'state') throw new Error('expected choosing state');
+    const drawerIsA = choosingA.room.drawerId === 'player_A';
+    const drawer = drawerIsA ? a : b;
+    const watcher = drawerIsA ? b : a;
+    const word = String((drawerIsA ? choosingA : choosingB).room.wordChoices?.[0] ?? '');
+    expect(word.length).toBeGreaterThan(0);
+
+    drawer.send({ t: 'choose', word });
+    await drawer.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing');
+    await watcher.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing');
+
+    drawer.send({ t: 'chat', text: `the answer is ${word}` });
+    const masked = await watcher.waitFor((m) => m.t === 'chat' && m.message.kind === 'chat');
+    if (masked.t !== 'chat') throw new Error('expected chat');
+    expect(masked.message.text.toLowerCase()).not.toContain(word.toLowerCase());
+    expect(masked.message.text).toContain('•');
+
+    a.close();
+    b.close();
+  }, 15_000);
+
   it('rotates turns and finishes a two-client match', async () => {
     const a = await TestClient.connect(server.port, 'FULL01');
     const b = await TestClient.connect(server.port, 'FULL01');

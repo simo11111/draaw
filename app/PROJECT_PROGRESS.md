@@ -1,6 +1,6 @@
 # MIMO DRAW - Project progress
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 **Overall status:** playable MVP complete and production integrations implemented in code. Frontend, authoritative game engine, room server (Cloudflare Durable Object + local dev server), Supabase schema and Worker APIs are in place. The frontend is connected to the MIMO DRAW Supabase project with its publishable key (gitignored `app/.env`). Migrations `0001`-`0004` are applied; `0005` (friend room invitations) is prepared. The live schema check reports 40 passed, 1 failed (only the not-yet-applied `room_invites` table) and 7 skipped for lack of a confirmed test account or service-role key. The Cloudflare Worker is not deployed from this workspace (no Cloudflare login session here).
 
@@ -133,15 +133,26 @@ Last updated: 2026-12-22
 - **Audio**: synthesized Web Audio effects for join, correct guess, wrong guess, round end, game end and the countdown warning, with a mute button in the room bar that uses the existing sound setting.
 - **Live room browser**: the lobby directory now has a WebSocket (`/lobby/ws`) in both the `LobbyDO` (hibernation API) and the local room server. It pushes the whole list on every register, update or unregister, so a closed room disappears from every client immediately; polling remains only as a fallback.
 
+## Phase 14 - Supabase connection and live fixes (2026-12-23)
+
+- **Session expiry**: the saved session is checked before the app renders; an expired token is refreshed once, and a failed refresh signs the player out (local scope) and shows "Your session expired, please sign in again" on the login screen. A 30-second watchdog covers tokens that expire while the tab is open. Verified in the browser by seeding an expired token: the app returned to the login screen with the message and no half-logged-in UI.
+- **Invites / duplicate friends**: room invitations still need migration `0005_room_invites.sql` on the live project (the table is still missing - re-verified today with `npm run check:supabase`). The duplicate friend card came from the optimistic "Just added" entry racing the cloud list; friend lists are now deduplicated by user id and username at the store and page level, the optimistic entry carries the real user id, and the one-second refresh reconciles it.
+- **One-second refresh**: friends, requests and invitations refresh every second (and on Realtime events and tab focus). Room lists poll every second only while the live lobby WebSocket is down. Results are compared first and state is replaced only when something changed, so there is no flicker, no lost input focus, no chat jump and no canvas clearing. The chat keeps its scroll position unless the player is already at the bottom.
+- **Editable username**: username can now be changed from Settings and the profile editor, with format validation, availability check, friendly "already taken" errors, and propagation to the profile, friend lists and auth metadata. A database migration `0006_editable_username.sql` grants the column update; until it is applied the UI explains that the database update is pending.
+- **Drawer chat**: the drawer's input is explicitly a chat field ("drawer chat", "Chat with players..."), never a guess field. The engine masks the secret word (including accents, spacing and multi-word answers) when the drawer types it, in practice and on the authoritative server. Verified in the browser (the drawer's word appeared as bullets) and with a two-client WebSocket test.
+- **More sounds**: distinct synthesized effects for correct, wrong and close guesses, round start, turn change, last-10-second ticks, round end, match win/lose, player join/leave, invite received, chat, fill, undo and clear. Three volume groups (game feedback, social, drawing tools) with sliders in Settings, a mute toggle that silences everything, and an audio unlock on the first tap.
+- **Live feel**: connection badge (Live / Reconnecting / Offline / Practice) in the room bar, lobby and Friends page; online dots on friends and room players; pulsing "drawing now" marker; live player counts; animated chat messages, invites, player cards and score changes.
+- **Blocked on the owner's access**: no Supabase management credential exists in this session (only the publishable key), so migrations `0005` and `0006` could not be applied and the two-account tests could not be run. Nothing was deployed.
+
 ## Verification summary
 
 | Check | Result |
 | --- | --- |
 | TypeScript (frontend + server) | Pass |
 | Production build | Pass |
-| Test suite total (`npm test`) | 58/58 in 9 files |
+| Test suite total (`npm test`) | 71/71 in 11 files |
 | Engine unit tests (including fill validation, persistence, order scoring, word-choice timeout and skip) | 21/21 |
-| WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match, skip, live lobby directory, empty-room cleanup) | 7/7 |
+| WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match, skip, drawer chat guard, live lobby directory, empty-room cleanup) | 8/8 |
 | Room state / canvas clearing rules | 6/6 |
 | JWT verification tests | 7/7 |
 | Lobby directory tests | 3/3 |
@@ -157,6 +168,10 @@ Last updated: 2026-12-22
 | Supabase migrations | 0001-0004 applied; 0005 prepared for room invitations |
 | Worker bundle + Wrangler config | Validated locally (dry run, staging and production bindings) |
 | Two-client browser play (isolated contexts, local room server) | Pass - join, draw sync, guess, scoring, turn rotation, reload reconnect |
+| Browser check: expired session | Pass - signed out with "Your session expired, please sign in again" |
+| Browser check: drawer chat | Pass - chat-only field, secret word masked as bullets |
+| Browser check: mobile room at 390 px | Pass - no sideways scroll with drawing toolbar |
+| Browser check: sound groups and username edit | Pass - sliders update the stored setting; username change updates the profile |
 | Cross-device play over the internet | Not run in this session |
 
 ## Known limits

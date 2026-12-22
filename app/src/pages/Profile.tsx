@@ -43,7 +43,7 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
 }
 
 export function Profile({ username }: { username?: string }) {
-  const { profile, updateProfile, tr, toast, go, history, friends, lang, cloudUser, sendFriendRequest } = useApp();
+  const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, lang, sendFriendRequest } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState(profile);
   const [cloud, setCloud] = useState<CloudProfile | null>(null);
@@ -147,7 +147,7 @@ export function Profile({ username }: { username?: string }) {
     }
   };
 
-  const saveProfile = () => {
+  const saveProfile = async () => {
     // The database only accepts an uppercase ISO-3166 alpha-2 code, so an
     // invalid or empty value is caught here with a readable message.
     const country = normalizeCountryCode(draft.country);
@@ -155,9 +155,16 @@ export function Profile({ username }: { username?: string }) {
       toast('Pick a valid country from the list (for example MA, FR or US).', 'error');
       return;
     }
+    const desiredUsername = draft.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if (desiredUsername && desiredUsername !== profile.username) {
+      const error = await changeUsername(desiredUsername);
+      if (error) {
+        toast(error, 'error');
+        return;
+      }
+    }
     updateProfile({
       displayName: draft.displayName.trim() || profile.displayName,
-      ...(cloudUser ? {} : { username: draft.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || profile.username }),
       bio: draft.bio.slice(0, 180),
       country: country ?? '',
       avatar: draft.avatar,
@@ -362,12 +369,12 @@ export function Profile({ username }: { username?: string }) {
         onClose={() => setEditOpen(false)}
         title="Edit your profile"
         size="lg"
-        footer={<><Button variant="ghost" onClick={() => setEditOpen(false)}>Cancel</Button><Button icon="check" onClick={saveProfile}>Save profile</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setEditOpen(false)}>Cancel</Button><Button icon="check" onClick={() => void saveProfile()}>Save profile</Button></>}
       >
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Display name" value={draft.displayName} maxLength={28} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
-            <Input label="Username" value={draft.username} maxLength={20} readOnly={Boolean(cloudUser)} onChange={(e) => setDraft({ ...draft, username: e.target.value })} hint={cloudUser ? 'Usernames are permanent for cloud accounts' : 'Letters, numbers and underscore'} />
+            <Input label="Username" value={draft.username} maxLength={20} onChange={(e) => setDraft({ ...draft, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })} hint="3-20 characters: lowercase letters, numbers and underscore. Must be unique." />
           </div>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Bio</span>

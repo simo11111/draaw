@@ -54,7 +54,22 @@ With a confirmed account it verifies the profile, settings and statistics rows, 
    ```
 4. Worker-only secrets (never in `.env`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`. Set them with Wrangler when you deploy the Worker.
 
-SQL migrations `0001`-`0004` are applied to the live project - do not re-run them. `0005_room_invites.sql` still needs to be applied once in the SQL editor; it is safe to run on its own (it creates one table and its policies).
+SQL migrations `0001`-`0004` are applied to the live project - do not re-run them. Two migrations still need to be applied once in the SQL editor (both are idempotent and safe to run on their own):
+
+- `supabase/migrations/0005_room_invites.sql` - creates the `room_invites` table, its policies and its Realtime publication. The live check still reports it missing (re-verified 2026-12-23).
+- `supabase/migrations/0006_editable_username.sql` - grants `update (username)` on `profiles` so a player can change their own handle. Until it runs, the username editor explains that the database update is pending.
+
+Neither could be applied from this workspace: it has only the publishable key, and no service-role key, database password or Supabase CLI login exists here. The publishable key cannot run DDL.
+
+## Live fixes (2026-12-23)
+
+- An expired or unrefreshable session now signs out and shows "Your session expired, please sign in again" on the login screen instead of leaving a half-logged-in UI.
+- Friends, requests and room invitations refresh every second (plus Realtime and tab focus), with change detection so the page never flickers or loses input focus.
+- Friend cards are deduplicated by user id and username.
+- The drawer gets a chat-only field, and the server masks the secret word if the drawer types it.
+- Sixteen sounds in three volume groups, all silenced by the mute toggle.
+- Connection badges, online dots, drawing-now markers, live counts and animated arrivals.
+- The username can be edited from Settings and the profile editor once `0006` is applied.
 
 After running `0005`, verify the policies and the Realtime publication in the SQL editor:
 

@@ -55,7 +55,7 @@ export interface CloudProfile {
 
 /** Only columns the database lets a player edit. */
 export type CloudProfilePatch = Partial<
-  Pick<CloudProfile, 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_frame' | 'country' | 'bio' | 'privacy'>
+  Pick<CloudProfile, 'username' | 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_frame' | 'country' | 'bio' | 'privacy'>
 >;
 
 export async function fetchCloudProfile(userId: string): Promise<CloudProfile | null> {
@@ -87,6 +87,7 @@ export async function saveCloudProfile(patch: CloudProfilePatch): Promise<{ erro
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) return { error: 'Sign in to save your profile.' };
   const allowed: (keyof CloudProfilePatch)[] = [
+    'username',
     'display_name',
     'avatar_url',
     'avatar_seed',
@@ -101,6 +102,12 @@ export async function saveCloudProfile(patch: CloudProfilePatch): Promise<{ erro
   }
   if (!Object.keys(clean).length) return { error: null };
   const { error } = await supabase.from('profiles').update(clean).eq('id', userData.user.id);
+  if (error?.code === '23505' && clean.username !== undefined) {
+    return { error: 'That username is already taken. Try another one.' };
+  }
+  if (error?.code === '42501' && clean.username !== undefined) {
+    return { error: 'Changing your username needs the database update. Ask the owner to apply migration 0006.' };
+  }
   return { error: error?.message ?? null };
 }
 
@@ -510,9 +517,14 @@ export async function fetchRoomInvites(userId: string): Promise<CloudRoomInvite[
     ? (await supabase.from('profiles').select(SOCIAL_COLUMNS).in('id', senderIds)).data ?? []
     : [];
   const byId = new Map((profiles as CloudSocialProfile[]).map((profile) => [profile.id, profile]));
+  const seen = new Set<string>();
   return rows.flatMap((row) => {
     const sender = byId.get(row.sender_id);
     if (!sender) return [];
+    // One pending invitation per sender and room, even if old rows linger.
+    const key = `${row.sender_id}:${row.room_code}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
     return [{ id: row.id, sender, roomCode: row.room_code, roomName: row.room_name, createdAt: row.created_at }];
   });
 }

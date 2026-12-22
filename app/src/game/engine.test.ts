@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, RoomEngine, levenshtein, maskWord, normalizeAnswer } from './engine';
+import { DEFAULT_SETTINGS, RoomEngine, levenshtein, maskSecret, maskWord, normalizeAnswer } from './engine';
 import type { RoomSettings } from './types';
 
 function makeEngine(overrides: Partial<RoomSettings> = {}) {
@@ -41,6 +41,15 @@ describe('word helpers', () => {
     expect(levenshtein('chat', 'chat')).toBe(0);
     expect(levenshtein('chat', 'chta')).toBe(2);
     expect(levenshtein('chat', 'chien')).toBe(3);
+  });
+
+  it('masks the secret word inside a sentence but leaves other words alone', () => {
+    expect(maskSecret('it is a cat, look', 'cat')).not.toContain('cat');
+    expect(maskSecret('it is a cat, look', 'cat')).toContain('•••');
+    expect(maskSecret('nothing to see', 'cat')).toBe('nothing to see');
+    // Spaced-out or accented attempts are masked as a whole.
+    expect(maskSecret('c a t', 'cat')).not.toMatch(/[a-z]/i);
+    expect(maskSecret('the elephant', 'éléphant')).not.toContain('elephant');
   });
 });
 
@@ -304,5 +313,34 @@ describe('fair drawing rotation', () => {
     engine.addPlayer(drawer, 'Alice', 'fox');
     expect(engine.strokes).toHaveLength(1);
     expect(engine.snapshot(drawer).strokes).toHaveLength(1);
+  });
+});
+
+describe('chat guards', () => {
+  it('masks the secret word when the drawer types it', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    const events = engine.chat(drawer, `look, ${word}!`);
+    const message = events[0]?.type === 'chat' ? events[0].message : null;
+    expect(message).not.toBeNull();
+    expect(normalizeAnswer(message?.text ?? '')).not.toContain(normalizeAnswer(word));
+    expect(message?.text).toContain('•');
+  });
+
+  it('keeps ordinary drawer chat readable', () => {
+    const engine = makeEngine();
+    const { drawer } = startTurn(engine);
+    const events = engine.chat(drawer, 'nice colours everyone');
+    const message = events[0]?.type === 'chat' ? events[0].message : null;
+    expect(message?.text).toBe('nice colours everyone');
+  });
+
+  it('still blocks a guesser from pasting the answer into chat', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    const guesser = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+    const events = engine.chat(guesser, word);
+    const message = events[0]?.type === 'chat' ? events[0].message : null;
+    expect(message?.kind).toBe('system');
   });
 });

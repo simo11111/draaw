@@ -57,6 +57,28 @@ export function normalizeAnswer(input: string): string {
     .trim();
 }
 
+/**
+ * Masks the secret word (and any token containing it) in a chat line.
+ * Accents, Arabic letter forms, spacing and punctuation are ignored, so a
+ * drawer cannot leak the answer as "c-a-t" or "café" when the word is "cafe".
+ */
+export function maskSecret(text: string, word: string): string {
+  const compact = (value: string) => normalizeAnswer(value).replace(/[\s-]+/g, '');
+  const answer = compact(word);
+  if (!answer) return text;
+  if (!compact(text).includes(answer)) return text;
+  let changed = false;
+  const masked = text.replace(/\S+/g, (token) => {
+    const piece = compact(token);
+    if (!piece) return token;
+    const sharesAnswer = piece.includes(answer) || (answer.includes(piece) && piece.length >= Math.min(3, answer.length));
+    if (!sharesAnswer) return token;
+    changed = true;
+    return '•'.repeat(Math.max(3, Math.min(10, token.length)));
+  });
+  return changed ? masked : '•'.repeat(Math.max(4, Math.min(12, answer.length)));
+}
+
 export function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -412,11 +434,20 @@ export class RoomEngine {
     const player = this.players.get(playerId);
     const clean = text.trim().slice(0, 160);
     if (!player || !clean) return [];
-    if (this.phase === 'drawing' && !player.guessed && playerId !== this.drawerId) {
+    if (this.phase === 'drawing') {
       const answer = normalizeAnswer(this.word);
-      if (answer && normalizeAnswer(clean).includes(answer)) {
-        const message = this.pushMessage({ kind: 'system', name: player.name, text: `${player.name} tried to sneak the answer into chat` });
-        return [{ type: 'chat', message }];
+      if (answer) {
+        if (playerId === this.drawerId) {
+          // The drawer knows the word: never let it reach the other players.
+          const masked = maskSecret(clean, this.word);
+          if (masked !== clean) {
+            const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, text: masked });
+            return [{ type: 'chat', message }];
+          }
+        } else if (!player.guessed && normalizeAnswer(clean).includes(answer)) {
+          const message = this.pushMessage({ kind: 'system', name: player.name, text: `${player.name} tried to sneak the answer into chat` });
+          return [{ type: 'chat', message }];
+        }
       }
     }
     const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, text: clean });

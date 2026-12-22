@@ -3,7 +3,6 @@ import { useApp } from '../store';
 import { useRoute } from '../router';
 import { Avatar, Button, Icon, IconButton, LevelBadge, Logo } from './ui';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
-import { signOutCloud } from '../lib/supabase';
 
 const NAV: { path: string; labelKey: 'play' | 'rankings' | 'achievements' | 'friends' }[] = [
   { path: '/lobby', labelKey: 'play' },
@@ -60,7 +59,7 @@ function LangMenu() {
 }
 
 function ProfileMenu() {
-  const { profile, go, settings, updateSettings, t, cloudUser } = useApp();
+  const { profile, go, settings, updateSettings, t, cloudUser, signOut } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -119,7 +118,7 @@ function ProfileMenu() {
           <button
             onClick={() => {
               setOpen(false);
-              if (cloudUser) void signOutCloud();
+              if (cloudUser) signOut();
               else go('/settings');
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"

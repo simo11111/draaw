@@ -351,6 +351,24 @@ export function Badge({ children, tone = 'neutral', className = '' }: { children
   return <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${tones[tone]} ${className}`}>{children}</span>;
 }
 
+const CONNECTION_STYLES = {
+  live: { label: 'Live', box: 'border-success/35 bg-success/10 text-success', dot: 'bg-success animate-pulse-soft' },
+  reconnecting: { label: 'Reconnecting', box: 'border-gold/35 bg-gold/10 text-gold', dot: 'bg-gold animate-pulse' },
+  offline: { label: 'Offline', box: 'border-danger/35 bg-danger/10 text-danger', dot: 'bg-danger' },
+  practice: { label: 'Practice', box: 'border-line bg-white/5 text-muted', dot: 'bg-muted' },
+} as const;
+
+/** Small live / reconnecting / offline indicator used in rooms and the lobby. */
+export function ConnectionBadge({ status, className = '' }: { status: keyof typeof CONNECTION_STYLES; className?: string }) {
+  const style = CONNECTION_STYLES[status];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-pill border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${style.box} ${className}`} role="status">
+      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+      {style.label}
+    </span>
+  );
+}
+
 export function Progress({ value, max = 100, className = '', tone = 'crimson' }: { value: number; max?: number; className?: string; tone?: 'crimson' | 'gold' | 'success' }) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
   const tones = {

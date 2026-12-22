@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Chip, EmptyState, Icon, LevelBadge, Progress } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, LevelBadge, Progress } from '../components/ui';
 import { RoomDoodle } from '../components/Art';
 import { DEMO_ROOMS, LADDER, type DemoRoom } from '../data/demo';
 import { CATEGORY_META } from '../game/words';
@@ -55,6 +55,15 @@ export function Lobby() {
   const [query, setQuery] = useState('');
   const [code, setCode] = useState('');
   const [liveRooms, setLiveRooms] = useState<DemoRoom[] | null>(null);
+  const [lobbyLive, setLobbyLive] = useState(false);
+  const roomsSignature = useRef('');
+  const applyRooms = (incoming: LiveRoom[]) => {
+    const filtered = incoming.filter((room) => room.players > 0);
+    const signature = JSON.stringify(filtered);
+    if (signature === roomsSignature.current) return;
+    roomsSignature.current = signature;
+    setLiveRooms(filtered.map(toDemoRoom));
+  };
   const [topPlayers, setTopPlayers] = useState(() => (isSupabaseConfigured ? [] : LADDER.slice(0, 3)));
 
   // The room directory is pushed over a WebSocket, so a room that closes
@@ -78,12 +87,13 @@ export function Lobby() {
       }
       socket.onopen = () => {
         lobbyLiveRef.current = true;
+        setLobbyLive(true);
       };
       socket.onmessage = (event) => {
         try {
           const body = JSON.parse(String(event.data)) as { t?: string; rooms?: LiveRoom[] };
           if (body.t === 'rooms' && Array.isArray(body.rooms)) {
-            setLiveRooms(body.rooms.filter((room) => room.players > 0).map(toDemoRoom));
+            applyRooms(body.rooms);
           }
         } catch {
           /* ignore malformed frames */
@@ -91,6 +101,7 @@ export function Lobby() {
       };
       socket.onclose = () => {
         lobbyLiveRef.current = false;
+        setLobbyLive(false);
         if (!closed) retry = window.setTimeout(connect, 3000);
       };
       socket.onerror = () => socket?.close();
@@ -106,6 +117,7 @@ export function Lobby() {
   }, []);
 
   // Polling stays as a fallback for deployments without a WebSocket URL.
+  // One second keeps counts fresh; unchanged data never touches state.
   useEffect(() => {
     const base = config.apiBaseUrl?.replace(/\/+$/, '');
     if (!base) return;
@@ -117,14 +129,14 @@ export function Lobby() {
         if (!response.ok) return;
         const body = (await response.json()) as { rooms?: LiveRoom[] };
         if (!cancelled && Array.isArray(body.rooms)) {
-          setLiveRooms(body.rooms.filter((room) => room.players > 0).map(toDemoRoom));
+          applyRooms(body.rooms);
         }
       } catch {
         /* keep the demo rooms until the server answers */
       }
     };
     void load();
-    const timer = window.setInterval(load, 15_000);
+    const timer = window.setInterval(load, 1000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -233,11 +245,13 @@ export function Lobby() {
         }
         subtitle={tr('Pick a room, invite your people, and turn a blank canvas into chaos.', 'Choisissez un salon, invitez vos amis et transformez une toile blanche en chaos.', 'اختر غرفة، ادعُ أصدقاءك، وحوّل اللوحة البيضاء إلى فوضى.')}
         action={
-          <div className="flex items-center gap-2">
-            <Badge tone={isRealtimeConfigured ? 'success' : 'neutral'}>
-              <span className={`h-1.5 w-1.5 rounded-full ${isRealtimeConfigured ? 'bg-success' : 'bg-muted'}`} />
-              {isRealtimeConfigured ? tr('Live server connected', 'Serveur connecté', 'الخادم متصل') : tr('Local demo mode', 'Mode démo local', 'وضع تجريبي محلي')}
-            </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <ConnectionBadge status={lobbyLive ? 'live' : isRealtimeConfigured ? 'reconnecting' : 'practice'} />
+            {liveRooms && (
+              <Badge tone="accent">
+                <Icon name="users" size={10} /> {rooms.reduce((sum, room) => sum + room.players, 0)} {tr('players in rooms', 'joueurs en salle', 'لاعب في الغرف')}
+              </Badge>
+            )}
           </div>
         }
       />
@@ -351,7 +365,7 @@ export function Lobby() {
                       <Badge tone="accent">{room.language.toUpperCase()}</Badge>
                     </div>
                     <div className="mt-2.5 flex items-center gap-1.5">
-                      <Chip className="px-2 py-1 text-[10px]"><Icon name="users" size={10} /> {room.players}/{room.maxPlayers}</Chip>
+                      <Chip className="px-2 py-1 text-[10px]"><span className="h-1 w-1 rounded-full bg-success animate-pulse-soft" /> <Icon name="users" size={10} /> {room.players}/{room.maxPlayers}</Chip>
                       <Chip className="px-2 py-1 text-[10px]"><Icon name="trophy" size={10} /> {room.pointsGoal > 0 ? `${room.pointsGoal} pts` : '∞'}</Chip>
                       <Chip className="px-2 py-1 text-[10px]"><Icon name="clock" size={10} /> {room.roundSeconds}s</Chip>
                       <div className="flex-1" />

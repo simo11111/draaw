@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { dirFor, t as translate, tri, type CommonKey, type UiLanguage } from './i18n';
 import { navigate } from './router';
 import { normalizeCountryCode } from './lib/countries';
+import { SESSION_EXPIRED_MESSAGE, sessionIsExpired } from './lib/session';
+import { DEFAULT_SOUND_VOLUMES, installAudioUnlock, type SoundVolumes } from './lib/audio';
 import {
   cancelCloudRequest,
   deleteCloudRoomInvite,
@@ -10,6 +12,7 @@ import {
   fetchCloudProfile,
   fetchCloudSettings,
   fetchCloudSocial,
+  fetchProfileByUsername,
   fetchRoomInvites,
   removeCloudFriendship,
   respondCloudRequest,
@@ -18,6 +21,7 @@ import {
   sendCloudFriendRequest,
   sendCloudFriendRequestById,
   sendCloudRoomInvite,
+  signOutCloud,
   subscribeToSocial,
   supabase,
   type CloudMatchRow,
@@ -56,6 +60,8 @@ export interface PlayerProfile {
 export interface UserSettings {
   language: UiLanguage;
   sound: boolean;
+  /** Per-group effect volumes (game feedback, social, drawing tools). */
+  soundVolumes: SoundVolumes;
   music: boolean;
   notifications: boolean;
   reducedMotion: boolean;
@@ -230,6 +236,44 @@ function settingsToCloud(patch: Partial<UserSettings>): Partial<CloudSettings> {
   return out;
 }
 
+/**
+ * One card per person. A just-accepted request can add an optimistic friend
+ * while the database list already contains the same player (one entry online,
+ * one offline); this keeps the richest entry and merges the online state.
+ */
+export function dedupeFriends(friends: Friend[]): Friend[] {
+  const result: Friend[] = [];
+  const indexByKey = new Map<string, number>();
+  const keysFor = (friend: Friend) => [
+    `n:${friend.username.toLowerCase()}`,
+    ...(friend.userId ? [`u:${friend.userId}`] : []),
+  ];
+  for (const friend of friends) {
+    const keys = keysFor(friend);
+    const existingIndex = keys.map((key) => indexByKey.get(key)).find((index) => index !== undefined);
+    if (existingIndex === undefined) {
+      const index = result.length;
+      result.push(friend);
+      for (const key of keys) indexByKey.set(key, index);
+      continue;
+    }
+    const existing = result[existingIndex];
+    const merged: Friend = {
+      ...existing,
+      ...friend,
+      id: existing.userId ? existing.id : friend.userId ? friend.id : existing.id,
+      userId: existing.userId ?? friend.userId,
+      online: existing.online || friend.online,
+      level: Math.max(existing.level, friend.level),
+      avatar: friend.userId ? friend.avatar : existing.avatar,
+      status: friend.userId ? friend.status : existing.status,
+    };
+    result[existingIndex] = merged;
+    for (const key of keysFor(merged)) indexByKey.set(key, existingIndex);
+  }
+  return result;
+}
+
 function matchRowsToHistory(rows: CloudMatchRow[]): MatchRecord[] {
   return rows.map((row) => ({
     id: row.matches?.id ?? row.match_id,
@@ -283,6 +327,7 @@ const PROFILE_SEED: PlayerProfile = {
 const SETTINGS_SEED: UserSettings = {
   language: 'en',
   sound: true,
+  soundVolumes: DEFAULT_SOUND_VOLUMES,
   music: true,
   notifications: true,
   reducedMotion: false,
@@ -329,7 +374,11 @@ function load(): Persisted {
     const base = seed();
     return {
       profile: parsed.profile?.id === 'p_demo_you' ? base.profile : { ...base.profile, ...parsed.profile },
-      settings: { ...base.settings, ...parsed.settings },
+      settings: {
+        ...base.settings,
+        ...parsed.settings,
+        soundVolumes: { ...base.settings.soundVolumes, ...(parsed.settings?.soundVolumes ?? {}) },
+      },
       friends: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.friends ?? []),
       requests: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.requests ?? []),
       history: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.history ?? []),
@@ -357,9 +406,15 @@ interface AppStore {
   cloudUser: { id: string; email?: string } | null;
   /** False until the saved auth session has been checked. */
   authReady: boolean;
+  /** Set when a saved session expired and the player must sign in again. */
+  sessionNotice: string | null;
+  clearSessionNotice: () => void;
+  /** True when the invite table is unreachable (database update pending). */
+  roomInvitesError: boolean;
   /** True when the visitor chose to play without an account. */
   isGuest: boolean;
   continueAsGuest: () => void;
+  signOut: () => void;
   lang: UiLanguage;
   dir: 'ltr' | 'rtl';
   t: (key: CommonKey) => string;
@@ -367,6 +422,8 @@ interface AppStore {
   toasts: Toast[];
   toast: (text: string, tone?: Toast['tone']) => void;
   updateProfile: (patch: Partial<PlayerProfile>) => void;
+  /** Validates, checks uniqueness and saves a new username (profile, friends, room). */
+  changeUsername: (username: string) => Promise<string | null>;
   updateSettings: (patch: Partial<UserSettings>) => void;
   addXp: (amount: number) => void;
   recordMatch: (record: Omit<MatchRecord, 'id' | 'date'>, extras?: { perfect?: boolean; fast?: boolean; drawerPoints?: number }) => void;
@@ -395,10 +452,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pendingRoom, setPendingRoom] = useState<PendingRoom | null>(null);
   const [roomInvites, setRoomInvites] = useState<RoomInvite[]>([]);
+  const [roomInvitesError, setRoomInvitesError] = useState(false);
   const [cloudUser, setCloudUser] = useState<{ id: string; email?: string } | null>(null);
   const [authReady, setAuthReady] = useState(!supabase);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(readGuest);
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
+  const onlineIdsRef = useRef<Set<string>>(new Set());
+  const signingOutRef = useRef(false);
   const localProfileRef = useRef<PlayerProfile | null>(null);
   const toastId = useRef(0);
 
@@ -410,10 +471,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [data]);
 
+  // Browsers keep audio suspended until the first real gesture.
+  useEffect(() => installAudioUnlock(), []);
+
   // ---------------------------------------------------------------- cloud account
+  const hadSessionRef = useRef(false);
   useEffect(() => {
     if (!supabase) return;
+    const client = supabase;
     let cancelled = false;
+    // supabase-js can drop an unrefreshable token before getSession resolves;
+    // remember whether one was stored so the player still gets a clear reason.
+    let hadStoredSession = false;
+    try {
+      hadStoredSession = Object.keys(window.localStorage).some((key) => /^sb-.*-auth-token(\.\d+)?$/.test(key));
+    } catch {
+      /* storage can be unavailable in private modes */
+    }
+
+    const expireSession = async () => {
+      if (cancelled) return;
+      setSessionNotice(SESSION_EXPIRED_MESSAGE);
+      hadSessionRef.current = false;
+      try {
+        // Local scope: no network round-trip is needed to forget a dead token.
+        await client.auth.signOut({ scope: 'local' });
+      } catch {
+        /* already signed out */
+      }
+    };
+
     const applySession = async (session: { user: { id: string; email?: string } } | null) => {
       if (cancelled) return;
       if (!session) {
@@ -426,8 +513,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
+      hadSessionRef.current = true;
       setIsGuest(false);
       writeGuest(false);
+      setSessionNotice(null);
       setCloudUser({ id: session.user.id, email: session.user.email });
       const [cloud, cloudSettings, cloudMatches] = await Promise.all([
         fetchCloudProfile(session.user.id),
@@ -445,27 +534,89 @@ export function AppProvider({ children }: { children: ReactNode }) {
         };
       });
     };
-    void supabase.auth
-      .getSession()
-      .then(({ data: sessionData }) => applySession(sessionData.session))
-      .finally(() => {
+
+    void (async () => {
+      try {
+        const { data: sessionData, error } = await client.auth.getSession();
+        if (cancelled) return;
+        if (error) {
+          await expireSession();
+          return;
+        }
+        if (!sessionData.session) {
+          if (hadStoredSession) setSessionNotice(SESSION_EXPIRED_MESSAGE);
+          await applySession(null);
+          return;
+        }
+        if (sessionIsExpired(sessionData.session)) {
+          const { data: refreshed, error: refreshError } = await client.auth.refreshSession();
+          if (refreshError || !refreshed.session) {
+            await expireSession();
+            return;
+          }
+          await applySession(refreshed.session);
+          return;
+        }
+        await applySession(sessionData.session);
+      } catch {
+        await expireSession();
+      } finally {
         if (!cancelled) setAuthReady(true);
-      });
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      }
+    })();
+
+    const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
       // A password-reset link signs the player in temporarily: send them to
       // the settings page where they can choose a new password.
       if (event === 'PASSWORD_RECOVERY') window.location.hash = '/settings';
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') setSessionNotice(null);
       if (event === 'SIGNED_OUT') {
+        const hadSession = hadSessionRef.current;
+        hadSessionRef.current = false;
         setIsGuest(false);
         writeGuest(false);
+        if (signingOutRef.current) setSessionNotice(null);
+        else if (hadSession) setSessionNotice(SESSION_EXPIRED_MESSAGE);
       }
-      void applySession(session);
+      // Defer: touching the Supabase client inside this callback can deadlock it.
+      window.setTimeout(() => {
+        if (!cancelled) void applySession(session);
+      }, 0);
     });
     return () => {
       cancelled = true;
       authListener.subscription.unsubscribe();
     };
   }, []);
+
+  // Watchdog: a token that expires while the tab is open is refreshed once,
+  // and a failed refresh ends the session cleanly instead of half-logged-in.
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !cloudUser) return;
+    let cancelled = false;
+    const check = async () => {
+      const { data } = await client.auth.getSession();
+      if (cancelled) return;
+      if (!data.session || sessionIsExpired(data.session)) {
+        const { data: refreshed, error } = await client.auth.refreshSession();
+        if (cancelled) return;
+        if (error || !refreshed.session) {
+          setSessionNotice(SESSION_EXPIRED_MESSAGE);
+          try {
+            await client.auth.signOut({ scope: 'local' });
+          } catch {
+            /* already gone */
+          }
+        }
+      }
+    };
+    const timer = window.setInterval(() => void check(), 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [cloudUser?.id]);
 
   /** Re-reads the signed-in player's profile and match history from the server. */
   const refreshCloudProfile = useCallback(() => {
@@ -481,53 +632,100 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, [cloudUser?.id]);
 
-  // Real friends and requests for a signed-in account, refreshed by Realtime.
+  // Real friends, requests and invites for a signed-in account. Realtime
+  // pushes changes; a one-second refresh is the fallback for deployments
+  // where Realtime is unavailable. State is only replaced when something
+  // actually changed, so a poll never re-renders (or flickers) the page.
   useEffect(() => {
     const userId = cloudUser?.id;
     if (!supabase || !userId) return;
     let cancelled = false;
+    let busy = false;
+    let signature = '';
+    let invitesSignature = '';
     const load = async () => {
-      const [social, invites] = await Promise.all([fetchCloudSocial(userId), fetchRoomInvites(userId)]);
-      if (cancelled) return;
-      if (invites) setRoomInvites(invites.map(mapRoomInvite));
-      if (!social) return;
-      const friends: Friend[] = social.friends.map((player) => ({
-        id: player.id,
-        userId: player.id,
-        username: player.username,
-        displayName: player.display_name,
-        avatar: player.avatar_seed,
-        level: player.level,
-        online: false,
-        status: 'Friend',
-        country: player.country ?? '—',
-      }));
-      const mapRequest = (request: CloudRequest, direction: 'in' | 'out'): FriendRequest => ({
-        id: `cloud_${request.id}`,
-        cloudId: request.id,
-        userId: request.profile.id,
-        username: request.profile.username,
-        displayName: request.profile.display_name,
-        avatar: request.profile.avatar_seed,
-        level: request.profile.level,
-        direction,
-        sentAt: new Date(request.createdAt).toLocaleDateString(),
-      });
-      setData((prev) => ({
-        ...prev,
-        friends,
-        requests: [
+      if (cancelled || busy) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      busy = true;
+      try {
+        const [social, invites] = await Promise.all([fetchCloudSocial(userId), fetchRoomInvites(userId)]);
+        if (cancelled) return;
+        if (invites) {
+          const mapped = invites.map(mapRoomInvite);
+          const next = JSON.stringify(mapped.map((invite) => [invite.id, invite.senderName, invite.senderAvatar, invite.roomCode, invite.roomName, invite.createdAt]));
+          if (next !== invitesSignature) {
+            invitesSignature = next;
+            setRoomInvites(mapped);
+          }
+          setRoomInvitesError(false);
+        } else {
+          setRoomInvitesError(true);
+        }
+        if (!social) return;
+        const friends: Friend[] = social.friends.map((player) => ({
+          id: player.id,
+          userId: player.id,
+          username: player.username,
+          displayName: player.display_name,
+          avatar: player.avatar_seed,
+          level: player.level,
+          online: false,
+          status: 'Online',
+          country: player.country ?? '—',
+        }));
+        const mapRequest = (request: CloudRequest, direction: 'in' | 'out'): FriendRequest => ({
+          id: `cloud_${request.id}`,
+          cloudId: request.id,
+          userId: request.profile.id,
+          username: request.profile.username,
+          displayName: request.profile.display_name,
+          avatar: request.profile.avatar_seed,
+          level: request.profile.level,
+          direction,
+          sentAt: new Date(request.createdAt).toLocaleDateString(),
+        });
+        const requests = [
           ...social.incoming.map((request) => mapRequest(request, 'in')),
           ...social.outgoing.map((request) => mapRequest(request, 'out')),
-        ],
-      }));
+        ];
+        const next = JSON.stringify({
+          friends: friends.map((friend) => [friend.userId, friend.username, friend.displayName, friend.avatar, friend.level, friend.country]),
+          requests: requests.map((request) => [request.id, request.userId, request.username, request.displayName, request.avatar, request.level, request.direction]),
+        });
+        if (next === signature) return;
+        signature = next;
+        setData((prev) => {
+          const onlineBefore = new Map(
+            prev.friends.filter((friend) => friend.userId).map((friend) => [friend.userId as string, friend.online]),
+          );
+          return {
+            ...prev,
+            friends: dedupeFriends(
+              friends.map((friend) => ({
+                ...friend,
+                online: onlineBefore.get(friend.userId ?? '') ?? onlineIdsRef.current.has(friend.userId ?? ''),
+              })),
+            ),
+            requests,
+          };
+        });
+      } finally {
+        busy = false;
+      }
     };
     void load();
+    const timer = window.setInterval(() => void load(), 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     const unsubscribe = subscribeToSocial(userId, () => {
       void load();
     });
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
       unsubscribe?.();
     };
   }, [cloudUser?.id]);
@@ -538,7 +736,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const client = supabase;
     const channel = client.channel('mimo-online', { config: { presence: { key: cloudUser.id } } });
     channel.on('presence', { event: 'sync' }, () => {
-      setOnlineIds(new Set(Object.keys(channel.presenceState())));
+      const next = new Set(Object.keys(channel.presenceState()));
+      onlineIdsRef.current = next;
+      setOnlineIds(next);
     });
     void channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') void channel.track({ online_at: new Date().toISOString() });
@@ -648,9 +848,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       normalized = { ...patch, country: code ?? '' };
     }
+    if (patch.username !== undefined) {
+      const clean = patch.username.trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
+        toast('Usernames are 3-20 characters: lowercase letters, numbers and underscores.', 'error');
+        return;
+      }
+      normalized = { ...normalized, username: clean };
+    }
     setData((prev) => ({ ...prev, profile: { ...prev.profile, ...normalized } }));
     if (!supabase || !cloudUser) return;
     const cloud: CloudProfilePatch = {};
+    if (normalized.username !== undefined) cloud.username = normalized.username;
     if (normalized.displayName !== undefined) cloud.display_name = normalized.displayName;
     if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
     if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
@@ -670,6 +879,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
     }
   }, [cloudUser, toast]);
+
+  /**
+   * Changes the username (the public handle, not the display name). It is
+   * validated, checked for availability and saved before the local state is
+   * updated, so the UI never shows a name the database rejected.
+   */
+  const changeUsername = useCallback(async (value: string): Promise<string | null> => {
+    const clean = value.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
+      return 'Usernames are 3-20 characters: lowercase letters, numbers and underscores.';
+    }
+    if (clean === data.profile.username) return null;
+    if (supabase && cloudUser) {
+      const taken = await fetchProfileByUsername(clean);
+      if (taken && taken.id !== cloudUser.id) return 'That username is already taken. Try another one.';
+      const { error } = await saveCloudProfile({ username: clean });
+      if (error) return error;
+      void supabase.auth.updateUser({ data: { username: clean } });
+    }
+    setData((prev) => ({ ...prev, profile: { ...prev.profile, username: clean } }));
+    return null;
+  }, [cloudUser, data.profile.username]);
 
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setData((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -736,7 +967,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const request = prev.requests.find((r) => r.id === id);
       if (!request) return prev;
       const friend: Friend = {
-        id: `f_${request.id}`,
+        id: request.userId ?? `f_${request.id}`,
+        userId: request.userId,
         username: request.username,
         displayName: request.displayName,
         avatar: request.avatar,
@@ -748,7 +980,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return {
         ...prev,
         requests: prev.requests.filter((r) => r.id !== id),
-        friends: [friend, ...prev.friends],
+        friends: dedupeFriends([
+          friend,
+          ...prev.friends.filter((existing) => existing.username !== friend.username && (!friend.userId || existing.userId !== friend.userId)),
+        ]),
       };
     });
     toast('Friend added', 'success');
@@ -844,8 +1079,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const continueAsGuest = useCallback(() => {
     setIsGuest(true);
+    setSessionNotice(null);
     writeGuest(true);
   }, []);
+
+  const signOut = useCallback(() => {
+    // A voluntary sign-out must not look like an expired session.
+    signingOutRef.current = true;
+    void signOutCloud().finally(() => {
+      window.setTimeout(() => {
+        signingOutRef.current = false;
+      }, 1500);
+    });
+  }, []);
+
+  const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
 
   const value = useMemo<AppStore>(() => ({
     profile: data.profile,
@@ -857,8 +1105,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     recentRoomCodes: data.recentRoomCodes,
     cloudUser,
     authReady,
+    sessionNotice,
+    clearSessionNotice,
+    roomInvitesError,
     isGuest,
     continueAsGuest,
+    signOut,
     lang,
     dir,
     t: (key) => translate(lang, key),
@@ -866,6 +1118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toasts,
     toast,
     updateProfile,
+    changeUsername,
     updateSettings,
     addXp,
     recordMatch,
@@ -884,7 +1137,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, authReady, isGuest, continueAsGuest, lang, dir, toasts, toast, updateProfile, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, sendRoomInvite, dismissInvite, joinInvite, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvitesError, isGuest, continueAsGuest, signOut, lang, dir, toasts, toast, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, sendRoomInvite, dismissInvite, joinInvite, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

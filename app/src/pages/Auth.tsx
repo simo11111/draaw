@@ -20,7 +20,7 @@ function friendlyAuthError(message: string): string {
  * A visitor can still choose a guest seat; nothing pretends to be cloud data.
  */
 export function Auth() {
-  const { authReady, continueAsGuest, lang, updateSettings, tr } = useApp();
+  const { authReady, continueAsGuest, lang, updateSettings, tr, sessionNotice, clearSessionNotice } = useApp();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,6 +44,7 @@ export function Auth() {
     setMode(next);
     setMessage(null);
     setError(null);
+    clearSessionNotice();
   };
 
   const oauth = async (provider: 'google' | 'facebook') => {
@@ -184,6 +185,11 @@ export function Auth() {
                 />
               )}
 
+              {sessionNotice && (
+                <p className="flex items-start gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] text-danger" role="alert">
+                  <Icon name="alert" size={12} className="mt-0.5 shrink-0" /> {sessionNotice}
+                </p>
+              )}
               {error && (
                 <p className="flex items-start gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] text-danger">
                   <Icon name="alert" size={12} className="mt-0.5 shrink-0" /> {error}
