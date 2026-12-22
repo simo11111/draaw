@@ -9,8 +9,5 @@
 
 grant update (username) on public.profiles to authenticated;
 
--- Keep the auth metadata in step for future sign-ups and support tooling.
--- (The app also calls auth.updateUser after a successful change.)
-
--- Helpful index for case-insensitive lookups in the friends search.
-create index if not exists profiles_username_lower_idx on public.profiles (lower(username));
+-- The auth metadata is kept in step by the app (auth.updateUser) after a
+-- successful change, so no SQL-side trigger is needed.
