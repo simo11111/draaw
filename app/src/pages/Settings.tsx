@@ -287,39 +287,9 @@ export function Settings() {
             <p className="mt-3 text-[10px] text-muted">Tip: the canvas works with mouse, touch and stylus pressure-free input. Keyboard shortcuts: Ctrl+Z undo on the canvas.</p>
           </SectionCard>
 
-          <SectionCard id="connections" title={tr('Connections', 'Connexions', 'الاتصالات')} subtitle="Your own Supabase and Cloudflare services" icon="database">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-xl border border-line/70 bg-ink-2/40 p-3">
-                <div className="flex items-center justify-between"><span className="text-xs font-semibold text-cream">Supabase</span><Badge tone={isSupabaseConfigured ? 'success' : 'neutral'}>{isSupabaseConfigured ? 'configured' : 'not connected'}</Badge></div>
-                <p className="mt-1.5 text-[10px] leading-relaxed text-muted">Auth, profiles, friends, match history and rankings.</p>
-              </div>
-              <div className="rounded-xl border border-line/70 bg-ink-2/40 p-3">
-                <div className="flex items-center justify-between"><span className="text-xs font-semibold text-cream">Cloudflare rooms</span><Badge tone={isRealtimeConfigured ? 'success' : 'neutral'}>{isRealtimeConfigured ? 'configured' : 'not connected'}</Badge></div>
-                <p className="mt-1.5 text-[10px] leading-relaxed text-muted">Workers + Durable Objects for live multiplayer.</p>
-              </div>
-            </div>
-            {missing.length > 0 && (
-              <div className="mt-3 rounded-xl border border-gold/25 bg-gold/5 p-3">
-                <div className="text-[11px] font-semibold text-gold"><Icon name="key" size={11} className="me-1 inline" /> Missing configuration</div>
-                <ul className="mt-1.5 space-y-1 font-mono text-[10px] text-muted">
-                  {missing.map((item) => <li key={item.key}>- {item.key} <span className="font-body">({item.neededFor})</span></li>)}
-                </ul>
-                <p className="mt-2 text-[10px] text-muted">Add these to <code className="rounded bg-white/5 px-1">app/.env</code> and rebuild. See the deployment guide in the project docs.</p>
-              </div>
-            )}
-            <pre className="mt-3 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-ink/80 p-3 font-mono text-[10px] leading-relaxed text-muted">{configReport()}</pre>
-            <div className="mt-2 text-[10px] text-muted">WebSocket endpoint: <span className="font-mono text-cream/70">{config.websocketUrl ?? 'not set'}</span></div>
-          </SectionCard>
 
-          <SectionCard id="danger" title={tr('Danger zone', 'Zone sensible', 'منطقة الخطر')} subtitle="Irreversible local actions" icon="alert">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/25 bg-danger/5 p-3.5">
-              <div>
-                <div className="text-xs font-semibold text-cream">Reset demo data</div>
-                <div className="text-[10px] text-muted">Clears this browser’s profile, friends, history and settings, then restores the sample MIMO profile.</div>
-              </div>
-              <Button variant="danger" size="sm" icon="refresh" onClick={() => setResetOpen(true)}>Reset</Button>
-            </div>
-          </SectionCard>
+
+
         </div>
       </div>
 
