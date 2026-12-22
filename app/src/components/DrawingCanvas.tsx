@@ -80,9 +80,14 @@ function drawSegment(
     return;
   }
   ctx.beginPath();
-  const x0 = pts[0] * width;
-  const y0 = pts[1] * height;
-  ctx.moveTo(x0, y0);
+  if (start > 0) {
+    // Continue from the point just before the tail: starting from point 0
+    // drew a long straight line from the stroke's origin to the tail every
+    // time a few new points arrived.
+    ctx.moveTo(pts[(start - 1) * 2] * width, pts[(start - 1) * 2 + 1] * height);
+  } else {
+    ctx.moveTo(pts[0] * width, pts[1] * height);
+  }
   for (let i = Math.max(1, start); i < count; i++) {
     const x = pts[i * 2] * width;
     const y = pts[i * 2 + 1] * height;
