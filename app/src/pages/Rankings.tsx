@@ -70,7 +70,7 @@ export function Rankings() {
         id: row.user_id,
         username: row.profiles?.username ?? 'player',
         displayName: row.profiles?.display_name ?? 'Player',
-        avatar: row.profiles?.avatar_seed ?? 'fox',
+        avatar: row.profiles?.avatar_url || row.profiles?.avatar_seed || 'fox',
         country: row.profiles?.country ?? row.country ?? '',
         level: row.profiles?.level ?? 1,
         xp: row.profiles?.xp ?? 0,
