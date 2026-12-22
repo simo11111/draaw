@@ -3,7 +3,7 @@ import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Select, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
-import { config, configReport, isRealtimeConfigured, isSupabaseConfigured, missingConfig } from '../config';
+import { isSupabaseConfigured } from '../config';
 import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset, signOutCloud } from '../lib/supabase';
 import { flagEmoji } from '../lib/format';
 
@@ -15,8 +15,6 @@ const SECTIONS = [
   { id: 'notifications', label: 'Notifications', icon: 'bell' as const },
   { id: 'privacy', label: 'Privacy', icon: 'lock' as const },
   { id: 'accessibility', label: 'Accessibility', icon: 'eye' as const },
-  { id: 'connections', label: 'Connections', icon: 'database' as const },
-  { id: 'danger', label: 'Danger zone', icon: 'alert' as const },
 ];
 
 const THEMES = [
@@ -52,8 +50,8 @@ function AccountConnection() {
   if (!supabase) {
     return (
       <div className="rounded-xl border border-line/70 bg-ink-2/50 p-3.5 text-[11px] leading-relaxed text-muted">
-        <div className="flex items-center gap-1.5 font-semibold text-cream"><Icon name="database" size={13} className="text-accent" /> {tr('Local demo account', 'Compte démo local', 'حساب تجريبي محلي')}</div>
-        <p className="mt-1">You are playing as <span className="text-cream">{profile.displayName}</span>. Profiles, XP and matches are saved in this browser until Supabase is connected. Add your Supabase URL and publishable key to app/.env to enable real accounts.</p>
+        <div className="flex items-center gap-1.5 font-semibold text-cream"><Icon name="user" size={13} className="text-accent" /> Guest profile</div>
+        <p className="mt-1">You are playing as <span className="text-cream">{profile.displayName}</span>. Create an account to keep your profile and progress across devices.</p>
       </div>
     );
   }
@@ -140,7 +138,7 @@ function AccountConnection() {
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="flex items-center gap-1.5 text-[11px] text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> Supabase connected · playing as a guest</div>
+      <div className="flex items-center gap-1.5 text-[11px] text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> Account service ready · sign in to sync your progress</div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
         {mode === 'signup' && (
@@ -167,10 +165,8 @@ function AccountConnection() {
 }
 
 export function Settings() {
-  const { profile, settings, updateSettings, updateProfile, resetDemo, tr, toast } = useApp();
-  const [resetOpen, setResetOpen] = useState(false);
+  const { profile, settings, updateSettings, updateProfile, tr } = useApp();
   const rank = rankForLevel(profile.level);
-  const missing = missingConfig();
 
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -206,7 +202,7 @@ export function Settings() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-lg font-bold">{profile.displayName}</span>
                   <LevelBadge level={profile.level} />
-                  <Badge tone={isSupabaseConfigured ? 'success' : 'neutral'}>{isSupabaseConfigured ? 'cloud' : 'local demo'}</Badge>
+                  <Badge tone={isSupabaseConfigured ? 'success' : 'neutral'}>{isSupabaseConfigured ? 'account synced' : 'guest profile'}</Badge>
                 </div>
                 <div className="text-xs text-muted">@{profile.username} · {flagEmoji(profile.country)} {profile.country} · joined {profile.joinedAt}</div>
                 <div className="mt-2 flex items-center gap-2">
@@ -327,14 +323,7 @@ export function Settings() {
         </div>
       </div>
 
-      <Modal
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Reset local demo data?"
-        footer={<><Button variant="ghost" onClick={() => setResetOpen(false)}>Cancel</Button><Button variant="danger" icon="refresh" onClick={() => { resetDemo(); setResetOpen(false); toast('Demo data restored', 'success'); }}>Reset everything</Button></>}
-      >
-        <p className="text-sm text-muted">This removes the profile, friends, match history and preferences stored in this browser. It does not touch Supabase or any server data.</p>
-      </Modal>
+
     </PageShell>
   );
 }
