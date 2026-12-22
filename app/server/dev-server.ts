@@ -1,0 +1,271 @@
+/**
+ * Local development room server.
+ *
+ * A lightweight stand-in for the production Cloudflare Durable Object so two
+ * browsers (or two test clients) can play over a real WebSocket connection on
+ * one machine. It uses exactly the same authoritative RoomEngine.
+ *
+ *   npm run server        # ws://localhost:8787/room/CODE
+ */
+import { pathToFileURL } from 'node:url';
+import type { AddressInfo } from 'node:net';
+import { WebSocketServer, WebSocket } from 'ws';
+import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
+import type { ClientMessage, EngineEvent, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
+
+interface Peer {
+  ws: WebSocket;
+  room: Room;
+  playerId: string;
+  name: string;
+  token: string;
+  seen: string[];
+  events: number[];
+}
+
+interface Room {
+  code: string;
+  engine: RoomEngine;
+  peers: Set<Peer>;
+  tokens: Map<string, string>;
+  timer: ReturnType<typeof setInterval> | null;
+  cleanup: ReturnType<typeof setTimeout> | null;
+  lastStrokeCount: number;
+}
+
+export interface RoomServer {
+  port: number;
+  close: () => Promise<void>;
+}
+
+const LANGUAGES = new Set(['en', 'fr', 'ar', 'ary']);
+
+function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const raw = input as Record<string, unknown>;
+  const out: Partial<RoomSettings> = {};
+  if (typeof raw.name === 'string') out.name = raw.name.trim().slice(0, 40) || 'MIMO Room';
+  if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
+  if (typeof raw.maxPlayers === 'number') out.maxPlayers = Math.min(MAX_PLAYERS, Math.max(2, Math.floor(raw.maxPlayers)));
+  if (typeof raw.rounds === 'number') out.rounds = Math.min(10, Math.max(1, Math.floor(raw.rounds)));
+  if (typeof raw.roundSeconds === 'number') out.roundSeconds = Math.min(180, Math.max(30, Math.floor(raw.roundSeconds)));
+  if (typeof raw.pointsGoal === 'number') out.pointsGoal = Math.max(0, Math.floor(raw.pointsGoal));
+  if (typeof raw.language === 'string' && LANGUAGES.has(raw.language)) out.language = raw.language as RoomSettings['language'];
+  if (Array.isArray(raw.categories)) out.categories = raw.categories.filter((c): c is RoomSettings['categories'][number] => typeof c === 'string') as RoomSettings['categories'];
+  if (typeof raw.password === 'string' && raw.password.trim()) out.password = raw.password.trim().slice(0, 40);
+  if (Array.isArray(raw.customWords)) out.customWords = raw.customWords.filter((w): w is string => typeof w === 'string').slice(0, 100);
+  return out;
+}
+
+function send(ws: WebSocket, message: ServerMessage): void {
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+}
+
+export async function startRoomServer(port = 8787): Promise<RoomServer> {
+  const wss = new WebSocketServer({ port });
+  const rooms = new Map<string, Room>();
+
+  const broadcastState = (room: Room) => {
+    for (const peer of room.peers) {
+      const snapshot = room.engine.snapshot(peer.playerId);
+      send(peer.ws, { t: 'state', room: { ...snapshot, strokes: [] } });
+    }
+  };
+
+  const broadcast = (room: Room, message: ServerMessage) => {
+    for (const peer of room.peers) send(peer.ws, message);
+  };
+
+  const dispatch = (room: Room, events: EngineEvent[]) => {
+    for (const event of events) {
+      if (event.type === 'stroke') broadcast(room, { t: 'stroke', event: event.event });
+      else if (event.type === 'chat') broadcast(room, { t: 'chat', message: event.message });
+      else if (event.type === 'state') broadcastState(room);
+      else if (event.type === 'roundEnd') broadcast(room, { t: 'roundEnd', result: event.result });
+      else if (event.type === 'gameEnd') broadcast(room, { t: 'gameEnd', winnerId: event.winnerId });
+    }
+  };
+
+  const stopTimer = (room: Room) => {
+    if (room.timer) clearInterval(room.timer);
+    room.timer = null;
+  };
+
+  const ensureTimer = (room: Room) => {
+    if (room.timer) return;
+    room.timer = setInterval(() => {
+      const events = room.engine.tick();
+      dispatch(room, events);
+      if (!room.engine.phase || room.engine.phase === 'lobby' || room.engine.phase === 'gameEnd') {
+        // keep the timer for the next game, but it can idle
+      }
+    }, 1000);
+  };
+
+  wss.on('connection', (ws, request) => {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{3,12})\/?$/);
+    if (!match) {
+      ws.close(1008, 'room code required');
+      return;
+    }
+    const code = match[1].toUpperCase();
+    let room = rooms.get(code);
+    if (!room) {
+      // the engine is created on the first join, when the host's settings arrive
+      room = { code, engine: null as unknown as RoomEngine, peers: new Set(), tokens: new Map(), timer: null, cleanup: null, lastStrokeCount: 0 };
+      rooms.set(code, room);
+    }
+    const peer: Peer = { ws, room, playerId: '', name: '', token: '', seen: [], events: [] };
+    room.peers.add(peer);
+
+    ws.on('message', (data) => {
+      let message: ClientMessage;
+      try {
+        message = JSON.parse(data.toString()) as ClientMessage;
+      } catch {
+        send(ws, { t: 'error', code: 'bad_json', message: 'Malformed message.' });
+        return;
+      }
+      if (!message || typeof message.t !== 'string') return;
+      const msgId = typeof message.msgId === 'string' ? message.msgId : '';
+      if (msgId && peer.seen.includes(msgId)) return;
+      if (msgId) peer.seen = [...peer.seen, msgId].slice(-80);
+
+      if (message.t === 'join') {
+        if (peer.playerId) {
+          send(ws, { t: 'error', code: 'already_joined', message: 'Already joined.' });
+          return;
+        }
+        if (!room.engine) {
+          const settings = sanitizeSettings(message.settings) ?? {};
+          room.engine = new RoomEngine(code, {
+            name: settings.name ?? `Room ${code}`,
+            isPublic: settings.isPublic ?? true,
+            maxPlayers: settings.maxPlayers ?? 20,
+            rounds: settings.rounds ?? 3,
+            roundSeconds: settings.roundSeconds ?? 80,
+            pointsGoal: settings.pointsGoal ?? 0,
+            language: settings.language ?? 'en',
+            categories: settings.categories ?? [],
+            password: settings.password,
+            customWords: settings.customWords,
+          });
+        }
+        const engine = room.engine;
+        const playerId = String(message.playerId ?? '').slice(0, 64);
+        const name = String(message.name ?? '').trim().slice(0, 24);
+        const avatar = String(message.avatar ?? 'fox').slice(0, 20);
+        if (!playerId || !name) {
+          send(ws, { t: 'error', code: 'bad_identity', message: 'Choose a name first.' });
+          return;
+        }
+        const existing = engine.players.get(playerId);
+        const token = String(message.reconnectToken ?? '');
+        const canReconnect = Boolean(existing && token && room.tokens.get(token) === playerId);
+        if (existing?.connected && !canReconnect) {
+          send(ws, { t: 'error', code: 'already_connected', message: 'This player is already connected.' });
+          return;
+        }
+        if (engine.players.size > 0 && engine.settings.password && !canReconnect && message.password !== engine.settings.password) {
+          send(ws, { t: 'error', code: 'bad_password', message: 'Wrong room password.' });
+          return;
+        }
+        if (!existing && engine.players.size >= engine.settings.maxPlayers) {
+          send(ws, { t: 'error', code: 'room_full', message: 'Room is full.' });
+          return;
+        }
+        engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0 });
+        const newToken = crypto.randomUUID();
+        room.tokens.set(newToken, playerId);
+        peer.playerId = playerId;
+        peer.name = name;
+        peer.token = newToken;
+        send(ws, { t: 'welcome', playerId, reconnectToken: newToken, room: engine.snapshot(playerId), sync: true });
+        broadcastState(room);
+        ensureTimer(room);
+        return;
+      }
+
+      if (!peer.playerId || !room.engine) return;
+      const engine = room.engine;
+      const now = Date.now();
+      peer.events = peer.events.filter((time) => now - time < 10_000);
+      if (peer.events.length > 300) {
+        send(ws, { t: 'error', code: 'rate_limited', message: 'Slow down.' });
+        return;
+      }
+      peer.events.push(now);
+
+      let events: EngineEvent[] = [];
+      switch (message.t) {
+        case 'start': events = engine.startGame(peer.playerId); break;
+        case 'again': events = engine.playAgain(peer.playerId); break;
+        case 'choose': events = engine.chooseWord(peer.playerId, String(message.word ?? '')); break;
+        case 'guess': events = engine.guess(peer.playerId, String(message.text ?? '')); break;
+        case 'chat': events = engine.chat(peer.playerId, String(message.text ?? '')); break;
+        case 'reaction': events = engine.reaction(peer.playerId, String(message.emoji ?? '')); break;
+        case 'kick': events = engine.kick(peer.playerId, String(message.playerId ?? '')); break;
+        case 'settings': events = engine.setSettings(peer.playerId, sanitizeSettings(message.settings) ?? {}); break;
+        case 'ping': send(ws, { t: 'pong', ts: Date.now() }); break;
+        case 'leave': events = engine.removePlayer(peer.playerId); ws.close(1000, 'left'); break;
+        case 'stroke': {
+          const event = message.event as StrokeEvent;
+          if (!event || typeof event !== 'object') break;
+          if (event.op === 'start') {
+            events = engine.beginStroke(peer.playerId, {
+              id: event.stroke.id,
+              tool: event.stroke.tool,
+              color: event.stroke.color,
+              width: event.stroke.width,
+              point: [event.stroke.points[0], event.stroke.points[1]],
+            });
+          } else if (event.op === 'points') events = engine.addStrokePoints(peer.playerId, event.strokeId, event.points);
+          else if (event.op === 'end') events = engine.endStroke(peer.playerId, event.strokeId);
+          else if (event.op === 'undo') events = engine.undoStroke(peer.playerId);
+          else if (event.op === 'clear') events = engine.clearCanvas(peer.playerId);
+          break;
+        }
+        default: break;
+      }
+      dispatch(room, events);
+    });
+
+    ws.on('close', () => {
+      room.peers.delete(peer);
+      if (peer.playerId && room.engine) {
+        room.engine.removePlayer(peer.playerId);
+        broadcastState(room);
+      }
+      if (room.peers.size === 0) {
+        stopTimer(room);
+        room.cleanup = setTimeout(() => rooms.delete(code), 120_000);
+        room.cleanup.unref?.();
+      }
+    });
+  });
+
+  await new Promise<void>((resolve) => wss.once('listening', resolve));
+  const address = wss.address() as AddressInfo;
+
+  return {
+    port: address.port,
+    close: async () => {
+      for (const room of rooms.values()) {
+        stopTimer(room);
+        if (room.cleanup) clearTimeout(room.cleanup);
+        for (const peer of room.peers) peer.ws.terminate();
+      }
+      rooms.clear();
+      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    },
+  };
+}
+
+const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isDirectRun) {
+  const port = Number(process.env.ROOM_PORT ?? 8787);
+  startRoomServer(port).then((server) => {
+    console.log(`MIMO DRAW local room server listening on ws://localhost:${server.port}/room/CODE`);
+  });
+}

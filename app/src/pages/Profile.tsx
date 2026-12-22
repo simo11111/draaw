@@ -1,0 +1,322 @@
+import { useState } from 'react';
+import { levelProgress, rankForLevel, useApp, type PlayerProfile } from '../store';
+import { PageShell } from '../components/Layout';
+import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input } from '../components/ui';
+import { ACHIEVEMENTS, LADDER } from '../data/demo';
+import { flagEmoji, prettyDate } from '../lib/format';
+import { CATEGORY_META } from '../game/words';
+import type { WordCategory } from '../game/types';
+
+const AVATARS = ['fox', 'cat', 'owl', 'ghost', 'robot', 'blob', 'frog', 'lion'];
+const FRAMES: PlayerProfile['avatarFrame'][] = ['none', 'bronze', 'silver', 'gold', 'crimson'];
+
+export function Profile({ username }: { username?: string }) {
+  const { profile, updateProfile, tr, toast, go, history, friends, lang } = useApp();
+  const [editOpen, setEditOpen] = useState(false);
+  const [draft, setDraft] = useState(profile);
+
+  const ladderPlayer = username && username !== profile.username ? LADDER.find((p) => p.username === username) : undefined;
+  const isMe = !ladderPlayer;
+
+  const subject: PlayerProfile = ladderPlayer
+    ? {
+        ...profile,
+        id: ladderPlayer.id,
+        username: ladderPlayer.username,
+        displayName: ladderPlayer.displayName,
+        avatar: ladderPlayer.avatar,
+        country: ladderPlayer.country,
+        level: ladderPlayer.level,
+        xp: ladderPlayer.xp,
+        points: ladderPlayer.points,
+        wins: ladderPlayer.wins,
+        matches: Math.round(ladderPlayer.wins * 1.9),
+        bestScore: 520,
+        streak: 4,
+        bestStreak: 12,
+        bio: 'Competitive doodler. Mostly here for the impossible words.',
+        achievements: ACHIEVEMENTS.filter((a) => ladderPlayer.level > 10 || a.rarity === 'common').slice(0, 6).map((a) => a.id),
+        privacy: 'public',
+        role: 'player',
+      }
+    : profile;
+
+  const rank = rankForLevel(subject.level);
+  const progress = levelProgress(subject.xp);
+  const winRate = subject.matches ? Math.round((subject.wins / subject.matches) * 100) : 0;
+
+  const shareProfile = async () => {
+    const url = `${window.location.origin}${window.location.pathname}#/profile/${subject.username}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${subject.displayName} on MIMO DRAW`, url });
+        return;
+      } catch {
+        /* cancelled */
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Profile link copied', 'success');
+    } catch {
+      toast(url);
+    }
+  };
+
+  const saveProfile = () => {
+    updateProfile({
+      displayName: draft.displayName.trim() || profile.displayName,
+      username: draft.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || profile.username,
+      bio: draft.bio.slice(0, 180),
+      country: draft.country,
+      avatar: draft.avatar,
+      avatarFrame: draft.avatarFrame,
+      privacy: draft.privacy,
+    });
+    setEditOpen(false);
+    toast('Profile updated', 'success');
+  };
+
+  return (
+    <PageShell className="max-w-6xl">
+      {/* banner */}
+      <Card className="overflow-hidden">
+        <div className="relative h-36 overflow-hidden border-b border-line bg-[radial-gradient(120%_160%_at_15%_0%,rgba(163,22,45,0.5),rgba(25,13,18,0.35))] sm:h-48">
+          <div className="absolute inset-0 dotted-grid opacity-25" />
+          <svg className="absolute end-4 top-3 h-28 w-40 text-accent/25 sm:h-40 sm:w-60" viewBox="0 0 200 120" fill="none" aria-hidden="true">
+            <path d="M8 104c30-52 68-78 100-60 24 14 30 42 50 54" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="150" cy="30" r="16" stroke="currentColor" strokeWidth="2" />
+            <path d="m28 22 10 18 18 3-13 13 3 19-18-9-17 9 3-19L1 43l18-3z" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M120 106c8-16 18-22 30-14M160 92c6-10 14-12 22-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <div className="absolute start-5 top-4 flex items-center gap-2">
+            <Badge tone="accent"><Icon name="sparkles" size={10} /> {rank.name} rank</Badge>
+            {subject.privacy !== 'public' && <Badge tone="neutral"><Icon name="lock" size={10} /> {subject.privacy}</Badge>}
+          </div>
+          <div className="absolute end-4 top-4 flex gap-2">
+            {isMe && <Button size="sm" variant="secondary" icon="edit" onClick={() => { setDraft(profile); setEditOpen(true); }}>Edit</Button>}
+            <Button size="sm" variant="secondary" icon="share" onClick={shareProfile}>Share</Button>
+          </div>
+        </div>
+
+        <div className="relative px-5 pb-5">
+          <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
+            <div className="flex items-end gap-4">
+              <div className="rounded-full bg-card p-1">
+                <Avatar seed={subject.avatar} name={subject.displayName} size={92} frame={subject.avatarFrame} />
+              </div>
+              <div className="pb-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-2xl font-extrabold sm:text-3xl">{subject.displayName}</h1>
+                  <LevelBadge level={subject.level} />
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span>@{subject.username}</span>
+                  <span className="text-line">•</span>
+                  <span>{flagEmoji(subject.country)} {subject.country}</span>
+                  <span className="text-line">•</span>
+                  <span>Joined {prettyDate(subject.joinedAt)}</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 pb-1">
+              {!isMe && <Button size="sm" icon="plus" onClick={() => toast('Friend request sent', 'success')}>Add friend</Button>}
+              <Button size="sm" variant="ghost" icon="chat" onClick={() => toast('Direct messages come with Supabase auth')}>Message</Button>
+            </div>
+          </div>
+
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">{subject.bio || 'No bio yet.'}</p>
+
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {subject.favoriteCategories.map((category) => (
+              <Chip key={category} icon="heart">{CATEGORY_META[category as WordCategory]?.en ?? category}</Chip>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      {/* stats */}
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {[
+          { label: tr('Matches', 'Parties', 'مباريات'), value: subject.matches, icon: 'play' as const },
+          { label: tr('Wins', 'Victoires', 'انتصارات'), value: subject.wins, icon: 'trophy' as const },
+          { label: tr('Win rate', 'Taux de victoire', 'نسبة الفوز'), value: `${winRate}%`, icon: 'star' as const },
+          { label: tr('Points', 'Points', 'النقاط'), value: subject.points.toLocaleString(), icon: 'sparkles' as const },
+          { label: tr('Best score', 'Meilleur score', 'أفضل نتيجة'), value: subject.bestScore, icon: 'medal' as const },
+          { label: tr('Streak', 'Série', 'السلسلة'), value: `${subject.streak} / ${subject.bestStreak}`, icon: 'crown' as const },
+        ].map((stat) => (
+          <Card key={stat.label} className="p-3.5">
+            <Icon name={stat.icon} size={15} className="text-accent" />
+            <div className="mt-2 font-display text-lg font-bold leading-none text-cream">{stat.value}</div>
+            <div className="mt-1 text-[10px] uppercase tracking-wider text-muted">{stat.label}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          {/* achievements */}
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 font-display text-base font-bold"><Icon name="medal" size={16} className="text-gold" /> {tr('Achievements', 'Succès', 'الإنجازات')}</h2>
+              <Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => go('/achievements')}>{tr('All', 'Tout', 'الكل')}</Button>
+            </div>
+            <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-6">
+              {ACHIEVEMENTS.slice(0, 12).map((achievement) => {
+                const unlocked = subject.achievements.includes(achievement.id);
+                return (
+                  <div key={achievement.id} className="flex flex-col items-center gap-1.5 text-center" title={achievement.title}>
+                    <span
+                      className="grid h-14 w-14 place-items-center rounded-full border"
+                      style={{
+                        borderColor: unlocked ? achievement.color : '#40202B',
+                        background: unlocked ? `radial-gradient(circle at 30% 25%, ${achievement.color}44, #211219 72%)` : '#170c11',
+                      }}
+                    >
+                      <Icon name={unlocked ? achievement.icon : 'lock'} size={20} className={unlocked ? 'text-cream' : 'text-muted/60'} />
+                    </span>
+                    <span className="line-clamp-1 text-[9px] text-muted">{achievement.title}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* match history */}
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line/70 px-5 py-4">
+              <h2 className="flex items-center gap-2 font-display text-base font-bold"><Icon name="list" size={16} className="text-accent" /> {tr('Recent matches', 'Parties récentes', 'المباريات الأخيرة')}</h2>
+              <Badge>{history.length}</Badge>
+            </div>
+            {history.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">No matches yet - play a round!</div>
+            ) : (
+              <div className="divide-y divide-line/50">
+                {history.slice(0, 6).map((match) => (
+                  <div key={match.id} className="flex items-center gap-3 px-4 py-3">
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${match.won ? 'border-gold/40 bg-gold/10 text-gold' : 'border-line bg-card text-muted'}`}>
+                      <Icon name={match.won ? 'trophy' : 'pencil'} size={15} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-semibold text-cream">{match.room}</span>
+                        <Badge tone={match.mode === 'practice' ? 'neutral' : 'accent'}>{match.mode}</Badge>
+                      </div>
+                      <div className="text-[10px] text-muted">{prettyDate(match.date, lang)} · {match.players} players · {match.rounds} rounds</div>
+                    </div>
+                    <div className="text-end">
+                      <div className={`font-display text-xs font-bold ${match.place === 1 ? 'text-gold' : 'text-cream'}`}>#{match.place}</div>
+                      <div className="text-[10px] text-muted">{match.points} pts</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        <aside className="space-y-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-bold">{tr('Level & rank', 'Niveau et rang', 'المستوى والرتبة')}</h2>
+              <RankEmblem tier={rank} size={38} />
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-ink-2 font-display text-lg font-extrabold text-cream">{subject.level}</div>
+              <div className="min-w-0 flex-1">
+                <div className="flex justify-between text-[10px] text-muted"><span>{rank.name}</span><span>{progress.into}/500 XP</span></div>
+                <Progress className="mt-1.5" value={progress.into} max={500} />
+              </div>
+            </div>
+            <p className="mt-3 text-[10px] leading-relaxed text-muted">Earn XP with every match, correct guess and drawing. The next rank unlocks at level {rank.id === 'bronze' ? 5 : rank.id === 'silver' ? 10 : rank.id === 'gold' ? 15 : rank.id === 'platinum' ? 20 : rank.id === 'diamond' ? 30 : 50}.</p>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-bold">{tr('Friends', 'Amis', 'الأصدقاء')}</h2>
+              <Button size="sm" variant="ghost" onClick={() => go('/friends')}>Manage</Button>
+            </div>
+            <div className="mt-3 space-y-2">
+              {friends.slice(0, 5).map((friend) => (
+                <div key={friend.id} className="flex items-center gap-2.5">
+                  <div className="relative">
+                    <Avatar seed={friend.avatar} size={28} />
+                    <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs text-cream">{friend.displayName}</div>
+                    <div className="truncate text-[9px] text-muted">{friend.online ? friend.status : 'offline'}</div>
+                  </div>
+                  <LevelBadge level={friend.level} size="sm" />
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="font-display text-sm font-bold">{tr('Privacy', 'Confidentialité', 'الخصوصية')}</h2>
+            <div className="mt-2 flex items-center gap-2 text-xs text-muted">
+              <Icon name={subject.privacy === 'public' ? 'globe' : subject.privacy === 'friends' ? 'users' : 'lock'} size={14} />
+              {subject.privacy === 'public' ? 'Public profile' : subject.privacy === 'friends' ? 'Friends can see this profile' : 'Private profile'}
+            </div>
+            <Button size="sm" variant="secondary" className="mt-3 w-full" icon="settings" onClick={() => go('/settings')}>{tr('Privacy settings', 'Réglages de confidentialité', 'إعدادات الخصوصية')}</Button>
+          </Card>
+        </aside>
+      </div>
+
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit your profile"
+        size="lg"
+        footer={<><Button variant="ghost" onClick={() => setEditOpen(false)}>Cancel</Button><Button icon="check" onClick={saveProfile}>Save profile</Button></>}
+      >
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Display name" value={draft.displayName} maxLength={28} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
+            <Input label="Username" value={draft.username} maxLength={20} onChange={(e) => setDraft({ ...draft, username: e.target.value })} hint="Letters, numbers and underscore" />
+          </div>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Bio</span>
+            <textarea
+              value={draft.bio}
+              onChange={(e) => setDraft({ ...draft, bio: e.target.value.slice(0, 180) })}
+              rows={3}
+              className="w-full resize-none rounded-xl border border-line bg-ink-2/70 px-3.5 py-2.5 text-sm text-cream focus:border-accent/60 focus:outline-none"
+            />
+            <span className="mt-1 block text-end text-[10px] text-muted">{draft.bio.length}/180</span>
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select label="Country" value={draft.country} onChange={(e) => setDraft({ ...draft, country: e.target.value })}>
+              {['MA', 'FR', 'AE', 'TN', 'JP', 'BR', 'NG', 'US', 'GB', 'DE'].map((code) => <option key={code} value={code}>{flagEmoji(code)} {code}</option>)}
+            </Select>
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Privacy</span>
+              <Segmented value={draft.privacy} onChange={(privacy) => setDraft({ ...draft, privacy })} options={[{ value: 'public', label: 'Public' }, { value: 'friends', label: 'Friends' }, { value: 'private', label: 'Private' }]} />
+            </div>
+          </div>
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Avatar</span>
+            <div className="flex flex-wrap gap-2">
+              {AVATARS.map((seed) => (
+                <button key={seed} onClick={() => setDraft({ ...draft, avatar: seed })} className={`rounded-full p-0.5 transition ${draft.avatar === seed ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-line'}`} aria-label={`Avatar ${seed}`}>
+                  <Avatar seed={seed} size={44} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Avatar frame</span>
+            <div className="flex flex-wrap gap-3">
+              {FRAMES.map((frame) => (
+                <button key={frame} onClick={() => setDraft({ ...draft, avatarFrame: frame })} className={`rounded-full p-0.5 transition ${draft.avatarFrame === frame ? 'ring-2 ring-accent' : ''}`} aria-label={`Frame ${frame}`}>
+                  <Avatar seed={draft.avatar} size={40} frame={frame} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
+    </PageShell>
+  );
+}

@@ -1,0 +1,15 @@
+{
+  "id": "unk_e8dd74242df6db6b",
+  "revision": 3,
+  "question": "What does gartic.io's real interface look like at desktop, tablet and phone widths?",
+  "severity": "medium",
+  "domain": "reference-design",
+  "status": "resolved",
+  "probes": [
+    "Re-capture https://gartic.io/ when it is not blocked by Cloudflare",
+    "Person-supplied screenshots of the reference site"
+  ],
+  "evidence_for": [],
+  "evidence_against": [],
+  "resolution": "The only interface observable for gartic.io is Cloudflare's 'Attention Required' block page at desktop, tablet and phone widths (capture/screenshot-*.png and capture.json). The start page now reproduces it: rebuild_check reports 95% alike overall (1440 px 99%, 768 px 98%, 390 px 89%; text 100%). The real gartic.io drawing interface was never observable in Clean room and remains out of scope."
+}

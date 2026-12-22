@@ -1,0 +1,729 @@
+import { useEffect, useRef, useState } from 'react';
+import { useApp } from '../store';
+import { useRoomSession } from '../game/useRoomSession';
+import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
+import { Avatar, Badge, Button, Card, Chip, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select } from '../components/ui';
+import { RoomDoodle, LoadingMark } from '../components/Art';
+import { navigate } from '../router';
+import { RANK_TIERS } from '../store';
+import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
+import type { ChatMessage, Language, PlayerView, RoomView, WordCategory } from '../game/types';
+
+const COLORS = ['#F8F2F3', '#E54858', '#F5C66B', '#4FD1A1', '#8FC9FF', '#F0A6FF', '#FF9A76', '#211219'];
+const BRUSHES = [4, 10, 20, 34];
+const REACTIONS = ['❤️', '😂', '😮', '👏', '🔥'];
+
+function roomInvite(code: string): string {
+  return `${window.location.origin}${window.location.pathname}#/room/${code}`;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ------------------------------------------------------------------ pieces
+
+function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, compact = false }: {
+  player: PlayerView;
+  drawerId: string | null;
+  hostId: string;
+  guessed: boolean;
+  onKick?: () => void;
+  canKick?: boolean;
+  compact?: boolean;
+}) {
+  const isDrawer = player.id === drawerId;
+  return (
+    <div className={`group flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition hover:bg-white/[0.03] ${!player.connected ? 'opacity-45' : ''}`}>
+      <div className="relative shrink-0">
+        <Avatar seed={player.avatar} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
+        {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white"><Icon name="pencil" size={9} /></span>}
+        {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1">
+          <span className="truncate text-xs font-semibold text-cream">{player.name}</span>
+          {player.id === hostId && <Icon name="crown" size={11} className="shrink-0 text-gold" />}
+          {player.isBot && <span className="rounded bg-white/5 px-1 text-[8px] uppercase tracking-wider text-muted">bot</span>}
+          {player.id === hostId && <span className="sr-only">host</span>}
+        </div>
+        {!compact && <div className="text-[10px] text-muted">{isDrawer ? 'drawing now' : guessed ? 'guessed it' : player.connected ? 'ready' : 'disconnected'}</div>}
+      </div>
+      <span className="font-display text-xs font-bold text-cream">{player.score}</span>
+      {canKick && onKick && player.id !== hostId && (
+        <button onClick={onKick} className="grid h-6 w-6 place-items-center rounded-md text-muted opacity-0 transition hover:bg-danger/15 hover:text-danger group-hover:opacity-100" aria-label={`Remove ${player.name}`}>
+          <Icon name="x" size={12} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function MessageLine({ message }: { message: ChatMessage }) {
+  if (message.kind === 'system' || message.kind === 'join' || message.kind === 'leave') {
+    return <div className="py-0.5 text-center text-[10px] italic text-muted/80">{message.text}</div>;
+  }
+  if (message.kind === 'correct') {
+    return (
+      <div className="flex items-center gap-1.5 py-0.5 text-[11px] font-semibold text-success">
+        <Icon name="check" size={11} /> {message.text}
+      </div>
+    );
+  }
+  if (message.kind === 'close') {
+    return (
+      <div className="flex items-center gap-1.5 py-0.5 text-[11px] font-medium text-gold">
+        <Icon name="sparkles" size={11} /> {message.text}
+      </div>
+    );
+  }
+  if (message.kind === 'reaction') {
+    return <div className="py-0.5 text-lg leading-none">{message.text} <span className="align-middle text-[9px] text-muted">{message.name}</span></div>;
+  }
+  return (
+    <div className="flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
+      <span className="shrink-0 font-semibold text-accent/90">{message.name}</span>
+      <span className="min-w-0 break-words text-cream/85">{message.text}</span>
+    </div>
+  );
+}
+
+function ChatPanel({ room, mode, myId, onGuess, onChat, onReaction }: {
+  room: RoomView;
+  mode: 'practice' | 'online';
+  myId: string;
+  onGuess: (text: string) => void;
+  onChat: (text: string) => void;
+  onReaction: (emoji: string) => void;
+}) {
+  const [text, setText] = useState('');
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const me = room.players.find((player) => player.id === myId);
+  const isDrawer = room.drawerId === myId;
+  const guessed = me?.guessed ?? false;
+  const drawing = room.phase === 'drawing';
+  const canGuess = drawing && !isDrawer && !guessed;
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [room.messages.length]);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const clean = text.trim();
+    if (!clean) return;
+    if (canGuess) onGuess(clean);
+    else onChat(clean);
+    setText('');
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
+        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> chat</span>
+        <span className="text-[9px] text-muted/60">{mode === 'practice' ? 'practice' : 'live'}</span>
+      </div>
+      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+        {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? 'Chat with your guessers while you draw.' : 'Be the first to guess!') : 'Say hi to the room.'}</p>}
+        {room.messages.slice(-60).map((message) => <MessageLine key={message.id} message={message} />)}
+        <div ref={bottomRef} />
+      </div>
+      {drawing && (
+        <div className="flex items-center gap-1 border-t border-line/50 px-2 py-1.5">
+          {REACTIONS.map((emoji) => (
+            <button key={emoji} onClick={() => onReaction(emoji)} className="grid h-7 w-7 place-items-center rounded-lg text-sm transition hover:scale-110 hover:bg-white/5" aria-label={`React ${emoji}`}>
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+      <form onSubmit={submit} className="flex items-center gap-1.5 border-t border-line/60 p-2">
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={140}
+          placeholder={canGuess ? 'Type your guess…' : 'Say something…'}
+          className={`h-9 min-w-0 flex-1 rounded-lg border bg-ink-2 px-3 text-xs text-cream placeholder:text-muted/50 focus:outline-none ${canGuess ? 'border-accent/40 focus:border-accent' : 'border-line focus:border-accent/50'}`}
+          aria-label={canGuess ? 'Your guess' : 'Chat message'}
+          disabled={room.phase === 'gameEnd'}
+        />
+        <button type="submit" className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label="Send">
+          <Icon name={canGuess ? 'check' : 'send'} size={15} />
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function PlayersPanel({ room, myId, onKick }: { room: RoomView; myId: string; onKick: (id: string) => void }) {
+  const sorted = room.phase === 'lobby' ? room.players : room.ranking;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
+        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="users" size={12} /> players</span>
+        <span className="rounded-pill bg-white/5 px-1.5 py-0.5 text-[9px] text-muted">{room.players.length}/{room.settings.maxPlayers}</span>
+      </div>
+      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
+        {sorted.map((player) => (
+          <PlayerRow
+            key={player.id}
+            player={player}
+            drawerId={room.drawerId}
+            hostId={room.hostId}
+            guessed={player.guessed}
+            canKick={room.hostId === myId && player.id !== myId}
+            onKick={() => onKick(player.id)}
+          />
+        ))}
+      </div>
+      <div className="border-t border-line/60 p-2 text-[9px] leading-relaxed text-muted">
+        {room.drawerId ? `Round ${room.round} of ${room.totalRounds}` : 'Waiting in the lobby'}
+      </div>
+    </div>
+  );
+}
+
+function TimerBubble({ timeLeft, total }: { timeLeft: number; total: number }) {
+  const danger = timeLeft <= 15;
+  return (
+    <div className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${danger ? 'border-danger/50 bg-danger/10 text-danger' : 'border-line bg-ink-2/70 text-cream'}`}>
+      <Icon name="clock" size={14} className={danger ? 'animate-pulse' : 'text-muted'} />
+      <span className="font-display text-sm font-bold tabular-nums">{Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}</span>
+      <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-white/10 sm:block">
+        <span className={`block h-full rounded-full transition-[width] duration-500 ${danger ? 'bg-danger' : 'bg-accent'}`} style={{ width: `${Math.max(0, (timeLeft / Math.max(1, total)) * 100)}%` }} />
+      </span>
+    </div>
+  );
+}
+
+function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) {
+  if (room.phase === 'drawing' || room.phase === 'roundEnd') {
+    return (
+      <div className="min-w-0 text-center">
+        <div className="text-[9px] uppercase tracking-[0.2em] text-muted">{isDrawer ? 'your word' : 'guess this'}</div>
+        <div className={`mt-0.5 truncate font-display text-sm font-bold tracking-[0.12em] ${isDrawer ? 'text-gold' : 'text-cream'}`}>
+          {isDrawer ? room.word ?? room.lastRound?.word : room.hint || '＿ ＿ ＿'}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="text-center">
+      <div className="text-[9px] uppercase tracking-[0.2em] text-muted">word</div>
+      <div className="mt-0.5 font-display text-sm font-bold tracking-widest text-muted">＿ ＿ ＿</div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ lobby
+
+function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
+  const { profile, toast } = useApp();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [rounds, setRounds] = useState(room.settings.rounds);
+  const [seconds, setSeconds] = useState(room.settings.roundSeconds);
+  const [language, setLanguage] = useState<Language>(room.settings.language);
+  const [categories, setCategories] = useState<WordCategory[]>(room.settings.categories);
+  const invite = roomInvite(room.code);
+
+  const share = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'MIMO DRAW room', text: `Join my room ${room.code}`, url: invite });
+        return;
+      } catch {
+        /* cancelled */
+      }
+    }
+    if (await copyText(invite)) toast('Invite link copied', 'success');
+    else toast(invite);
+  };
+
+  const saveSettings = () => {
+    session.updateRoomSettings({ rounds, roundSeconds: seconds, language, categories });
+    setSettingsOpen(false);
+    toast('Room settings updated', 'success');
+  };
+
+  const toggleCategory = (category: WordCategory) => {
+    setCategories((prev) => (prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]));
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 pb-24 pt-6 sm:px-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="font-display text-2xl font-bold sm:text-3xl">{room.settings.name}</h1>
+            <Badge tone={room.settings.isPublic ? 'accent' : 'neutral'}>{room.settings.isPublic ? 'public' : 'private'}</Badge>
+          </div>
+          <p className="mt-1 text-xs text-muted">Hosted by {room.players.find((p) => p.id === room.hostId)?.name ?? 'someone'} · {room.settings.rounds} rounds · {room.settings.roundSeconds}s</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" icon="share" onClick={share}>Invite</Button>
+          {session.isHost && <Button variant="secondary" size="sm" icon="settings" onClick={() => setSettingsOpen(true)}>Settings</Button>}
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-[1.25fr_1fr]">
+        <Card className="overflow-hidden">
+          <div className="relative flex h-36 items-center justify-between overflow-hidden border-b border-line bg-[radial-gradient(130%_130%_at_0%_0%,rgba(163,22,45,0.45),rgba(25,13,18,0.3))] px-6">
+            <div className="relative z-10">
+              <div className="text-[10px] uppercase tracking-[0.24em] text-muted">Room code</div>
+              <div className="mt-1 font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</div>
+              <button onClick={share} className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:underline"><Icon name="link" size={11} /> copy invite link</button>
+            </div>
+            <RoomDoodle variant={room.code.charCodeAt(0) % 4} className="relative z-10 h-24 w-28 opacity-90" />
+            <div className="absolute -end-10 -top-10 h-40 w-40 rounded-full bg-accent/15 blur-2xl" />
+          </div>
+          <div className="p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">In the room</h2>
+              <span className="text-[10px] text-muted">{room.players.length}/{room.settings.maxPlayers}</span>
+            </div>
+            <div className="space-y-1">
+              {room.players.map((player) => (
+                <PlayerRow key={player.id} player={player} drawerId={room.drawerId} hostId={room.hostId} guessed={player.guessed} canKick={session.isHost} onKick={() => session.kick(player.id)} />
+              ))}
+            </div>
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5 text-[11px] text-muted">
+              <Icon name="users" size={13} /> Invite friends with the code or link - they appear here instantly.
+            </div>
+          </div>
+        </Card>
+
+        <div className="space-y-4">
+          <Card className="p-5">
+            <div className="flex items-center gap-2">
+              {session.isHost ? (
+                <Button className="w-full" size="lg" icon="play" onClick={session.start} disabled={room.players.length < 2}>
+                  Start drawing
+                </Button>
+              ) : (
+                <Button className="w-full" size="lg" variant="secondary" disabled icon="clock">
+                  Waiting for the host
+                </Button>
+              )}
+            </div>
+            {room.players.length < 2 && <p className="mt-2 text-center text-[10px] text-muted">At least 2 players are needed to start.</p>}
+            {session.mode === 'practice' && (
+              <div className="mt-3 flex items-start gap-2 rounded-lg border border-gold/25 bg-gold/5 px-3 py-2 text-[10px] leading-relaxed text-gold/90">
+                <Icon name="bot" size={12} className="mt-0.5 shrink-0" />
+                Practice room: the other players are MIMO computer bots. Connect a room server for real multiplayer.
+              </div>
+            )}
+            <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+              {[
+                ['Rounds', room.settings.rounds],
+                ['Round time', `${room.settings.roundSeconds}s`],
+                ['Language', LANGUAGE_LABELS[room.settings.language].native],
+                ['Goal', room.settings.pointsGoal ? `${room.settings.pointsGoal} pts` : 'Endless'],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-ink-2/50 px-2.5 py-2">
+                  <div className="text-[9px] uppercase tracking-wider text-muted">{label}</div>
+                  <div className="mt-0.5 font-semibold text-cream">{value}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="flex h-64 flex-col overflow-hidden md:h-80">
+            <ChatPanel room={room} mode={session.mode} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />
+          </Card>
+        </div>
+      </div>
+
+      <Modal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Room settings"
+        footer={<><Button variant="ghost" onClick={() => setSettingsOpen(false)}>Cancel</Button><Button icon="check" onClick={saveSettings}>Save settings</Button></>}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select label="Rounds" value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+          </Select>
+          <Select label="Round time" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+            {[30, 45, 60, 80, 90, 120, 180].map((n) => <option key={n} value={n}>{n}s</option>)}
+          </Select>
+          <div className="sm:col-span-2">
+            <Select label="Language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+              {(Object.keys(LANGUAGE_LABELS) as Language[]).map((id) => <option key={id} value={id}>{LANGUAGE_LABELS[id].native} - {LANGUAGE_LABELS[id].name}</option>)}
+            </Select>
+          </div>
+          <div className="sm:col-span-2">
+            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Word categories</div>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(CATEGORY_META) as WordCategory[]).filter((c) => c !== 'custom').map((category) => (
+                <Chip key={category} active={categories.includes(category)} onClick={() => toggleCategory(category)}>{CATEGORY_META[category].icon} {CATEGORY_META[category].en}</Chip>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-muted">
+        <Avatar seed={profile.avatar} size={14} /> you are {profile.displayName} · {room.hostId === profile.id ? 'host' : 'guest'}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ game
+
+function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, onClear }: {
+  tool: 'pen' | 'eraser';
+  setTool: (tool: 'pen' | 'eraser') => void;
+  color: string;
+  setColor: (color: string) => void;
+  width: number;
+  setWidth: (width: number) => void;
+  onUndo: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-line/60 bg-card/60 px-2.5 py-2">
+      <div className="flex items-center gap-1">
+        {COLORS.map((swatch) => (
+          <button
+            key={swatch}
+            onClick={() => { setColor(swatch); setTool('pen'); }}
+            className={`h-6 w-6 rounded-full border transition hover:scale-110 sm:h-7 sm:w-7 ${tool === 'pen' && color === swatch ? 'border-cream ring-2 ring-accent/50' : 'border-white/20'}`}
+            style={{ background: swatch }}
+            aria-label={`Colour ${swatch}`}
+          />
+        ))}
+      </div>
+      <div className="mx-1 h-6 w-px bg-line" />
+      <div className="flex items-center gap-1">
+        {BRUSHES.map((size) => (
+          <button key={size} onClick={() => setWidth(size)} className={`grid h-7 w-7 place-items-center rounded-lg border transition ${width === size ? 'border-accent/50 bg-accent/15' : 'border-transparent hover:bg-white/5'}`} aria-label={`Brush ${size}`}>
+            <span className="rounded-full bg-cream" style={{ width: Math.max(3, size / 2.4), height: Math.max(3, size / 2.4) }} />
+          </button>
+        ))}
+      </div>
+      <div className="mx-1 h-6 w-px bg-line" />
+      <div className="flex items-center gap-1">
+        <button onClick={() => setTool('eraser')} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === 'eraser' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-muted hover:bg-white/5'}`} aria-label="Eraser"><Icon name="eraser" size={15} /></button>
+        <button onClick={onUndo} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
+        <button onClick={onClear} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger" aria-label="Clear canvas"><Icon name="trash" size={15} /></button>
+      </div>
+    </div>
+  );
+}
+
+function Podium({ room }: { room: RoomView }) {
+  const top = room.ranking.slice(0, 3);
+  const order = [top[1], top[0], top[2]].filter(Boolean);
+  const heights = ['h-20', 'h-28', 'h-16'];
+  const medals = [RANK_TIERS[1], RANK_TIERS[2], RANK_TIERS[0]];
+  return (
+    <div className="flex items-end justify-center gap-3 sm:gap-5">
+      {order.map((player, index) => {
+        const place = top.findIndex((p) => p.id === player.id) + 1;
+        const medal = medals[place - 1] ?? RANK_TIERS[0];
+        return (
+          <div key={player.id} className="flex w-24 flex-col items-center sm:w-28">
+            <div className="relative mb-1">
+              <Avatar seed={player.avatar} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
+              <span className="absolute -bottom-1 start-1/2 -translate-x-1/2 rounded-full border border-ink px-1.5 py-0.5 text-[9px] font-bold" style={{ background: medal.color, color: '#1a0d12' }}>{place}</span>
+            </div>
+            <div className="max-w-full truncate text-xs font-semibold text-cream">{player.name}</div>
+            <div className="text-[10px] text-muted">{player.score} pts</div>
+            <div className={`mt-1.5 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-2 ${heights[index]} ${place === 1 ? 'border-gold/40 bg-gold/10' : 'border-line bg-card/60'}`}>
+              <RankEmblem tier={medal} size={place === 1 ? 30 : 24} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
+  const { profile, go } = useApp();
+  const place = room.ranking.findIndex((p) => p.id === session.myId) + 1;
+  const me = room.players.find((p) => p.id === session.myId);
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8">
+      <div className="text-center">
+        <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-pill border border-gold/30 bg-gold/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold"><Icon name="trophy" size={12} /> match complete</div>
+        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{place === 1 ? 'You took the crown!' : `You placed #${place}`}</h1>
+        <p className="mt-1 text-sm text-muted">{me?.score ?? 0} points · saved to your profile · +{45 + Math.round((me?.score ?? 0) / 4)} XP</p>
+      </div>
+
+      <Card className="mt-6 overflow-hidden p-5">
+        <Podium room={room} />
+        <div className="mt-5 space-y-1">
+          {room.ranking.map((player, index) => (
+            <div key={player.id} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${player.id === session.myId ? 'bg-accent/8' : ''}`}>
+              <span className={`w-5 text-center font-display text-xs font-bold ${index === 0 ? 'text-gold' : 'text-muted'}`}>{index + 1}</span>
+              <Avatar seed={player.avatar} size={26} />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-cream">{player.name} {player.id === session.myId && <span className="text-accent">(you)</span>} {player.isBot && <span className="text-[9px] text-muted">bot</span>}</span>
+              <span className="font-display text-xs font-bold">{player.score}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {session.isHost ? (
+            <Button icon="refresh" onClick={session.playAgain}>Play again</Button>
+          ) : (
+            <Button variant="secondary" disabled icon="clock">Waiting for host</Button>
+          )}
+          <Button variant="secondary" icon="door" onClick={() => go('/lobby')}>Back to lobby</Button>
+          <Button variant="ghost" icon="user" onClick={() => go('/profile')}>View profile</Button>
+        </div>
+        <p className="mt-3 text-center text-[10px] text-muted">Signed in as {profile.displayName} · match history updated locally</p>
+      </Card>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ page
+
+export function GameRoom({ code }: { code: string }) {
+  const { toast, go } = useApp();
+  const session = useRoomSession(code);
+  const { room } = session;
+  const [tool, setTool] = useState<'pen' | 'eraser'>('pen');
+  const [color, setColor] = useState(COLORS[1]);
+  const [width, setWidth] = useState(BRUSHES[1]);
+  const [mobileTab, setMobileTab] = useState<'chat' | 'players'>('chat');
+
+  const isDrawer = room?.drawerId === session.myId;
+
+  const invite = room ? roomInvite(room.code) : '';
+  const share = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'MIMO DRAW room', text: `Join my room ${room?.code}`, url: invite });
+        return;
+      } catch {
+        /* cancelled */
+      }
+    }
+    if (await copyText(invite)) toast('Invite link copied', 'success');
+  };
+
+  const handleBegin = (stroke: StrokeStart) => session.beginStroke(stroke);
+
+  if (!room) {
+    return (
+      <div className="grid min-h-screen place-items-center px-6">
+        <div className="text-center">
+          {session.status === 'open' || session.status === 'connecting' || session.status === 'reconnecting' ? (
+            <>
+              <LoadingMark label="Connecting to the room" />
+              <p className="mt-2 max-w-sm text-xs text-muted">Trying {code}. If your room server isn’t running yet, you can practise locally instead.</p>
+              <Button className="mt-4" variant="secondary" icon="play" onClick={session.switchToPractice}>Practice instead</Button>
+            </>
+          ) : (
+            <>
+              <EmptyState icon="alert" title="Room not available" text="The connection closed before the room answered. Check the room code or start a practice room." action={<Button icon="play" onClick={session.switchToPractice}>Start practice</Button>} />
+              <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (room.phase === 'gameEnd') return <GameEnd room={room} session={session} />;
+
+  if (room.phase === 'lobby') {
+    return (
+      <div>
+        <RoomTopBar room={room} session={session} onShare={share} />
+        <RoomLobby room={room} session={session} />
+      </div>
+    );
+  }
+
+  const playersPanel = <PlayersPanel room={room} myId={session.myId} onKick={session.kick} />;
+  const chatPanel = <ChatPanel room={room} mode={session.mode} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />;
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <RoomTopBar room={room} session={session} onShare={share} />
+
+      <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="rounded-2xl border border-line bg-card/70 p-2.5 sm:p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-pill border border-line bg-ink-2/70 px-2 py-1 text-[10px] font-semibold text-muted">R{room.round}/{room.totalRounds}</span>
+                <span className="inline-flex items-center gap-1 rounded-pill border border-accent/30 bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">
+                  <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? '…'}
+                </span>
+              </div>
+              <WordDisplay room={room} isDrawer={isDrawer} />
+              <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
+            </div>
+
+            <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10 sm:aspect-[16/10]">
+              {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
+                <DrawingCanvas
+                  strokes={session.strokes}
+                  canDraw={isDrawer && room.phase === 'drawing'}
+                  tool={tool}
+                  color={color}
+                  width={width}
+                  onBegin={handleBegin}
+                  onPoints={session.addPoints}
+                  onEnd={session.endStroke}
+                />
+              ) : (
+                <div className="grid h-full place-items-center p-6 text-center">
+                  <div>
+                    <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-[#40202B]/20 bg-white/60 text-[#A3162D]"><Icon name="pencil" size={24} /></div>
+                    <div className="font-display text-lg font-bold text-[#211219]">{room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word</div>
+                    <div className="mt-1 text-xs text-[#211219]/50">The round starts in {room.timeLeft}s…</div>
+                    <div className="mt-3 flex justify-center gap-1">
+                      {[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#A3162D]/60" style={{ animationDelay: `${i * 120}ms` }} />)}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {isDrawer && room.phase === 'choosing' && room.wordChoices && (
+                <div className="absolute inset-0 grid place-items-center bg-ink/55 p-4 backdrop-blur-[2px]">
+                  <div className="w-full max-w-md rounded-2xl border border-line bg-ink-2/95 p-4 shadow-2xl">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-display text-sm font-bold text-cream">Choose your word</h3>
+                      <span className="flex items-center gap-1 text-[10px] text-muted"><Icon name="clock" size={11} /> {room.timeLeft}s</span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-muted">Pick something you can sketch before the timer ends.</p>
+                    <div className="mt-3 space-y-2">
+                      {room.wordChoices.map((word, index) => (
+                        <button
+                          key={word}
+                          onClick={() => session.chooseWord(word)}
+                          className="group flex w-full items-center justify-between rounded-xl border border-line bg-card/80 px-3.5 py-2.5 text-start transition hover:border-accent/60 hover:bg-accent/10"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="grid h-6 w-6 place-items-center rounded-md bg-accent/12 font-display text-[10px] font-bold text-accent">{index + 1}</span>
+                            <span className="text-sm font-semibold text-cream">{word}</span>
+                          </span>
+                          <Icon name="arrowRight" size={14} className="text-muted transition group-hover:text-accent rtl:rotate-180" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {room.phase === 'roundEnd' && room.lastRound && (
+                <div className="absolute inset-0 grid place-items-center bg-ink/50 p-4 backdrop-blur-[1px]">
+                  <div className="animate-pop w-full max-w-xs rounded-2xl border border-line bg-ink-2/95 p-4 text-center shadow-2xl">
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-muted">the word was</div>
+                    <div className="mt-1 font-display text-2xl font-extrabold text-cream">{room.lastRound.word}</div>
+                    <div className="mt-3 space-y-1">
+                      {room.lastRound.guesses.length === 0 && <div className="text-[11px] text-muted">Nobody guessed it this time.</div>}
+                      {room.lastRound.guesses.map((guess) => (
+                        <div key={guess.playerId} className="flex items-center justify-between text-[11px]">
+                          <span className="text-cream">{guess.name}</span>
+                          <span className="font-bold text-success">+{guess.points}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[11px]">
+                      <span className="text-muted">Drawer bonus</span>
+                      <span className="font-bold text-gold">+{room.lastRound.drawerPoints}</span>
+                    </div>
+                    <div className="mt-2 text-[10px] text-muted">Next round in {room.timeLeft}s…</div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {isDrawer && room.phase === 'drawing' && (
+              <DrawToolbar
+                tool={tool}
+                setTool={setTool}
+                color={color}
+                setColor={setColor}
+                width={width}
+                setWidth={setWidth}
+                onUndo={session.undo}
+                onClear={session.clear}
+              />
+            )}
+            {!isDrawer && room.phase === 'drawing' && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
+                <span className="inline-flex items-center gap-1"><Icon name="eye" size={11} /> Watch the lines - then type your guess.</span>
+                <span className="inline-flex items-center gap-1"><Icon name="clock" size={11} /> Faster guesses score more.</span>
+              </div>
+            )}
+          </div>
+
+          {/* mobile panels */}
+          <div className="lg:hidden">
+            <Card className="flex h-[300px] flex-col overflow-hidden">
+              <div className="flex border-b border-line/60">
+                {(['chat', 'players'] as const).map((tab) => (
+                  <button key={tab} onClick={() => setMobileTab(tab)} className={`flex-1 px-3 py-2 text-[11px] font-semibold capitalize transition ${mobileTab === tab ? 'border-b-2 border-accent text-cream' : 'text-muted'}`}>
+                    {tab} {tab === 'players' && `(${room.players.length})`}
+                  </button>
+                ))}
+              </div>
+              {mobileTab === 'chat' ? chatPanel : playersPanel}
+            </Card>
+          </div>
+        </div>
+
+        <aside className="hidden min-h-0 flex-col gap-3 lg:flex">
+          <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <ChatPanel room={room} mode={session.mode} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />
+          </Card>
+          <Card className="flex max-h-[42vh] min-h-0 flex-col overflow-hidden">
+            {playersPanel}
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function RoomTopBar({ room, session, onShare }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onShare: () => void }) {
+  const { tr } = useApp();
+  const statusTone = session.mode === 'practice' ? 'gold' : session.status === 'open' ? 'success' : session.status === 'reconnecting' ? 'danger' : 'neutral';
+  const statusLabel = session.mode === 'practice' ? 'Practice' : session.status === 'open' ? 'Live' : session.status === 'reconnecting' ? 'Reconnecting' : session.status === 'connecting' ? 'Connecting' : 'Offline';
+  return (
+    <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-3 px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button onClick={() => navigate('/home')} aria-label="MIMO DRAW home" className="shrink-0"><Logo compact size={30} /></button>
+          <div className="h-6 w-px bg-line" />
+          <div className="min-w-0">
+            <div className="hidden truncate text-xs font-semibold text-cream sm:block">{room.settings.name}</div>
+            <div className="flex items-center gap-1 text-[9px] text-muted">
+              <span className="font-mono tracking-widest">{room.code}</span>
+              <span className="hidden sm:inline">·</span>
+              <span className="hidden items-center gap-0.5 sm:inline-flex"><Icon name="users" size={8} /> {room.players.length}</span>
+            </div>
+          </div>
+          <div className="hidden sm:block">
+            <Badge tone={statusTone}>
+              <span className={`h-1.5 w-1.5 rounded-full ${statusTone === 'success' ? 'bg-success' : statusTone === 'gold' ? 'bg-gold' : statusTone === 'danger' ? 'bg-danger' : 'bg-muted'}`} />
+              {statusLabel}
+            </Badge>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <IconButton name="link" label="Copy invite link" onClick={onShare} />
+          <div className="hidden sm:block">
+            <Button variant="secondary" size="sm" icon="door" onClick={() => navigate('/lobby')}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
+          </div>
+          <div className="sm:hidden">
+            <IconButton name="door" label="Leave room" onClick={() => navigate('/lobby')} />
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}

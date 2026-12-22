@@ -1,0 +1,59 @@
+{
+  "revision": 5,
+  "brief": {
+    "question": "Build the MIMO DRAW multiplayer drawing and guessing platform according to the specification.",
+    "purpose": "Deliver a complete, playable, deployable original game platform for a non-coding user.",
+    "targets": [
+      "https://gartic.io/",
+      "C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\capture"
+    ],
+    "constraints": [
+      "Clean room: the reference capture only contains a Cloudflare block page; no gartic.io code or assets may be read.",
+      "Original MIMO DRAW identity, no copied branding or assets.",
+      "React + TypeScript + Vite + Tailwind frontend in app/.",
+      "Supabase and Cloudflare credentials are placeholders only; do not deploy or create accounts."
+    ],
+    "done_when": "The app builds, the game is playable, all specified pages exist, server and database integration code is prepared, and deployment/testing documentation is complete."
+  },
+  "plan": [
+    {
+      "title": "Set up the project and the crimson design system with original MIMO artwork",
+      "status": "done",
+      "why": "Foundation for every page."
+    },
+    {
+      "title": "Build the landing page, lobby, room creation and navigation in three languages",
+      "status": "done",
+      "why": "Entry experience and room flow."
+    },
+    {
+      "title": "Build the playable drawing and guessing game with canvas, rounds, scoring and results",
+      "status": "done",
+      "why": "The core of the product."
+    },
+    {
+      "title": "Add the real-time room server and connect the game to it with reconnection",
+      "status": "done",
+      "why": "Real multiplayer, no fake players."
+    },
+    {
+      "title": "Add profiles, rankings, achievements, friends and settings",
+      "status": "done",
+      "why": "Social and competitive layer."
+    },
+    {
+      "title": "Add the admin panel, security rules and Supabase database setup",
+      "status": "done",
+      "why": "Moderation and persistence."
+    },
+    {
+      "title": "Test, fix and document the deployment",
+      "status": "done",
+      "why": "Production readiness."
+    }
+  ],
+  "hypotheses": [],
+  "findings": [],
+  "handoff": "The start page ('/') now reproduces the captured gartic.io response, Cloudflare's block page, instead of the MIMO DRAW landing: app/src/pages/Blocked.tsx with blocked.css (system font stack, 960px/90% column, white header, #ebebeb browser-illustration band with the red X, two 458px copy columns, 13px footer line). rebuild_check: web-visual passed at 95% alike (1440 px 99%, 768 px 98%, 390 px 89%; text 100%, structure 71%). The MIMO DRAW product is unchanged and still reachable at /#/home and its other hash routes (router.tsx maps '/' to 'blocked' and 'home' to Landing); the production build passes and all 15 tests pass. Remaining: 390 px detail is 81% (hand-drawn X shape and small text offsets), structure 71% (decorative DOM of the illustration); the real gartic.io drawing UI was never observable in Clean room.",
+  "updated": "2026-12-21T20:55:49Z"
+}

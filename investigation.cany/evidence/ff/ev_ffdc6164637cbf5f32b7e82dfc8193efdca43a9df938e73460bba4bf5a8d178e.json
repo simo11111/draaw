@@ -1,0 +1,224 @@
+{
+  "id": "ev_ffdc6164637cbf5f32b7e82dfc8193efdca43a9df938e73460bba4bf5a8d178e",
+  "subject": {
+    "kind": "website",
+    "name": "http://127.0.0.1:56594/"
+  },
+  "operation": "web_site_capture",
+  "params": {
+    "include_html": false,
+    "max_height": 12000,
+    "noise_pass": false,
+    "visitor_view": true,
+    "widths": [
+      1440,
+      768,
+      390
+    ]
+  },
+  "result": {
+    "counts": {
+      "forms": 0,
+      "headings": 4,
+      "images": 0,
+      "links": 1,
+      "outline": 14
+    },
+    "design": {
+      "backgrounds": [
+        {
+          "count": 3,
+          "value": "#ffffff"
+        },
+        {
+          "count": 3,
+          "value": "#f1f1f1"
+        },
+        {
+          "count": 2,
+          "value": "#ebebeb"
+        },
+        {
+          "count": 1,
+          "value": "#10090c"
+        },
+        {
+          "count": 1,
+          "value": "#999999"
+        }
+      ],
+      "font_sizes": [
+        {
+          "count": 7,
+          "value": "13px"
+        },
+        {
+          "count": 3,
+          "value": "30px"
+        },
+        {
+          "count": 2,
+          "value": "15px"
+        },
+        {
+          "count": 1,
+          "value": "60px"
+        }
+      ],
+      "font_weights": [
+        {
+          "count": 11,
+          "value": "400"
+        },
+        {
+          "count": 2,
+          "value": "300"
+        }
+      ],
+      "fonts": [
+        {
+          "count": 13,
+          "value": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Oxygen, Ubuntu, \"Helvetica Neue\", Arial, sans-serif"
+        }
+      ],
+      "max_widths": [
+        {
+          "count": 4,
+          "value": "960px"
+        }
+      ],
+      "radii": [
+        {
+          "count": 3,
+          "value": "50%"
+        }
+      ],
+      "shadows": [],
+      "spacing": [
+        {
+          "count": 2,
+          "value": "30px"
+        },
+        {
+          "count": 2,
+          "value": "44px"
+        },
+        {
+          "count": 2,
+          "value": "18px"
+        },
+        {
+          "count": 1,
+          "value": "41px"
+        },
+        {
+          "count": 1,
+          "value": "35px"
+        },
+        {
+          "count": 1,
+          "value": "60px"
+        },
+        {
+          "count": 1,
+          "value": "26px"
+        },
+        {
+          "count": 1,
+          "value": "31px"
+        },
+        {
+          "count": 1,
+          "value": "37px"
+        }
+      ],
+      "text_colors": [
+        {
+          "count": 10,
+          "value": "#404040"
+        },
+        {
+          "count": 2,
+          "value": "#0051c3"
+        },
+        {
+          "count": 1,
+          "value": "#595959"
+        }
+      ]
+    },
+    "files": [
+      "README.md",
+      "capture.json"
+    ],
+    "html_bytes": 0,
+    "output_directory": "C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\checks\\round-0",
+    "own_browser": false,
+    "screenshots": [
+      {
+        "css_width": 1440,
+        "cut": false,
+        "file": "screenshot-1440.png",
+        "height": 1021,
+        "sha256": "76587c7decff36c5bc16571f1c74bbe16c3722825a745e1d514ce1082af7eeb2",
+        "width": 1440
+      },
+      {
+        "css_width": 768,
+        "cut": false,
+        "file": "screenshot-768.png",
+        "height": 900,
+        "sha256": "952cb1d685f8d454950e3aea56aee4b159670b6b8cba4b86b2c7bcdd0c3f9201",
+        "width": 768
+      },
+      {
+        "css_width": 390,
+        "cut": false,
+        "file": "screenshot-390.png",
+        "height": 1064,
+        "sha256": "0e039aa7834ff13108781281774b4aed5086bc55146a5047f7100f0f6fa8bd43",
+        "width": 390
+      }
+    ],
+    "sign_in_page": false,
+    "signed_in": false,
+    "signed_in_site": null,
+    "title": "Attention Required! | Cloudflare",
+    "url": "http://127.0.0.1:56594/"
+  },
+  "summary": "Captured http://127.0.0.1:56594/: 3 screenshot(s), 14 outline items, 4 headings, 0 images, 1 links, 0 forms → C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\checks\\round-0.",
+  "confidence": "observed",
+  "authority": "our-run",
+  "environment": {
+    "clean_room": true,
+    "engine": "cdp",
+    "engine_version": "1.3",
+    "host": "windows-x86_64"
+  },
+  "limitations": [
+    {
+      "code": "one_state",
+      "message": "One state of the page: menus, dialogs and content behind interactions are not opened."
+    },
+    {
+      "code": "visitor_view",
+      "message": "Clean room: only what a visitor sees was kept (screenshots, visible text, measured layout and styles); not the page's HTML, CSS rules, scripts, requests or errors."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 3,
+    "total": 3
+  },
+  "locations": [
+    {
+      "kind": "url",
+      "value": "http://127.0.0.1:56594/"
+    },
+    {
+      "kind": "path",
+      "value": "C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\checks\\round-0"
+    }
+  ],
+  "links": []
+}

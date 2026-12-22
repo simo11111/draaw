@@ -1,0 +1,165 @@
+export type Language = 'en' | 'fr' | 'ar' | 'ary';
+
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+export type WordCategory =
+  | 'animals'
+  | 'food'
+  | 'objects'
+  | 'places'
+  | 'nature'
+  | 'actions'
+  | 'culture'
+  | 'sports'
+  | 'custom';
+
+export interface WordEntry {
+  word: string;
+  language: Language;
+  category: WordCategory;
+  difficulty: Difficulty;
+}
+
+export type Phase = 'lobby' | 'choosing' | 'drawing' | 'roundEnd' | 'gameEnd';
+
+export interface RoomSettings {
+  name: string;
+  isPublic: boolean;
+  maxPlayers: number;
+  rounds: number;
+  roundSeconds: number;
+  pointsGoal: number;
+  language: Language;
+  categories: WordCategory[];
+  password?: string;
+  customWords?: string[];
+}
+
+export interface PlayerState {
+  id: string;
+  name: string;
+  avatar: string;
+  score: number;
+  roundPoints: number;
+  isHost: boolean;
+  connected: boolean;
+  guessed: boolean;
+  isBot: boolean;
+  joinedAt: number;
+}
+
+export type AvatarSeed = string;
+
+export interface Stroke {
+  id: string;
+  playerId: string;
+  tool: 'pen' | 'eraser';
+  color: string;
+  width: number;
+  /** Flat [x0, y0, x1, y1, ...] in normalized 0..1 canvas coordinates. */
+  points: number[];
+}
+
+export type ChatKind = 'chat' | 'system' | 'correct' | 'close' | 'join' | 'leave' | 'reaction';
+
+export interface ChatMessage {
+  id: string;
+  kind: ChatKind;
+  playerId?: string;
+  name?: string;
+  text: string;
+  ts: number;
+}
+
+export interface GuessResult {
+  playerId: string;
+  name: string;
+  points: number;
+  order: number;
+}
+
+export interface RoundResult {
+  word: string;
+  drawerId: string;
+  drawerName: string;
+  drawerPoints: number;
+  guesses: GuessResult[];
+  reason: 'all-guessed' | 'time' | 'drawer-left';
+}
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  avatar: string;
+  score: number;
+  roundPoints: number;
+  isHost: boolean;
+  connected: boolean;
+  guessed: boolean;
+  isBot: boolean;
+}
+
+export interface RoomView {
+  code: string;
+  settings: Omit<RoomSettings, 'password'>;
+  phase: Phase;
+  hostId: string;
+  round: number;
+  totalRounds: number;
+  drawerId: string | null;
+  players: PlayerView[];
+  ranking: PlayerView[];
+  hint: string;
+  wordLength: number;
+  timeLeft: number;
+  roundSeconds: number;
+  messages: ChatMessage[];
+  lastRound: RoundResult | null;
+  word?: string;
+  wordChoices?: string[];
+  strokes: Stroke[];
+  serverNow: number;
+  deadline: number;
+  version: number;
+}
+
+export type StrokeEvent =
+  | { op: 'start'; stroke: Stroke }
+  | { op: 'points'; strokeId: string; points: number[] }
+  | { op: 'end'; strokeId: string }
+  | { op: 'reset'; strokes: Stroke[] }
+  | { op: 'undo' }
+  | { op: 'clear' };
+
+export type EngineEvent =
+  | { type: 'state' }
+  | { type: 'chat'; message: ChatMessage }
+  | { type: 'stroke'; event: StrokeEvent }
+  | { type: 'roundEnd'; result: RoundResult }
+  | { type: 'gameEnd'; winnerId: string | null };
+
+/** Messages a browser sends to a room. */
+export type ClientMessage =
+  | { t: 'join'; code: string; playerId: string; name: string; avatar: string; password?: string; reconnectToken?: string; settings?: Partial<RoomSettings>; msgId: string }
+  | { t: 'start'; msgId: string }
+  | { t: 'again'; msgId: string }
+  | { t: 'choose'; word: string; msgId: string }
+  | { t: 'stroke'; event: StrokeEvent; msgId: string }
+  | { t: 'guess'; text: string; msgId: string }
+  | { t: 'chat'; text: string; msgId: string }
+  | { t: 'reaction'; emoji: string; msgId: string }
+  | { t: 'kick'; playerId: string; msgId: string }
+  | { t: 'settings'; settings: Partial<RoomSettings>; msgId: string }
+  | { t: 'leave'; msgId: string }
+  | { t: 'ping'; ts: number; msgId: string };
+
+/** Messages a room sends to a browser. */
+export type ServerMessage =
+  | { t: 'welcome'; playerId: string; reconnectToken: string; room: RoomView; sync: true }
+  | { t: 'state'; room: RoomView }
+  | { t: 'stroke'; event: StrokeEvent }
+  | { t: 'chat'; message: ChatMessage }
+  | { t: 'roundEnd'; result: RoundResult }
+  | { t: 'gameEnd'; winnerId: string | null }
+  | { t: 'error'; code: string; message: string; msgId?: string }
+  | { t: 'pong'; ts: number };

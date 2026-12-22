@@ -1,0 +1,185 @@
+import type { RoomSettings, ServerMessage, StrokeEvent } from '../game/types';
+
+export type ConnStatus = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'error';
+
+interface JoinInfo {
+  code: string;
+  playerId: string;
+  name: string;
+  avatar: string;
+  password?: string;
+  settings?: Partial<RoomSettings>;
+  reconnectToken?: string;
+}
+
+interface Handlers {
+  onMessage: (message: ServerMessage) => void;
+  onStatus: (status: ConnStatus) => void;
+  onToken: (token: string) => void;
+}
+
+/**
+ * A small reconnecting WebSocket client for the authoritative room server.
+ * Every outgoing message carries a unique id so the server can drop duplicates.
+ */
+export class RoomSocket {
+  private ws: WebSocket | null = null;
+  private url: string;
+  private join: JoinInfo;
+  private handlers: Handlers;
+  private attempts = 0;
+  private closedByUser = false;
+  private reconnectTimer: number | null = null;
+  private pingTimer: number | null = null;
+  private joined = false;
+  private queue: string[] = [];
+  private msgSeq = 0;
+  private token?: string;
+  private lastPong = Date.now();
+
+  constructor(url: string, join: JoinInfo, handlers: Handlers) {
+    this.url = url;
+    this.join = join;
+    this.handlers = handlers;
+    this.token = join.reconnectToken;
+  }
+
+  connect(): void {
+    if (this.ws) return;
+    this.handlers.onStatus(this.attempts ? 'reconnecting' : 'connecting');
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(this.url);
+    } catch {
+      this.handlers.onStatus('error');
+      return;
+    }
+    this.ws = ws;
+    ws.onopen = () => {
+      this.attempts = 0;
+      this.joined = false;
+      this.lastPong = Date.now();
+      this.sendJoin();
+      this.startPing();
+    };
+    ws.onmessage = (event) => {
+      let message: ServerMessage;
+      try {
+        message = JSON.parse(String(event.data)) as ServerMessage;
+      } catch {
+        return;
+      }
+      if (!message || typeof message.t !== 'string') return;
+      if (message.t === 'welcome') {
+        this.joined = true;
+        this.token = message.reconnectToken;
+        this.handlers.onToken(message.reconnectToken);
+        this.handlers.onStatus('open');
+        this.flush();
+      }
+      if (message.t === 'pong') this.lastPong = Date.now();
+      this.handlers.onMessage(message);
+    };
+    ws.onclose = () => {
+      this.ws = null;
+      this.joined = false;
+      this.stopPing();
+      if (this.closedByUser) {
+        this.handlers.onStatus('closed');
+        return;
+      }
+      this.scheduleReconnect();
+    };
+    ws.onerror = () => {
+      this.handlers.onStatus('error');
+    };
+  }
+
+  private sendJoin(): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(
+      JSON.stringify({
+        t: 'join',
+        msgId: this.msgId(),
+        code: this.join.code,
+        playerId: this.join.playerId,
+        name: this.join.name,
+        avatar: this.join.avatar,
+        password: this.join.password,
+        settings: this.join.settings,
+        reconnectToken: this.token,
+      }),
+    );
+  }
+
+  private scheduleReconnect(): void {
+    if (this.closedByUser) return;
+    this.attempts++;
+    this.handlers.onStatus('reconnecting');
+    const delay = Math.min(8000, 500 * 2 ** Math.min(this.attempts, 4));
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect();
+    }, delay);
+  }
+
+  private startPing(): void {
+    this.stopPing();
+    this.pingTimer = window.setInterval(() => {
+      if (Date.now() - this.lastPong > 70_000) {
+        this.ws?.close();
+        return;
+      }
+      this.raw({ t: 'ping', ts: Date.now() });
+    }, 25_000);
+  }
+
+  private stopPing(): void {
+    if (this.pingTimer) window.clearInterval(this.pingTimer);
+    this.pingTimer = null;
+  }
+
+  private msgId(): string {
+    return `${Date.now().toString(36)}-${++this.msgSeq}`;
+  }
+
+  private raw(payload: Record<string, unknown>): void {
+    const text = JSON.stringify({ ...payload, msgId: payload.msgId ?? this.msgId() });
+    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.joined) {
+      this.ws.send(text);
+    } else {
+      this.queue.push(text);
+      if (this.queue.length > 60) this.queue.shift();
+    }
+  }
+
+  private flush(): void {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    for (const text of this.queue.splice(0)) this.ws.send(text);
+  }
+
+  start(): void { this.raw({ t: 'start' }); }
+  again(): void { this.raw({ t: 'again' }); }
+  choose(word: string): void { this.raw({ t: 'choose', word }); }
+  sendStroke(event: StrokeEvent): void { this.raw({ t: 'stroke', event }); }
+  guess(text: string): void { this.raw({ t: 'guess', text }); }
+  chat(text: string): void { this.raw({ t: 'chat', text }); }
+  reaction(emoji: string): void { this.raw({ t: 'reaction', emoji }); }
+  kick(playerId: string): void { this.raw({ t: 'kick', playerId }); }
+  updateSettings(settings: Partial<RoomSettings>): void { this.raw({ t: 'settings', settings }); }
+  leave(): void {
+    this.raw({ t: 'leave' });
+    this.close();
+  }
+
+  close(): void {
+    this.closedByUser = true;
+    if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.stopPing();
+    this.queue = [];
+    this.ws?.close(1000, 'left');
+    this.ws = null;
+    this.handlers.onStatus('closed');
+  }
+}

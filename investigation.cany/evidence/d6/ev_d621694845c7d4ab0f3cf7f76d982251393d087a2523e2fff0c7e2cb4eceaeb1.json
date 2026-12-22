@@ -1,0 +1,222 @@
+{
+  "id": "ev_d621694845c7d4ab0f3cf7f76d982251393d087a2523e2fff0c7e2cb4eceaeb1",
+  "subject": {
+    "kind": "website",
+    "name": "https://gartic.io/"
+  },
+  "operation": "web_site_capture",
+  "params": {
+    "include_html": false,
+    "max_height": 12000,
+    "noise_pass": true,
+    "visitor_view": true,
+    "widths": [
+      1440,
+      768,
+      390
+    ]
+  },
+  "result": {
+    "counts": {
+      "forms": 0,
+      "headings": 4,
+      "images": 0,
+      "links": 1,
+      "outline": 9
+    },
+    "design": {
+      "backgrounds": [
+        {
+          "count": 2,
+          "value": "#ffffff"
+        },
+        {
+          "count": 1,
+          "value": "#ebebeb"
+        }
+      ],
+      "font_sizes": [
+        {
+          "count": 8,
+          "value": "13px"
+        },
+        {
+          "count": 4,
+          "value": "30px"
+        },
+        {
+          "count": 2,
+          "value": "15px"
+        },
+        {
+          "count": 1,
+          "value": "60px"
+        }
+      ],
+      "font_weights": [
+        {
+          "count": 11,
+          "value": "400"
+        },
+        {
+          "count": 3,
+          "value": "300"
+        },
+        {
+          "count": 1,
+          "value": "600"
+        }
+      ],
+      "fonts": [
+        {
+          "count": 15,
+          "value": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Oxygen, Ubuntu, \"Helvetica Neue\", Arial, sans-serif"
+        }
+      ],
+      "max_widths": [],
+      "radii": [
+        {
+          "count": 1,
+          "value": "5px 5px 0px 0px"
+        }
+      ],
+      "shadows": [],
+      "spacing": [
+        {
+          "count": 4,
+          "value": "30px"
+        },
+        {
+          "count": 4,
+          "value": "3.25px"
+        },
+        {
+          "count": 3,
+          "value": "5px"
+        },
+        {
+          "count": 2,
+          "value": "60px"
+        },
+        {
+          "count": 2,
+          "value": "22.5px"
+        },
+        {
+          "count": 2,
+          "value": "15px"
+        },
+        {
+          "count": 2,
+          "value": "40px"
+        },
+        {
+          "count": 1,
+          "value": "35px"
+        },
+        {
+          "count": 1,
+          "value": "53px"
+        },
+        {
+          "count": 1,
+          "value": "-60px"
+        },
+        {
+          "count": 1,
+          "value": "-79px"
+        }
+      ],
+      "text_colors": [
+        {
+          "count": 11,
+          "value": "#404040"
+        },
+        {
+          "count": 2,
+          "value": "#595959"
+        },
+        {
+          "count": 2,
+          "value": "#0051c3"
+        }
+      ]
+    },
+    "files": [
+      "README.md",
+      "capture.json"
+    ],
+    "html_bytes": 0,
+    "output_directory": "C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\capture",
+    "own_browser": false,
+    "screenshots": [
+      {
+        "css_width": 1440,
+        "cut": false,
+        "file": "screenshot-1440.png",
+        "height": 1021,
+        "noise_tiles": 0,
+        "sha256": "802b34dcf03696c103890543e86ba1d9be078fac12c5bf7a36d5999ba26938dd",
+        "width": 1440
+      },
+      {
+        "css_width": 768,
+        "cut": false,
+        "file": "screenshot-768.png",
+        "height": 900,
+        "noise_tiles": 0,
+        "sha256": "84f37aa0b892276191edd3cd1bb9e0a4c73445035366bfd7691b150f976a20b9",
+        "width": 768
+      },
+      {
+        "css_width": 390,
+        "cut": false,
+        "file": "screenshot-390.png",
+        "height": 1065,
+        "noise_tiles": 0,
+        "sha256": "ba8d4d8813356009b15515779a46e6015940bba88bd62cbf92c93b11a7dd047d",
+        "width": 390
+      }
+    ],
+    "sign_in_page": false,
+    "signed_in": false,
+    "signed_in_site": null,
+    "title": "Attention Required! | Cloudflare",
+    "url": "https://gartic.io/"
+  },
+  "summary": "Captured https://gartic.io/: 3 screenshot(s), 9 outline items, 4 headings, 0 images, 1 links, 0 forms → C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\capture.",
+  "confidence": "observed",
+  "authority": "our-run",
+  "environment": {
+    "clean_room": true,
+    "engine": "cdp",
+    "engine_version": "1.3",
+    "host": "windows-x86_64"
+  },
+  "limitations": [
+    {
+      "code": "one_state",
+      "message": "One state of the page: menus, dialogs and content behind interactions are not opened."
+    },
+    {
+      "code": "visitor_view",
+      "message": "Clean room: only what a visitor sees was kept (screenshots, visible text, measured layout and styles); not the page's HTML, CSS rules, scripts, requests or errors."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 3,
+    "total": 3
+  },
+  "locations": [
+    {
+      "kind": "url",
+      "value": "https://gartic.io/"
+    },
+    {
+      "kind": "path",
+      "value": "C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\capture"
+    }
+  ],
+  "links": []
+}

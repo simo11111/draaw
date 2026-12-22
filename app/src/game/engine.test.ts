@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS, RoomEngine, levenshtein, maskWord, normalizeAnswer } from './engine';
+
+function makeEngine(overrides: Partial<typeof DEFAULT_SETTINGS> = {}) {
+  const engine = new RoomEngine(
+    'TEST01',
+    { ...DEFAULT_SETTINGS, rounds: 2, roundSeconds: 60, language: 'en', categories: ['animals'], ...overrides },
+    () => 0.42,
+  );
+  engine.addPlayer('a', 'Alice', 'fox', { isHost: true });
+  engine.addPlayer('b', 'Bob', 'owl');
+  engine.addPlayer('c', 'Cara', 'ghost');
+  return engine;
+}
+
+function startTurn(engine: RoomEngine) {
+  const now = Date.now();
+  engine.startGame('a', now);
+  const drawer = engine.drawerId as string;
+  const word = engine.wordChoices[0];
+  engine.chooseWord(drawer, word, now + 1000);
+  return { drawer, word, now: now + 1000 };
+}
+
+describe('word helpers', () => {
+  it('normalizes case, accents, punctuation and Arabic variants', () => {
+    expect(normalizeAnswer('  Café! ')).toBe('cafe');
+    expect(normalizeAnswer('ÉLÉPHANT')).toBe('elephant');
+    expect(normalizeAnswer('أرنب')).toBe('ارنب');
+    expect(normalizeAnswer('قِطَّة')).toBe('قطه');
+  });
+
+  it('masks every letter and keeps spaces', () => {
+    expect(maskWord('cat', new Set())).toBe('＿\u2009＿\u2009＿');
+    expect(maskWord('cat', new Set([1]))).toBe('＿\u2009a\u2009＿');
+    expect(maskWord('ice cream', new Set())).toContain('  ');
+  });
+
+  it('measures edit distance for close guesses', () => {
+    expect(levenshtein('chat', 'chat')).toBe(0);
+    expect(levenshtein('chat', 'chta')).toBe(2);
+    expect(levenshtein('chat', 'chien')).toBe(3);
+  });
+});
+
+describe('room membership', () => {
+  it('makes the first player host and transfers the host when they leave', () => {
+    const engine = makeEngine();
+    expect(engine.hostId).toBe('a');
+    engine.removePlayer('a');
+    expect(engine.hostId).toBe('b');
+  });
+
+  it('excludes bots from the drawing rotation', () => {
+    const engine = makeEngine();
+    engine.addPlayer('bot', 'MIMO Bot', 'robot', { isBot: true });
+    const now = Date.now();
+    engine.startGame('a', now);
+    expect(engine.drawerId).not.toBe('bot');
+    expect(engine.turnOrder).not.toContain('bot');
+  });
+
+  it('reconnects a player without losing their score', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    const guesser = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+    engine.guess(guesser, word);
+    const score = engine.players.get(guesser)?.score ?? 0;
+    expect(score).toBeGreaterThan(0);
+    engine.removePlayer(guesser);
+    engine.reconnect(guesser);
+    expect(engine.players.get(guesser)?.score).toBe(score);
+    expect(engine.players.get(guesser)?.connected).toBe(true);
+  });
+});
+
+describe('authoritative game flow', () => {
+  it('validates guesses and awards points only to real guessers', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    const guesser = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+
+    engine.guess(guesser, 'definitely wrong');
+    expect(engine.players.get(guesser)?.score).toBe(0);
+
+    engine.guess(drawer, word);
+    expect(engine.players.get(drawer)?.score).toBe(0);
+    expect(engine.phase).toBe('drawing');
+
+    engine.guess(guesser, word.toUpperCase());
+    expect(engine.players.get(guesser)?.score).toBeGreaterThanOrEqual(60);
+    expect(engine.players.get(guesser)?.guessed).toBe(true);
+  });
+
+  it('ends the turn when every guesser has guessed and awards the drawer', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    const guessers = ['a', 'b', 'c'].filter((id) => id !== drawer);
+    for (const guesser of guessers) engine.guess(guesser, word);
+    expect(engine.phase).toBe('roundEnd');
+    expect(engine.lastRound?.guesses.length).toBe(2);
+    expect(engine.players.get(drawer)?.score).toBeGreaterThan(0);
+
+    const next = engine.tick(Date.now() + 6500);
+    expect(next.length).toBeGreaterThan(0);
+    expect(engine.phase).toBe('choosing');
+    expect(engine.drawerId).not.toBe(drawer);
+  });
+
+  it('reveals hints over time and ends the turn when the clock runs out', () => {
+    const engine = makeEngine({ roundSeconds: 30 });
+    const now = Date.now();
+    engine.startGame('a', now);
+    const drawer = engine.drawerId as string;
+    engine.chooseWord(drawer, engine.wordChoices[0], now);
+    engine.tick(now + 21_000);
+    expect(engine.revealed.size).toBeGreaterThan(0);
+    engine.tick(now + 31_000);
+    expect(engine.phase).toBe('roundEnd');
+    expect(engine.lastRound?.reason).toBe('time');
+  });
+
+  it('rotates the round counter after everybody has drawn', () => {
+    const engine = makeEngine({ rounds: 2 });
+    const now = Date.now();
+    engine.startGame('a', now);
+    let guard = 0;
+    while (engine.round === 1 && guard < 20) {
+      const drawer = engine.drawerId as string;
+      engine.chooseWord(drawer, engine.wordChoices[0]);
+      for (const id of ['a', 'b', 'c']) if (id !== drawer) engine.guess(id, engine.word);
+      engine.tick(Date.now() + 7000);
+      guard++;
+    }
+    expect(engine.round).toBe(2);
+  });
+
+  it('accepts strokes only from the current drawer', () => {
+    const engine = makeEngine();
+    const { drawer } = startTurn(engine);
+    const other = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+    const stroke = { id: 'stroke_12345', tool: 'pen' as const, color: '#E54858', width: 8, point: [0.2, 0.2] as [number, number] };
+    expect(engine.beginStroke(other, stroke)).toHaveLength(0);
+    expect(engine.beginStroke(drawer, stroke)).toHaveLength(1);
+    engine.addStrokePoints(drawer, 'stroke_12345', [0.3, 0.3, 0.4, 0.4]);
+    expect(engine.strokes[0].points.length).toBe(6);
+    engine.undoStroke(drawer);
+    expect(engine.strokes).toHaveLength(0);
+  });
+
+  it('does not leak the word into public snapshots', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    const guesser = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+    expect(engine.snapshot(guesser).word).toBeUndefined();
+    expect(engine.snapshot(drawer).word).toBe(word);
+    expect(engine.snapshot(guesser).hint).not.toContain(word);
+  });
+
+  it('persists and restores the whole game', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    engine.guess(['a', 'b', 'c'].find((id) => id !== drawer) as string, word);
+    const restored = RoomEngine.deserialize(engine.serialize());
+    expect(restored.code).toBe(engine.code);
+    expect(restored.word).toBe(engine.word);
+    expect(restored.phase).toBe(engine.phase);
+    expect(restored.players.size).toBe(3);
+    expect(restored.snapshot(drawer).word).toBe(word);
+  });
+});

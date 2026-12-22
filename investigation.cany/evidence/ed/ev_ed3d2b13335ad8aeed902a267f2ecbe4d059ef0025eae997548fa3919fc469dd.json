@@ -1,0 +1,513 @@
+{
+  "id": "ev_ed3d2b13335ad8aeed902a267f2ecbe4d059ef0025eae997548fa3919fc469dd",
+  "subject": {
+    "kind": "website",
+    "name": "http://127.0.0.1:55102/"
+  },
+  "operation": "web_site_capture",
+  "params": {
+    "include_html": false,
+    "max_height": 12000,
+    "noise_pass": false,
+    "visitor_view": true,
+    "widths": [
+      1440,
+      768,
+      390
+    ]
+  },
+  "result": {
+    "counts": {
+      "forms": 0,
+      "headings": 17,
+      "images": 0,
+      "links": 0,
+      "outline": 165
+    },
+    "design": {
+      "backgrounds": [
+        {
+          "count": 11,
+          "value": "#22121a80"
+        },
+        {
+          "count": 7,
+          "value": "#201119cc"
+        },
+        {
+          "count": 5,
+          "value": "#e5485822"
+        },
+        {
+          "count": 4,
+          "value": "#e54858"
+        },
+        {
+          "count": 4,
+          "value": "#190c11cc"
+        },
+        {
+          "count": 4,
+          "value": "#e245581a"
+        },
+        {
+          "count": 3,
+          "value": "#21121999"
+        },
+        {
+          "count": 3,
+          "value": "#4fd1a1"
+        },
+        {
+          "count": 3,
+          "value": "#ffffff0d"
+        },
+        {
+          "count": 3,
+          "value": "#e64a5a1f"
+        },
+        {
+          "count": 3,
+          "value": "#1a0e1280"
+        },
+        {
+          "count": 3,
+          "value": "#170c11"
+        },
+        {
+          "count": 2,
+          "value": "#f5c66b"
+        },
+        {
+          "count": 2,
+          "value": "#8fc9ff"
+        },
+        {
+          "count": 2,
+          "value": "#190d12f2"
+        },
+        {
+          "count": 1,
+          "value": "#10090c"
+        }
+      ],
+      "font_sizes": [
+        {
+          "count": 43,
+          "value": "10px"
+        },
+        {
+          "count": 37,
+          "value": "14px"
+        },
+        {
+          "count": 27,
+          "value": "11px"
+        },
+        {
+          "count": 25,
+          "value": "12px"
+        },
+        {
+          "count": 11,
+          "value": "9px"
+        },
+        {
+          "count": 8,
+          "value": "18px"
+        },
+        {
+          "count": 7,
+          "value": "24px"
+        },
+        {
+          "count": 7,
+          "value": "13px"
+        },
+        {
+          "count": 5,
+          "value": "16px"
+        },
+        {
+          "count": 4,
+          "value": "18.4px"
+        },
+        {
+          "count": 4,
+          "value": "15px"
+        },
+        {
+          "count": 3,
+          "value": "30px"
+        },
+        {
+          "count": 3,
+          "value": "96px"
+        },
+        {
+          "count": 2,
+          "value": "62.4px"
+        },
+        {
+          "count": 1,
+          "value": "20px"
+        },
+        {
+          "count": 1,
+          "value": "36px"
+        }
+      ],
+      "font_weights": [
+        {
+          "count": 66,
+          "value": "400"
+        },
+        {
+          "count": 51,
+          "value": "700"
+        },
+        {
+          "count": 36,
+          "value": "600"
+        },
+        {
+          "count": 22,
+          "value": "500"
+        },
+        {
+          "count": 13,
+          "value": "800"
+        }
+      ],
+      "fonts": [
+        {
+          "count": 127,
+          "value": "Inter, \"Noto Sans Arabic\", ui-sans-serif, system-ui, sans-serif"
+        },
+        {
+          "count": 54,
+          "value": "Sora, Inter, \"Noto Sans Arabic\", ui-sans-serif, system-ui, sans-serif"
+        },
+        {
+          "count": 7,
+          "value": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace"
+        }
+      ],
+      "max_widths": [
+        {
+          "count": 11,
+          "value": "1200px"
+        },
+        {
+          "count": 3,
+          "value": "672px"
+        },
+        {
+          "count": 1,
+          "value": "96px"
+        },
+        {
+          "count": 1,
+          "value": "512px"
+        },
+        {
+          "count": 1,
+          "value": "540px"
+        },
+        {
+          "count": 1,
+          "value": "576px"
+        },
+        {
+          "count": 1,
+          "value": "448px"
+        },
+        {
+          "count": 1,
+          "value": "320px"
+        }
+      ],
+      "radii": [
+        {
+          "count": 51,
+          "value": "9999px"
+        },
+        {
+          "count": 23,
+          "value": "999px"
+        },
+        {
+          "count": 19,
+          "value": "12px"
+        },
+        {
+          "count": 14,
+          "value": "20px"
+        },
+        {
+          "count": 10,
+          "value": "6px"
+        },
+        {
+          "count": 6,
+          "value": "8px"
+        },
+        {
+          "count": 5,
+          "value": "16px"
+        },
+        {
+          "count": 2,
+          "value": "50%"
+        },
+        {
+          "count": 1,
+          "value": "26px"
+        },
+        {
+          "count": 1,
+          "value": "28px"
+        }
+      ],
+      "shadows": [
+        {
+          "count": 23,
+          "value": "rgba(248, 242, 243, 0.16) 0px 0px 0px 1px"
+        },
+        {
+          "count": 13,
+          "value": "rgba(0, 0, 0, 0.9) 0px 24px 60px -30px"
+        },
+        {
+          "count": 3,
+          "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 20px 25px -5px, rgba(0, 0, 0, 0.1) 0px 8px 10px -6px"
+        },
+        {
+          "count": 2,
+          "value": "rgb(245, 198, 107) 0px 0px 0px 2px, rgba(245, 198, 107, 0.22) 0px 0px 0px 4px"
+        },
+        {
+          "count": 2,
+          "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(229, 72, 88, 0.7) 0px 10px 30px -12px, rgba(255, 255, 255, 0.18) 0px 1px 0px 0px inset"
+        },
+        {
+          "count": 1,
+          "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.9) 0px 40px 90px -30px"
+        },
+        {
+          "count": 1,
+          "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0.1) 0px 0px 0px 1px, rgba(0, 0, 0, 0.05) 0px 2px 4px 0px inset"
+        },
+        {
+          "count": 1,
+          "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.627489 0.182077 0.0628408 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+        }
+      ],
+      "spacing": [
+        {
+          "count": 102,
+          "value": "6px"
+        },
+        {
+          "count": 97,
+          "value": "8px"
+        },
+        {
+          "count": 78,
+          "value": "12px"
+        },
+        {
+          "count": 73,
+          "value": "16px"
+        },
+        {
+          "count": 73,
+          "value": "4px"
+        },
+        {
+          "count": 43,
+          "value": "20px"
+        },
+        {
+          "count": 40,
+          "value": "10px"
+        },
+        {
+          "count": 30,
+          "value": "32px"
+        },
+        {
+          "count": 24,
+          "value": "14px"
+        },
+        {
+          "count": 22,
+          "value": "2px"
+        },
+        {
+          "count": 12,
+          "value": "28px"
+        },
+        {
+          "count": 6,
+          "value": "96px"
+        },
+        {
+          "count": 6,
+          "value": "24px"
+        },
+        {
+          "count": 6,
+          "value": "48px"
+        },
+        {
+          "count": 3,
+          "value": "80px"
+        },
+        {
+          "count": 2,
+          "value": "1px"
+        },
+        {
+          "count": 2,
+          "value": "40px"
+        }
+      ],
+      "text_colors": [
+        {
+          "count": 85,
+          "value": "#b8a6ab"
+        },
+        {
+          "count": 60,
+          "value": "#f8f2f3"
+        },
+        {
+          "count": 16,
+          "value": "#e54858"
+        },
+        {
+          "count": 5,
+          "value": "#4fd1a1"
+        },
+        {
+          "count": 5,
+          "value": "#f5c66b"
+        },
+        {
+          "count": 3,
+          "value": "#ffffff"
+        },
+        {
+          "count": 3,
+          "value": "#ffffff09"
+        },
+        {
+          "count": 3,
+          "value": "#b7a7ac99"
+        },
+        {
+          "count": 2,
+          "value": "#ff7a86"
+        },
+        {
+          "count": 1,
+          "value": "#00000000"
+        },
+        {
+          "count": 1,
+          "value": "#7a1020"
+        },
+        {
+          "count": 1,
+          "value": "#ffffff99"
+        },
+        {
+          "count": 1,
+          "value": "#c7c9d1"
+        },
+        {
+          "count": 1,
+          "value": "#b87b52"
+        },
+        {
+          "count": 1,
+          "value": "#8fc9ff"
+        }
+      ]
+    },
+    "files": [
+      "README.md",
+      "capture.json"
+    ],
+    "html_bytes": 0,
+    "output_directory": "C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\checks\\round-0",
+    "own_browser": false,
+    "screenshots": [
+      {
+        "css_width": 1440,
+        "cut": false,
+        "file": "screenshot-1440.png",
+        "height": 3757,
+        "sha256": "d92caa2ead02e0d28be0ebca7c4961eb14fd9cb1e73268b78e3ffb90377833f4",
+        "width": 1440
+      },
+      {
+        "css_width": 768,
+        "cut": false,
+        "file": "screenshot-768.png",
+        "height": 4937,
+        "sha256": "4612df142a629c26aea9278e6a9f8b0ef1c953450da5cdecd3671b5079ff1a23",
+        "width": 768
+      },
+      {
+        "css_width": 390,
+        "cut": false,
+        "file": "screenshot-390.png",
+        "height": 6449,
+        "sha256": "b9c890673e7d6c83b94867c2bd4eeb18de59e9f4b4977f4572e280faec715e27",
+        "width": 390
+      }
+    ],
+    "sign_in_page": false,
+    "signed_in": false,
+    "signed_in_site": null,
+    "title": "MIMO DRAW - Multiplayer Drawing & Guessing",
+    "url": "http://127.0.0.1:55102/"
+  },
+  "summary": "Captured http://127.0.0.1:55102/: 3 screenshot(s), 165 outline items, 17 headings, 0 images, 0 links, 0 forms → C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\checks\\round-0.",
+  "confidence": "observed",
+  "authority": "our-run",
+  "environment": {
+    "clean_room": true,
+    "engine": "cdp",
+    "engine_version": "1.3",
+    "host": "windows-x86_64"
+  },
+  "limitations": [
+    {
+      "code": "one_state",
+      "message": "One state of the page: menus, dialogs and content behind interactions are not opened."
+    },
+    {
+      "code": "visitor_view",
+      "message": "Clean room: only what a visitor sees was kept (screenshots, visible text, measured layout and styles); not the page's HTML, CSS rules, scripts, requests or errors."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 3,
+    "total": 3
+  },
+  "locations": [
+    {
+      "kind": "url",
+      "value": "http://127.0.0.1:55102/"
+    },
+    {
+      "kind": "path",
+      "value": "C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io\\checks\\round-0"
+    }
+  ],
+  "links": []
+}

@@ -1,0 +1,12 @@
+{
+  "name": "MIMO DRAW",
+  "short_name": "MIMO DRAW",
+  "description": "A multilingual multiplayer drawing and guessing party.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#10090C",
+  "theme_color": "#10090C",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

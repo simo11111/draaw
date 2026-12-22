@@ -1,0 +1,287 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useApp } from '../store';
+import { useRoute } from '../router';
+import { Avatar, Button, Icon, IconButton, LevelBadge, Logo } from './ui';
+import { UI_LANGUAGES, type UiLanguage } from '../i18n';
+
+const NAV: { path: string; labelKey: 'play' | 'rankings' | 'achievements' | 'friends' }[] = [
+  { path: '/lobby', labelKey: 'play' },
+  { path: '/rankings', labelKey: 'rankings' },
+  { path: '/achievements', labelKey: 'achievements' },
+  { path: '/friends', labelKey: 'friends' },
+];
+
+const MOBILE_NAV = [
+  { path: '/lobby', icon: 'play' as const, key: 'play' as const },
+  { path: '/rankings', icon: 'trophy' as const, key: 'rankings' as const },
+  { path: '/achievements', icon: 'medal' as const, key: 'achievements' as const },
+  { path: '/friends', icon: 'users' as const, key: 'friends' as const },
+  { path: '/profile', icon: 'user' as const, key: 'profile' as const },
+];
+
+function LangMenu() {
+  const { lang, updateSettings } = useApp();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-line/70 bg-card/60 px-2.5 text-xs font-semibold text-muted transition hover:text-cream"
+        aria-label="Change language"
+        aria-expanded={open}
+      >
+        <Icon name="globe" size={15} />
+        <span className="uppercase">{lang}</span>
+        <Icon name="chevronDown" size={12} />
+      </button>
+      {open && (
+        <>
+          <button className="fixed inset-0 z-30 cursor-default" aria-label="Close language menu" onClick={() => setOpen(false)} />
+          <div className="animate-pop absolute end-0 top-11 z-40 w-44 overflow-hidden rounded-xl border border-line bg-ink-2/95 p-1 shadow-2xl backdrop-blur">
+            {UI_LANGUAGES.map((language) => (
+              <button
+                key={language.id}
+                onClick={() => {
+                  updateSettings({ language: language.id as UiLanguage });
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-start text-sm transition hover:bg-white/5 ${lang === language.id ? 'text-accent' : 'text-cream'}`}
+              >
+                <span>{language.native}</span>
+                {lang === language.id && <Icon name="check" size={14} />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ProfileMenu() {
+  const { profile, go, settings, updateSettings, t } = useApp();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, []);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="focus-ring flex items-center gap-2 rounded-xl border border-line/70 bg-card/60 py-1 pe-2 ps-1 transition hover:border-accent/40"
+        aria-expanded={open}
+        aria-label="Profile menu"
+      >
+        <Avatar seed={profile.avatar} name={profile.displayName} size={30} frame={profile.avatarFrame === 'none' ? 'none' : profile.avatarFrame} />
+        <span className="hidden max-w-24 truncate text-xs font-semibold text-cream sm:block">{profile.displayName}</span>
+        <Icon name="chevronDown" size={12} className="text-muted" />
+      </button>
+      {open && (
+        <div className="animate-pop absolute end-0 top-12 z-40 w-56 overflow-hidden rounded-xl border border-line bg-ink-2/95 p-1 shadow-2xl backdrop-blur">
+          <div className="border-b border-line/60 px-3 py-2.5">
+            <div className="truncate text-sm font-semibold text-cream">{profile.displayName}</div>
+            <div className="text-[11px] text-muted">@{profile.username}</div>
+          </div>
+          {[
+            { label: t('profile'), icon: 'user' as const, path: '/profile' },
+            { label: t('settings'), icon: 'settings' as const, path: '/settings' },
+            ...(profile.role === 'admin' ? [{ label: t('admin'), icon: 'shield' as const, path: '/admin' }] : []),
+          ].map((item) => (
+            <button
+              key={item.path}
+              onClick={() => {
+                setOpen(false);
+                go(item.path);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"
+            >
+              <Icon name={item.icon} size={15} className="text-muted" /> {item.label}
+            </button>
+          ))}
+          <div className="my-1 border-t border-line/60" />
+          <button
+            onClick={() => updateSettings({ sound: !settings.sound })}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"
+          >
+            <Icon name={settings.sound ? 'volume' : 'volumeOff'} size={15} className="text-muted" /> Sound {settings.sound ? 'on' : 'off'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Header() {
+  const { t, go, settings, updateSettings } = useApp();
+  const route = useRoute();
+  const active = (path: string) => route === path || route.startsWith(path + '/');
+  return (
+    <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/70 backdrop-blur-xl">
+      <div className="container-page flex h-[72px] items-center justify-between gap-4">
+        <button onClick={() => go('/home')} className="focus-ring rounded-lg" aria-label="MIMO DRAW home">
+          <Logo />
+        </button>
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+          {NAV.map((item) => (
+            <button
+              key={item.path}
+              onClick={() => go(item.path)}
+              className={`focus-ring rounded-lg px-3.5 py-2 text-sm font-medium transition ${active(item.path) ? 'bg-white/5 text-cream' : 'text-muted hover:text-cream'}`}
+            >
+              {t(item.labelKey)}
+            </button>
+          ))}
+          <button
+            onClick={() => go('/create')}
+            className={`focus-ring rounded-lg px-3.5 py-2 text-sm font-medium transition ${active('/create') ? 'bg-white/5 text-cream' : 'text-muted hover:text-cream'}`}
+          >
+            {t('createRoom')}
+          </button>
+        </nav>
+        <div className="flex items-center gap-2">
+          <LangMenu />
+          <div className="hidden sm:block">
+            <IconButton
+              name={settings.sound ? 'volume' : 'volumeOff'}
+              label="Toggle sound"
+              onClick={() => updateSettings({ sound: !settings.sound })}
+            />
+          </div>
+          <ProfileMenu />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function MobileNav() {
+  const { t, go } = useApp();
+  const route = useRoute();
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line/60 bg-ink/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Mobile">
+      <div className="mx-auto flex max-w-md items-stretch justify-between px-2">
+        {MOBILE_NAV.map((item) => {
+          const active = route === item.path || route.startsWith(item.path + '/');
+          return (
+            <button
+              key={item.path}
+              onClick={() => go(item.path)}
+              className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition ${active ? 'text-accent' : 'text-muted'}`}
+            >
+              <span className={`grid h-7 w-10 place-items-center rounded-lg ${active ? 'bg-accent/12' : ''}`}>
+                <Icon name={item.icon} size={18} />
+              </span>
+              {t(item.key)}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+export function Footer() {
+  const { t, go, tr } = useApp();
+  const columns: { title: string; links: { label: string; action?: () => void }[] }[] = [
+    {
+      title: tr('Game', 'Jeu', 'اللعبة'),
+      links: [
+        { label: t('playNow'), action: () => go('/lobby') },
+        { label: t('createRoom'), action: () => go('/create') },
+        { label: t('howToPlay'), action: () => go('/how-to-play') },
+      ],
+    },
+    {
+      title: tr('Community', 'Communauté', 'المجتمع'),
+      links: [
+        { label: t('rankings'), action: () => go('/rankings') },
+        { label: t('achievements'), action: () => go('/achievements') },
+        { label: t('friends'), action: () => go('/friends') },
+      ],
+    },
+    {
+      title: tr('Support', 'Aide', 'الدعم'),
+      links: [
+        { label: tr('Help centre', 'Centre d’aide', 'مركز المساعدة'), action: () => go('/support') },
+        { label: tr('Privacy', 'Confidentialité', 'الخصوصية'), action: () => go('/legal') },
+        { label: tr('Terms', 'Conditions', 'الشروط'), action: () => go('/legal') },
+      ],
+    },
+  ];
+  return (
+    <footer className="mt-20 border-t border-line/50 bg-ink-2/40 pb-16 lg:pb-0">
+      <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+        <div>
+          <Logo />
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
+            {tr('Draw together, guess faster. A multilingual drawing party built for curious minds.', 'Dessinez ensemble, devinez plus vite. Une fête du dessin multilingue.', 'ارسم مع الجميع، خمّن أسرع. حفلة رسم متعددة اللغات.')}
+          </p>
+          <div className="mt-4 flex gap-2">
+            {(['en', 'fr', 'ar'] as UiLanguage[]).map((code) => (
+              <span key={code} className="rounded-md border border-line px-2 py-1 text-[10px] uppercase tracking-wider text-muted">{code}</span>
+            ))}
+          </div>
+        </div>
+        {columns.map((column) => (
+          <div key={column.title}>
+            <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.2em] text-cream">{column.title}</h3>
+            <ul className="space-y-2">
+              {column.links.map((link) => (
+                <li key={link.label}>
+                  <button onClick={link.action} className="text-sm text-muted transition hover:text-accent">{link.label}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-line/50">
+        <div className="container-page flex flex-wrap items-center justify-between gap-3 py-5 text-[11px] text-muted">
+          <span>© {new Date().getFullYear()} MIMO DRAW. Original artwork, made for players.</span>
+          <span>{tr('Made with ink, pixels and a little chaos.', 'Fait avec de l’encre, des pixels et un peu de chaos.', 'صُنع بالحبر والبكسلات وقليل من الفوضى.')}</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function PageShell({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <main className={`container-page pb-28 pt-8 lg:pb-16 ${className}`}>{children}</main>;
+}
+
+export function PageHeader({ kicker, title, subtitle, action }: { kicker?: string; title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        {kicker && <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.24em] text-accent">{kicker}</p>}
+        <h1 className="font-display text-3xl font-bold text-cream sm:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function LevelStrip() {
+  const { profile } = useApp();
+  return (
+    <div className="flex items-center gap-2">
+      <LevelBadge level={profile.level} />
+      <span className="text-[11px] text-muted">@{profile.username}</span>
+    </div>
+  );
+}
+
+export function PlayNowCta() {
+  const { go, t } = useApp();
+  return (
+    <Button size="lg" icon="play" onClick={() => go('/lobby')}>
+      {t('playNow')}
+    </Button>
+  );
+}

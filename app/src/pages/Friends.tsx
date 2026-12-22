@@ -1,0 +1,191 @@
+import { useState } from 'react';
+import { useApp } from '../store';
+import { PageHeader, PageShell } from '../components/Layout';
+import { Avatar, Badge, Button, Card, EmptyState, Icon, LevelBadge, Modal } from '../components/ui';
+import { LADDER } from '../data/demo';
+
+export function Friends() {
+  const { friends, requests, profile, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, toast, go, tr, recentRoomCodes } = useApp();
+  const [tab, setTab] = useState<'friends' | 'requests'>('friends');
+  const [search, setSearch] = useState('');
+  const [onlineOnly, setOnlineOnly] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
+
+  const incoming = requests.filter((request) => request.direction === 'in');
+  const outgoing = requests.filter((request) => request.direction === 'out');
+  const visibleFriends = friends.filter((friend) => (!onlineOnly || friend.online));
+  const results = search.trim()
+    ? LADDER.filter((player) =>
+        player.username !== profile.username &&
+        (player.username.toLowerCase().includes(search.toLowerCase()) || player.displayName.toLowerCase().includes(search.toLowerCase())),
+      ).slice(0, 5)
+    : [];
+
+  const invite = (name: string) => {
+    if (recentRoomCodes.length === 0) {
+      toast('Open a room first, then invite friends', 'error');
+      return;
+    }
+    toast(`Invite sent to ${name} for room ${recentRoomCodes[0]}`, 'success');
+  };
+
+  return (
+    <PageShell className="max-w-6xl">
+      <PageHeader
+        kicker={tr('Your circle', 'Votre cercle', 'دائرتك')}
+        title={tr('Friends', 'Amis', 'الأصدقاء')}
+        subtitle={tr('Good games are better with someone to blame for the impossible words.', 'Les bons jeux sont meilleurs avec quelqu’un à blâmer pour les mots impossibles.', 'الألعاب الجيدة أفضل مع صديق تلومه على الكلمات المستحيلة.')}
+        action={<Badge tone="success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> {friends.filter((f) => f.online).length} {tr('online', 'en ligne', 'متصل')}</Badge>}
+      />
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+        <div className="relative">
+          <Icon name="search" size={16} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={tr('Search players by name or username…', 'Cherchez un joueur…', 'ابحث عن لاعب بالاسم…')}
+            className="h-11 w-full rounded-xl border border-line bg-ink-2/70 ps-10 pe-3.5 text-sm text-cream placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
+            aria-label="Search players"
+          />
+        </div>
+        <Button variant="secondary" icon="users" onClick={() => go('/lobby')}>{tr('Find players in rooms', 'Trouver dans les salons', 'ابحث في الغرف')}</Button>
+      </div>
+
+      {search.trim() && (
+        <Card className="mb-5 overflow-hidden">
+          <div className="border-b border-line/60 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">{tr('Search results', 'Résultats', 'نتائج البحث')}</div>
+          {results.length === 0 ? (
+            <div className="px-4 py-6 text-sm text-muted">{tr('No player found with that name.', 'Aucun joueur trouvé.', 'لا يوجد لاعب بهذا الاسم.')}</div>
+          ) : (
+            <div className="divide-y divide-line/40">
+              {results.map((player) => {
+                const isFriend = friends.some((friend) => friend.username === player.username);
+                const isPending = requests.some((request) => request.username === player.username);
+                return (
+                  <div key={player.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <Avatar seed={player.avatar} name={player.displayName} size={32} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5"><span className="truncate text-xs font-semibold">{player.displayName}</span><LevelBadge level={player.level} size="sm" /></div>
+                      <div className="text-[10px] text-muted">@{player.username} · {player.country}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={isFriend || isPending ? 'ghost' : 'primary'}
+                      icon={isFriend ? 'check' : isPending ? 'clock' : 'plus'}
+                      disabled={isFriend || isPending}
+                      onClick={() => sendFriendRequest(player.username)}
+                    >
+                      {isFriend ? 'Friend' : isPending ? 'Pending' : 'Add'}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      )}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <button onClick={() => setTab('friends')} className={`inline-flex items-center gap-1.5 rounded-pill border px-3.5 py-2 text-xs font-semibold transition ${tab === 'friends' ? 'border-accent/60 bg-accent/15 text-cream' : 'border-line bg-card/50 text-muted'}`}>
+            <Icon name="users" size={13} /> {tr('Friends', 'Amis', 'الأصدقاء')} <span className="text-muted">{friends.length}</span>
+          </button>
+          <button onClick={() => setTab('requests')} className={`inline-flex items-center gap-1.5 rounded-pill border px-3.5 py-2 text-xs font-semibold transition ${tab === 'requests' ? 'border-accent/60 bg-accent/15 text-cream' : 'border-line bg-card/50 text-muted'}`}>
+            <Icon name="mail" size={13} /> {tr('Requests', 'Demandes', 'الطلبات')} {incoming.length > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] text-white">{incoming.length}</span>}
+          </button>
+        </div>
+        {tab === 'friends' && (
+          <label className="flex items-center gap-2 text-[11px] text-muted">
+            <input type="checkbox" checked={onlineOnly} onChange={(event) => setOnlineOnly(event.target.checked)} className="h-3.5 w-3.5 accent-[#E54858]" />
+            {tr('Online only', 'En ligne seulement', 'المتصلون فقط')}
+          </label>
+        )}
+      </div>
+
+      {tab === 'friends' ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {visibleFriends.map((friend) => (
+            <Card key={friend.id} className="group p-4 transition hover:border-accent/40">
+              <div className="flex items-start gap-3">
+                <div className="relative">
+                  <Avatar seed={friend.avatar} name={friend.displayName} size={48} frame={friend.online ? 'crimson' : 'none'} />
+                  <span className={`absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{friend.displayName}</span><LevelBadge level={friend.level} size="sm" /></div>
+                  <div className="text-[10px] text-muted">@{friend.username}</div>
+                  <div className={`mt-1 flex items-center gap-1 text-[10px] ${friend.online ? 'text-success' : 'text-muted'}`}>
+                    <span className={`h-1 w-1 rounded-full ${friend.online ? 'bg-success' : 'bg-muted'}`} /> {friend.online ? friend.status : 'Offline'}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center gap-1.5">
+                <Button size="sm" variant="secondary" className="flex-1" icon="play" onClick={() => invite(friend.displayName)}>{tr('Invite', 'Inviter', 'دعوة')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => go('/profile/' + friend.username)} aria-label="View profile"><Icon name="user" size={14} /></Button>
+                <Button size="sm" variant="ghost" onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })} aria-label="Remove friend"><Icon name="trash" size={14} /></Button>
+              </div>
+            </Card>
+          ))}
+          {visibleFriends.length === 0 && (
+            <div className="sm:col-span-2 xl:col-span-3">
+              <Card><EmptyState icon="users" title={tr('No friends to show', 'Aucun ami à afficher', 'لا أصدقاء للعرض')} text={tr('Search for players above or meet people in a room.', 'Cherchez des joueurs ci-dessus ou rencontrez du monde en salon.', 'ابحث عن لاعبين أعلاه أو قابل أشخاصًا في غرفة.')} action={<Button size="sm" icon="search" onClick={() => go('/lobby')}>Browse rooms</Button>} /></Card>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Incoming', 'Reçues', 'الواردة')}</h2>
+              <Badge tone="accent">{incoming.length}</Badge>
+            </div>
+            <div className="divide-y divide-line/40">
+              {incoming.map((request) => (
+                <div key={request.id} className="flex items-center gap-2.5 p-3">
+                  <Avatar seed={request.avatar} name={request.displayName} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5"><span className="truncate text-xs font-semibold">{request.displayName}</span><LevelBadge level={request.level} size="sm" /></div>
+                    <div className="text-[10px] text-muted">@{request.username} · {request.sentAt}</div>
+                  </div>
+                  <button onClick={() => acceptRequest(request.id)} className="grid h-8 w-8 place-items-center rounded-lg bg-success/15 text-success transition hover:bg-success/25" aria-label="Accept"><Icon name="check" size={15} /></button>
+                  <button onClick={() => rejectRequest(request.id)} className="grid h-8 w-8 place-items-center rounded-lg bg-white/5 text-muted transition hover:bg-danger/15 hover:text-danger" aria-label="Reject"><Icon name="x" size={15} /></button>
+                </div>
+              ))}
+              {incoming.length === 0 && <p className="p-6 text-center text-xs text-muted">{tr('No incoming requests.', 'Aucune demande reçue.', 'لا طلبات واردة.')}</p>}
+            </div>
+          </Card>
+
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Sent', 'Envoyées', 'المرسلة')}</h2>
+              <Badge>{outgoing.length}</Badge>
+            </div>
+            <div className="divide-y divide-line/40">
+              {outgoing.map((request) => (
+                <div key={request.id} className="flex items-center gap-2.5 p-3">
+                  <Avatar seed={request.avatar} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-semibold">{request.displayName}</div>
+                    <div className="text-[10px] text-muted">@{request.username} · waiting · {request.sentAt}</div>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => rejectRequest(request.id)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button>
+                </div>
+              ))}
+              {outgoing.length === 0 && <p className="p-6 text-center text-xs text-muted">{tr('No sent requests.', 'Aucune demande envoyée.', 'لا طلبات مرسلة.')}</p>}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      <Modal
+        open={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
+        title="Remove friend?"
+        footer={<><Button variant="ghost" onClick={() => setRemoveTarget(null)}>Cancel</Button><Button variant="danger" icon="trash" onClick={() => { if (removeTarget) removeFriend(removeTarget.id); setRemoveTarget(null); }}>Remove</Button></>}
+      >
+        <p className="text-sm text-muted">{removeTarget?.name} will be removed from your friends. You can always send a new request later.</p>
+      </Modal>
+    </PageShell>
+  );
+}

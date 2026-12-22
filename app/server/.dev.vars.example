@@ -1,0 +1,9 @@
+# Server-side secrets for local `wrangler dev`.
+# Copy to app/server/.dev.vars - this file is git-ignored.
+# Get these from your own Supabase project. Use the service-role key only here,
+# on the server, never in the browser bundle.
+
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+ADMIN_TOKEN=

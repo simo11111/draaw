@@ -1,0 +1,41 @@
+{
+  "name": "mimo-draw",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MIMO DRAW - a multilingual multiplayer drawing and guessing game.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "server": "tsx server/dev-server.ts",
+    "worker:dev": "wrangler dev --config server/wrangler.jsonc",
+    "worker:deploy": "wrangler deploy --config server/wrangler.jsonc"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.50.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250620.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/ws": "^8.18.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.0",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "wrangler": "^4.20.0"
+  }
+}

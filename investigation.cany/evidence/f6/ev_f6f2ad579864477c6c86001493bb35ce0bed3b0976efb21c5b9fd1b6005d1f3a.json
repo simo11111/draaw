@@ -1,0 +1,61 @@
+{
+  "id": "ev_f6f2ad579864477c6c86001493bb35ce0bed3b0976efb21c5b9fd1b6005d1f3a",
+  "subject": {
+    "kind": "website",
+    "name": "https://gartic.io/"
+  },
+  "operation": "web_site_open",
+  "params": {
+    "height": 900,
+    "url": "https://gartic.io/",
+    "width": 1440
+  },
+  "result": {
+    "browser": "Chrome/159.0.8154.108",
+    "dialogs": [],
+    "facts": {
+      "forms": 0,
+      "height": 1021,
+      "images": 0,
+      "lang": "en-US",
+      "links": 1,
+      "ready": "complete",
+      "title": "Attention Required! | Cloudflare",
+      "url": "https://gartic.io/",
+      "width": 1425
+    },
+    "health": null,
+    "own_browser": false,
+    "signed_in": false,
+    "signed_in_site": null,
+    "title": "Attention Required! | Cloudflare",
+    "url": "https://gartic.io/"
+  },
+  "summary": "Opened https://gartic.io/: \"Attention Required! | Cloudflare\".",
+  "confidence": "observed",
+  "authority": "our-run",
+  "environment": {
+    "clean_room": true,
+    "engine": "cdp",
+    "engine_version": "1.3",
+    "host": "windows-x86_64"
+  },
+  "limitations": [
+    {
+      "code": "private_profile",
+      "message": "A fresh private browser: pages behind a login show their signed-out state."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 1,
+    "total": 1
+  },
+  "locations": [
+    {
+      "kind": "url",
+      "value": "https://gartic.io/"
+    }
+  ],
+  "links": []
+}

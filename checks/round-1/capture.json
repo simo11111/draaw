@@ -1,0 +1,3453 @@
+{
+  "a11y": {
+    "images_without_alt": 0,
+    "landmarks": {
+      "banner": 1,
+      "contentinfo": 1,
+      "navigation": 1
+    },
+    "lang": "en",
+    "unnamed_controls": 0,
+    "unnamed_examples": []
+  },
+  "assets": {
+    "images": []
+  },
+  "design": {
+    "backgrounds": [
+      {
+        "count": 11,
+        "value": "#22121a80"
+      },
+      {
+        "count": 7,
+        "value": "#201119cc"
+      },
+      {
+        "count": 5,
+        "value": "#e5485822"
+      },
+      {
+        "count": 4,
+        "value": "#190c11cc"
+      },
+      {
+        "count": 4,
+        "value": "#e245581a"
+      },
+      {
+        "count": 3,
+        "value": "#21121999"
+      },
+      {
+        "count": 3,
+        "value": "#e54858"
+      },
+      {
+        "count": 3,
+        "value": "#4fd1a1"
+      },
+      {
+        "count": 3,
+        "value": "#ffffff0d"
+      },
+      {
+        "count": 3,
+        "value": "#e64a5a1f"
+      },
+      {
+        "count": 3,
+        "value": "#1a0e1280"
+      },
+      {
+        "count": 3,
+        "value": "#170c11"
+      },
+      {
+        "count": 2,
+        "value": "#f5c66b"
+      },
+      {
+        "count": 2,
+        "value": "#8fc9ff"
+      },
+      {
+        "count": 2,
+        "value": "#190d12f2"
+      },
+      {
+        "count": 1,
+        "value": "#10090c"
+      }
+    ],
+    "font_sizes": [
+      {
+        "count": 43,
+        "value": "10px"
+      },
+      {
+        "count": 37,
+        "value": "14px"
+      },
+      {
+        "count": 27,
+        "value": "11px"
+      },
+      {
+        "count": 25,
+        "value": "12px"
+      },
+      {
+        "count": 11,
+        "value": "9px"
+      },
+      {
+        "count": 8,
+        "value": "18px"
+      },
+      {
+        "count": 7,
+        "value": "24px"
+      },
+      {
+        "count": 7,
+        "value": "13px"
+      },
+      {
+        "count": 5,
+        "value": "16px"
+      },
+      {
+        "count": 4,
+        "value": "18.4px"
+      },
+      {
+        "count": 4,
+        "value": "15px"
+      },
+      {
+        "count": 3,
+        "value": "30px"
+      },
+      {
+        "count": 3,
+        "value": "96px"
+      },
+      {
+        "count": 2,
+        "value": "62.4px"
+      },
+      {
+        "count": 1,
+        "value": "20px"
+      },
+      {
+        "count": 1,
+        "value": "36px"
+      }
+    ],
+    "font_weights": [
+      {
+        "count": 66,
+        "value": "400"
+      },
+      {
+        "count": 51,
+        "value": "700"
+      },
+      {
+        "count": 36,
+        "value": "600"
+      },
+      {
+        "count": 22,
+        "value": "500"
+      },
+      {
+        "count": 13,
+        "value": "800"
+      }
+    ],
+    "fonts": [
+      {
+        "count": 127,
+        "value": "Inter, \"Noto Sans Arabic\", ui-sans-serif, system-ui, sans-serif"
+      },
+      {
+        "count": 54,
+        "value": "Sora, Inter, \"Noto Sans Arabic\", ui-sans-serif, system-ui, sans-serif"
+      },
+      {
+        "count": 7,
+        "value": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace"
+      }
+    ],
+    "max_widths": [
+      {
+        "count": 11,
+        "value": "1200px"
+      },
+      {
+        "count": 3,
+        "value": "672px"
+      },
+      {
+        "count": 1,
+        "value": "96px"
+      },
+      {
+        "count": 1,
+        "value": "512px"
+      },
+      {
+        "count": 1,
+        "value": "540px"
+      },
+      {
+        "count": 1,
+        "value": "576px"
+      },
+      {
+        "count": 1,
+        "value": "448px"
+      },
+      {
+        "count": 1,
+        "value": "320px"
+      }
+    ],
+    "radii": [
+      {
+        "count": 50,
+        "value": "9999px"
+      },
+      {
+        "count": 23,
+        "value": "999px"
+      },
+      {
+        "count": 19,
+        "value": "12px"
+      },
+      {
+        "count": 14,
+        "value": "20px"
+      },
+      {
+        "count": 10,
+        "value": "6px"
+      },
+      {
+        "count": 6,
+        "value": "8px"
+      },
+      {
+        "count": 5,
+        "value": "16px"
+      },
+      {
+        "count": 2,
+        "value": "50%"
+      },
+      {
+        "count": 1,
+        "value": "26px"
+      },
+      {
+        "count": 1,
+        "value": "28px"
+      }
+    ],
+    "shadows": [
+      {
+        "count": 23,
+        "value": "rgba(248, 242, 243, 0.16) 0px 0px 0px 1px"
+      },
+      {
+        "count": 13,
+        "value": "rgba(0, 0, 0, 0.9) 0px 24px 60px -30px"
+      },
+      {
+        "count": 3,
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 20px 25px -5px, rgba(0, 0, 0, 0.1) 0px 8px 10px -6px"
+      },
+      {
+        "count": 2,
+        "value": "rgb(245, 198, 107) 0px 0px 0px 2px, rgba(245, 198, 107, 0.22) 0px 0px 0px 4px"
+      },
+      {
+        "count": 2,
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(229, 72, 88, 0.7) 0px 10px 30px -12px, rgba(255, 255, 255, 0.18) 0px 1px 0px 0px inset"
+      },
+      {
+        "count": 1,
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.9) 0px 40px 90px -30px"
+      },
+      {
+        "count": 1,
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0.1) 0px 0px 0px 1px, rgba(0, 0, 0, 0.05) 0px 2px 4px 0px inset"
+      },
+      {
+        "count": 1,
+        "value": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.627489 0.182077 0.0628408 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+      }
+    ],
+    "spacing": [
+      {
+        "count": 102,
+        "value": "6px"
+      },
+      {
+        "count": 97,
+        "value": "8px"
+      },
+      {
+        "count": 78,
+        "value": "12px"
+      },
+      {
+        "count": 73,
+        "value": "16px"
+      },
+      {
+        "count": 73,
+        "value": "4px"
+      },
+      {
+        "count": 43,
+        "value": "20px"
+      },
+      {
+        "count": 40,
+        "value": "10px"
+      },
+      {
+        "count": 30,
+        "value": "32px"
+      },
+      {
+        "count": 24,
+        "value": "14px"
+      },
+      {
+        "count": 22,
+        "value": "2px"
+      },
+      {
+        "count": 12,
+        "value": "28px"
+      },
+      {
+        "count": 6,
+        "value": "96px"
+      },
+      {
+        "count": 6,
+        "value": "24px"
+      },
+      {
+        "count": 6,
+        "value": "48px"
+      },
+      {
+        "count": 3,
+        "value": "80px"
+      },
+      {
+        "count": 2,
+        "value": "1px"
+      },
+      {
+        "count": 2,
+        "value": "40px"
+      }
+    ],
+    "text_colors": [
+      {
+        "count": 85,
+        "value": "#b8a6ab"
+      },
+      {
+        "count": 60,
+        "value": "#f8f2f3"
+      },
+      {
+        "count": 16,
+        "value": "#e54858"
+      },
+      {
+        "count": 5,
+        "value": "#4fd1a1"
+      },
+      {
+        "count": 5,
+        "value": "#f5c66b"
+      },
+      {
+        "count": 3,
+        "value": "#ffffff"
+      },
+      {
+        "count": 3,
+        "value": "#ffffff09"
+      },
+      {
+        "count": 3,
+        "value": "#b7a7ac99"
+      },
+      {
+        "count": 2,
+        "value": "#ff7a86"
+      },
+      {
+        "count": 1,
+        "value": "#00000000"
+      },
+      {
+        "count": 1,
+        "value": "#7a1020"
+      },
+      {
+        "count": 1,
+        "value": "#ffffff99"
+      },
+      {
+        "count": 1,
+        "value": "#c7c9d1"
+      },
+      {
+        "count": 1,
+        "value": "#b87b52"
+      },
+      {
+        "count": 1,
+        "value": "#8fc9ff"
+      }
+    ]
+  },
+  "forms": [],
+  "headings": [
+    {
+      "level": 1,
+      "text": "Draw wild. Guess fast. Laugh together."
+    },
+    {
+      "level": 2,
+      "text": "Three steps to a full canvas"
+    },
+    {
+      "level": 3,
+      "text": "Join or host a room"
+    },
+    {
+      "level": 3,
+      "text": "Draw it, guess it"
+    },
+    {
+      "level": 3,
+      "text": "Collect points & rank up"
+    },
+    {
+      "level": 2,
+      "text": "Find a room, make it yours"
+    },
+    {
+      "level": 3,
+      "text": "Crimson Canvas"
+    },
+    {
+      "level": 3,
+      "text": "Darija Nights"
+    },
+    {
+      "level": 3,
+      "text": "Nuit à Paris"
+    },
+    {
+      "level": 3,
+      "text": "Global leaderboard"
+    },
+    {
+      "level": 3,
+      "text": "Featured players"
+    },
+    {
+      "level": 3,
+      "text": "Little wins, big medals"
+    },
+    {
+      "level": 2,
+      "text": "Play in the language you dream in"
+    },
+    {
+      "level": 2,
+      "text": "Your canvas is waiting."
+    },
+    {
+      "level": 3,
+      "text": "GAME"
+    },
+    {
+      "level": 3,
+      "text": "COMMUNITY"
+    },
+    {
+      "level": 3,
+      "text": "SUPPORT"
+    }
+  ],
+  "lang": "en",
+  "layouts": [
+    {
+      "blocks": [
+        {
+          "background": "#10090bb3",
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 73,
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "header",
+          "w": 1430,
+          "y": 130
+        },
+        {
+          "gap": 4,
+          "h": 36,
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 4,
+          "tag": "nav",
+          "w": 473,
+          "y": 148
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 720,
+          "heading": "Draw wild. Guess fast. Laugh together.",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 4,
+          "tag": "section",
+          "w": 1430,
+          "y": 73
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 497,
+          "heading": "Three steps to a full canvas",
+          "pad": [
+            96,
+            32,
+            96,
+            32
+          ],
+          "per_row": 3,
+          "tag": "section",
+          "w": 1200,
+          "y": 793
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 479,
+          "heading": "Find a room, make it yours",
+          "pad": [
+            32,
+            32,
+            32,
+            32
+          ],
+          "per_row": 3,
+          "tag": "section",
+          "w": 1200,
+          "y": 1290
+        },
+        {
+          "h": 269,
+          "heading": "Crimson Canvas",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "article",
+          "w": 368,
+          "y": 1468
+        },
+        {
+          "h": 269,
+          "heading": "Darija Nights",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "article",
+          "w": 368,
+          "y": 1468
+        },
+        {
+          "h": 269,
+          "heading": "Nuit à Paris",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "article",
+          "w": 368,
+          "y": 1468
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 628,
+          "heading": "Global leaderboard",
+          "pad": [
+            96,
+            32,
+            96,
+            32
+          ],
+          "per_row": 2,
+          "tag": "section",
+          "w": 1200,
+          "y": 1769
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 207,
+          "heading": "Little wins, big medals",
+          "pad": [
+            0,
+            32,
+            0,
+            32
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 1200,
+          "y": 2397
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 431,
+          "heading": "Play in the language you dream in",
+          "pad": [
+            96,
+            32,
+            96,
+            32
+          ],
+          "per_row": 3,
+          "tag": "section",
+          "w": 1200,
+          "y": 2603
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 348,
+          "heading": "Your canvas is waiting.",
+          "pad": [
+            0,
+            32,
+            32,
+            32
+          ],
+          "per_row": 2,
+          "tag": "section",
+          "w": 1200,
+          "y": 3034
+        },
+        {
+          "background": "#190c1166",
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 1200,
+            "x": 115
+          },
+          "h": 295,
+          "heading": "GAME",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 4,
+          "tag": "footer",
+          "w": 1430,
+          "y": 3462
+        }
+      ],
+      "page_h": 3757,
+      "page_w": 1430,
+      "type": {
+        "body": 16,
+        "h1": 62,
+        "h2": 30,
+        "h3": 18
+      },
+      "width": 1440
+    },
+    {
+      "blocks": [
+        {
+          "background": "#10090bb3",
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 73,
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "header",
+          "w": 758,
+          "y": 525
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 1161,
+          "heading": "Draw wild. Guess fast. Laugh together.",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 4,
+          "tag": "section",
+          "w": 758,
+          "y": 73
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 506,
+          "heading": "Three steps to a full canvas",
+          "pad": [
+            64,
+            32,
+            64,
+            32
+          ],
+          "per_row": 3,
+          "tag": "section",
+          "w": 758,
+          "y": 1234
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 783,
+          "heading": "Find a room, make it yours",
+          "pad": [
+            16,
+            32,
+            16,
+            32
+          ],
+          "per_row": 2,
+          "tag": "section",
+          "w": 758,
+          "y": 1740
+        },
+        {
+          "h": 269,
+          "heading": "Crimson Canvas",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 3,
+          "tag": "article",
+          "w": 339,
+          "y": 1954
+        },
+        {
+          "h": 269,
+          "heading": "Darija Nights",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 3,
+          "tag": "article",
+          "w": 339,
+          "y": 1954
+        },
+        {
+          "h": 269,
+          "heading": "Nuit à Paris",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "article",
+          "w": 339,
+          "y": 2238
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 970,
+          "heading": "Global leaderboard",
+          "pad": [
+            64,
+            32,
+            64,
+            32
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 758,
+          "y": 2523
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 217,
+          "heading": "Little wins, big medals",
+          "pad": [
+            0,
+            32,
+            0,
+            32
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 758,
+          "y": 3493
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 395,
+          "heading": "Play in the language you dream in",
+          "pad": [
+            64,
+            32,
+            64,
+            32
+          ],
+          "per_row": 3,
+          "tag": "section",
+          "w": 758,
+          "y": 3710
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 348,
+          "heading": "Your canvas is waiting.",
+          "pad": [
+            0,
+            32,
+            32,
+            32
+          ],
+          "per_row": 2,
+          "tag": "section",
+          "w": 758,
+          "y": 4104
+        },
+        {
+          "background": "#190c1166",
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              32,
+              32
+            ],
+            "w": 758,
+            "x": 0
+          },
+          "h": 405,
+          "heading": "GAME",
+          "pad": [
+            0,
+            0,
+            64,
+            0
+          ],
+          "per_row": 4,
+          "tag": "footer",
+          "w": 758,
+          "y": 4532
+        },
+        {
+          "background": "#10090ce6",
+          "column": {
+            "max_w": 448,
+            "pad": [
+              8,
+              8
+            ],
+            "w": 448,
+            "x": 155
+          },
+          "h": 68,
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "nav",
+          "w": 758,
+          "y": 1357
+        }
+      ],
+      "page_h": 4937,
+      "page_w": 758,
+      "type": {
+        "body": 16,
+        "h1": 60,
+        "h2": 30,
+        "h3": 18
+      },
+      "width": 768
+    },
+    {
+      "blocks": [
+        {
+          "background": "#10090bb3",
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 73,
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "header",
+          "w": 390,
+          "y": 1214
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 1067,
+          "heading": "Draw wild. Guess fast. Laugh together.",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "section",
+          "w": 390,
+          "y": 73
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 899,
+          "heading": "Three steps to a full canvas",
+          "pad": [
+            64,
+            20,
+            64,
+            20
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 390,
+          "y": 1140
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 1086,
+          "heading": "Find a room, make it yours",
+          "pad": [
+            16,
+            20,
+            16,
+            20
+          ],
+          "per_row": 2,
+          "tag": "section",
+          "w": 390,
+          "y": 2039
+        },
+        {
+          "h": 269,
+          "heading": "Crimson Canvas",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 3,
+          "tag": "article",
+          "w": 350,
+          "y": 2272
+        },
+        {
+          "h": 269,
+          "heading": "Darija Nights",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 3,
+          "tag": "article",
+          "w": 350,
+          "y": 2556
+        },
+        {
+          "h": 269,
+          "heading": "Nuit à Paris",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "article",
+          "w": 350,
+          "y": 2841
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 970,
+          "heading": "Global leaderboard",
+          "pad": [
+            64,
+            20,
+            64,
+            20
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 390,
+          "y": 3125
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 255,
+          "heading": "Little wins, big medals",
+          "pad": [
+            0,
+            20,
+            0,
+            20
+          ],
+          "per_row": 6,
+          "tag": "section",
+          "w": 390,
+          "y": 4095
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 719,
+          "heading": "Play in the language you dream in",
+          "pad": [
+            64,
+            20,
+            64,
+            20
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 390,
+          "y": 4350
+        },
+        {
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 444,
+          "heading": "Your canvas is waiting.",
+          "pad": [
+            0,
+            20,
+            32,
+            20
+          ],
+          "per_row": 2,
+          "tag": "section",
+          "w": 390,
+          "y": 5068
+        },
+        {
+          "background": "#190c1166",
+          "column": {
+            "max_w": 1200,
+            "pad": [
+              20,
+              20
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 857,
+          "heading": "GAME",
+          "pad": [
+            0,
+            0,
+            64,
+            0
+          ],
+          "per_row": 1,
+          "tag": "footer",
+          "w": 390,
+          "y": 5592
+        },
+        {
+          "background": "#10090ce6",
+          "column": {
+            "max_w": 448,
+            "pad": [
+              8,
+              8
+            ],
+            "w": 390,
+            "x": 0
+          },
+          "h": 68,
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 5,
+          "tag": "nav",
+          "w": 390,
+          "y": 2046
+        }
+      ],
+      "page_h": 6449,
+      "page_w": 390,
+      "type": {
+        "body": 15,
+        "h1": 42,
+        "h2": 24,
+        "h3": 18
+      },
+      "width": 390
+    }
+  ],
+  "links": [],
+  "outline": [
+    {
+      "background": "#10090bb3",
+      "box": {
+        "h": 73,
+        "w": 1430,
+        "x": 0,
+        "y": 302
+      },
+      "color": "#f8f2f3",
+      "depth": 4,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "header"
+    },
+    {
+      "box": {
+        "h": 42,
+        "w": 166,
+        "x": 147,
+        "y": 317
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "font": "16px 400",
+      "tag": "button",
+      "text": "MIMO DRAW"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 36,
+        "x": 147,
+        "y": 317
+      },
+      "color": "#f8f2f3",
+      "depth": 8,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 473,
+        "x": 429,
+        "y": 320
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "flex",
+      "flex": "row",
+      "font": "16px 400",
+      "tag": "nav"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 56,
+        "x": 429,
+        "y": 320
+      },
+      "color": "#b8a6ab",
+      "depth": 7,
+      "font": "14px 500",
+      "tag": "button",
+      "text": "Play"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 89,
+        "x": 489,
+        "y": 320
+      },
+      "color": "#b8a6ab",
+      "depth": 7,
+      "font": "14px 500",
+      "tag": "button",
+      "text": "Rankings"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 123,
+        "x": 582,
+        "y": 320
+      },
+      "color": "#b8a6ab",
+      "depth": 7,
+      "font": "14px 500",
+      "tag": "button",
+      "text": "Achievements"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 78,
+        "x": 710,
+        "y": 320
+      },
+      "color": "#b8a6ab",
+      "depth": 7,
+      "font": "14px 500",
+      "tag": "button",
+      "text": "Friends"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 111,
+        "x": 791,
+        "y": 320
+      },
+      "color": "#b8a6ab",
+      "depth": 7,
+      "font": "14px 500",
+      "tag": "button",
+      "text": "Create room"
+    },
+    {
+      "background": "#21121999",
+      "box": {
+        "h": 36,
+        "w": 77,
+        "x": 1018,
+        "y": 320
+      },
+      "color": "#b8a6ab",
+      "depth": 8,
+      "font": "12px 600",
+      "tag": "button",
+      "text": "EN"
+    },
+    {
+      "box": {
+        "h": 15,
+        "w": 15,
+        "x": 1029,
+        "y": 331
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "12px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 1073,
+        "y": 332
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "12px 600",
+      "tag": "svg"
+    },
+    {
+      "background": "#21121999",
+      "box": {
+        "h": 36,
+        "w": 36,
+        "x": 1104,
+        "y": 320
+      },
+      "color": "#b8a6ab",
+      "depth": 8,
+      "font": "16px 400",
+      "tag": "button"
+    },
+    {
+      "box": {
+        "h": 18,
+        "w": 18,
+        "x": 1113,
+        "y": 329
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "background": "#21121999",
+      "box": {
+        "h": 40,
+        "w": 136,
+        "x": 1148,
+        "y": 318
+      },
+      "color": "#f8f2f3",
+      "depth": 8,
+      "font": "16px 400",
+      "tag": "button",
+      "text": "Sketch Fox"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 1153,
+        "y": 323
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 1153,
+        "y": 323
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 1262,
+        "y": 332
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 720,
+        "w": 1430,
+        "x": 0,
+        "y": 73
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 191,
+        "w": 580,
+        "x": 147,
+        "y": 204
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "62.4px 800",
+      "tag": "h1",
+      "text": "Draw wild. Guess fast. Laugh together."
+    },
+    {
+      "box": {
+        "h": 78,
+        "w": 512,
+        "x": 147,
+        "y": 414
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "16px 400",
+      "tag": "p",
+      "text": "One canvas, up to 20 friends and a ticking clock. Sketch a secret word, watch the guesses fly in, and climb the crimson ranks - in English, French, Arabic or Darija."
+    },
+    {
+      "box": {
+        "h": 52,
+        "w": 153,
+        "x": 147,
+        "y": 520
+      },
+      "color": "#ffffff",
+      "depth": 10,
+      "font": "15px 600",
+      "tag": "button",
+      "text": "Play now"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 20,
+        "x": 176,
+        "y": 536
+      },
+      "color": "#ffffff",
+      "depth": 11,
+      "font": "15px 600",
+      "tag": "svg"
+    },
+    {
+      "background": "#201119cc",
+      "box": {
+        "h": 52,
+        "w": 178,
+        "x": 312,
+        "y": 520
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "15px 600",
+      "tag": "button",
+      "text": "Create room"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 20,
+        "x": 341,
+        "y": 536
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "15px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 147,
+        "y": 600
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 167,
+        "y": 600
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 187,
+        "y": 600
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 207,
+        "y": 600
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 227,
+        "y": 600
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 27,
+        "w": 27,
+        "x": 781,
+        "y": 189
+      },
+      "color": "#f8f2f3",
+      "depth": 14,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 27,
+        "w": 27,
+        "x": 781,
+        "y": 189
+      },
+      "color": "#f8f2f3",
+      "depth": 15,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 339,
+        "w": 485,
+        "x": 778,
+        "y": 216
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 10,
+        "w": 10,
+        "x": 1221,
+        "y": 230
+      },
+      "color": "#ffffff",
+      "depth": 14,
+      "font": "9px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 33,
+        "w": 33,
+        "x": 1206,
+        "y": 501
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 1185,
+        "y": 562
+      },
+      "color": "#b8a6ab",
+      "depth": 15,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 1213,
+        "y": 561
+      },
+      "color": "#b8a6ab",
+      "depth": 15,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 1241,
+        "y": 561
+      },
+      "color": "#e54858",
+      "depth": 15,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 13,
+        "w": 13,
+        "x": 1146,
+        "y": 234
+      },
+      "color": "#4fd1a1",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 11,
+        "w": 11,
+        "x": 881,
+        "y": 404
+      },
+      "color": "#f5c66b",
+      "depth": 12,
+      "font": "9px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 18,
+        "w": 18,
+        "x": 774,
+        "y": 425
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 18,
+        "w": 18,
+        "x": 773,
+        "y": 451
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 18,
+        "w": 18,
+        "x": 773,
+        "y": 477
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 64,
+        "w": 64,
+        "x": 727,
+        "y": 185
+      },
+      "color": "#e6485766",
+      "depth": 10,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 80,
+        "w": 80,
+        "x": 1227,
+        "y": 510
+      },
+      "color": "#f5c76a4d",
+      "depth": 10,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 497,
+        "w": 1200,
+        "x": 115,
+        "y": 793
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 548,
+        "x": 147,
+        "y": 889
+      },
+      "color": "#e54858",
+      "depth": 9,
+      "font": "11px 700",
+      "tag": "p",
+      "text": "HOW IT WORKS"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 548,
+        "x": 147,
+        "y": 914
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "30px 700",
+      "tag": "h2",
+      "text": "Three steps to a full canvas"
+    },
+    {
+      "box": {
+        "h": 23,
+        "w": 548,
+        "x": 147,
+        "y": 958
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "p",
+      "text": "No downloads, no tutorials. Pick a room, grab a brush and let the chaos paint itself."
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 114,
+        "x": 1169,
+        "y": 945
+      },
+      "color": "#b8a6ab",
+      "depth": 8,
+      "font": "13px 600",
+      "tag": "button",
+      "text": "Full guide"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 17,
+        "x": 1251,
+        "y": 954
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "13px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 21,
+        "w": 21,
+        "x": 180,
+        "y": 1045
+      },
+      "color": "#e54858",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 326,
+        "x": 168,
+        "y": 1094
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "18px 700",
+      "tag": "h3",
+      "text": "Join or host a room"
+    },
+    {
+      "box": {
+        "h": 46,
+        "w": 326,
+        "x": 168,
+        "y": 1128
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "p",
+      "text": "Quick play drops you into a game. Or set your own rounds, timer, language and word packs."
+    },
+    {
+      "box": {
+        "h": 21,
+        "w": 21,
+        "x": 564,
+        "y": 1045
+      },
+      "color": "#e54858",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 326,
+        "x": 552,
+        "y": 1094
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "18px 700",
+      "tag": "h3",
+      "text": "Draw it, guess it"
+    },
+    {
+      "box": {
+        "h": 46,
+        "w": 326,
+        "x": 552,
+        "y": 1128
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "p",
+      "text": "The server hands the drawer a secret word. Everyone else sees hints and races to guess."
+    },
+    {
+      "box": {
+        "h": 21,
+        "w": 21,
+        "x": 948,
+        "y": 1045
+      },
+      "color": "#e54858",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 326,
+        "x": 936,
+        "y": 1094
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "18px 700",
+      "tag": "h3",
+      "text": "Collect points & rank up"
+    },
+    {
+      "box": {
+        "h": 46,
+        "w": 326,
+        "x": 936,
+        "y": 1128
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "p",
+      "text": "Faster guesses score more. Earn XP, unlock medallions and chase the weekly podium."
+    },
+    {
+      "box": {
+        "h": 479,
+        "w": 1200,
+        "x": 115,
+        "y": 1290
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 672,
+        "x": 147,
+        "y": 1322
+      },
+      "color": "#e54858",
+      "depth": 9,
+      "font": "11px 700",
+      "tag": "p",
+      "text": "LIVE LOBBIES"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 672,
+        "x": 147,
+        "y": 1347
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "30px 700",
+      "tag": "h2",
+      "text": "Find a room, make it yours"
+    },
+    {
+      "box": {
+        "h": 46,
+        "w": 672,
+        "x": 147,
+        "y": 1391
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "p",
+      "text": "Sample rooms showing the themes you can play. On a connected server these are replaced by real live rooms."
+    },
+    {
+      "background": "#201119cc",
+      "box": {
+        "h": 36,
+        "w": 117,
+        "x": 1166,
+        "y": 1400
+      },
+      "color": "#f8f2f3",
+      "depth": 8,
+      "font": "13px 600",
+      "tag": "button",
+      "text": "Browse all"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 17,
+        "x": 1181,
+        "y": 1410
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "13px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 269,
+        "w": 368,
+        "x": 147,
+        "y": 1468
+      },
+      "color": "#f8f2f3",
+      "depth": 8,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "article"
+    },
+    {
+      "box": {
+        "h": 64,
+        "w": 80,
+        "x": 164,
+        "y": 1485
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 129,
+        "x": 164,
+        "y": 1581
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 700",
+      "tag": "h3",
+      "text": "Crimson Canvas"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 458,
+        "y": 1583
+      },
+      "color": "#b8a6ab",
+      "depth": 12,
+      "font": "11px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 16,
+        "w": 16,
+        "x": 164,
+        "y": 1609
+      },
+      "color": "#b8a6ab",
+      "depth": 12,
+      "font": "11px 400",
+      "tag": "svg"
+    },
+    {
+      "background": "#201119cc",
+      "box": {
+        "h": 36,
+        "w": 334,
+        "x": 164,
+        "y": 1684
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "13px 600",
+      "tag": "button",
+      "text": "Open in lobby"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 17,
+        "x": 276,
+        "y": 1693
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "13px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 269,
+        "w": 368,
+        "x": 531,
+        "y": 1468
+      },
+      "color": "#f8f2f3",
+      "depth": 8,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "article"
+    },
+    {
+      "box": {
+        "h": 64,
+        "w": 80,
+        "x": 548,
+        "y": 1485
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 104,
+        "x": 548,
+        "y": 1581
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 700",
+      "tag": "h3",
+      "text": "Darija Nights"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 844,
+        "y": 1583
+      },
+      "color": "#b8a6ab",
+      "depth": 12,
+      "font": "11px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 16,
+        "w": 16,
+        "x": 548,
+        "y": 1609
+      },
+      "color": "#b8a6ab",
+      "depth": 12,
+      "font": "11px 400",
+      "tag": "svg"
+    },
+    {
+      "background": "#201119cc",
+      "box": {
+        "h": 36,
+        "w": 334,
+        "x": 548,
+        "y": 1684
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "13px 600",
+      "tag": "button",
+      "text": "Open in lobby"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 17,
+        "x": 660,
+        "y": 1693
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "13px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 269,
+        "w": 368,
+        "x": 915,
+        "y": 1468
+      },
+      "color": "#f8f2f3",
+      "depth": 8,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "article"
+    },
+    {
+      "box": {
+        "h": 64,
+        "w": 80,
+        "x": 932,
+        "y": 1485
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 89,
+        "x": 932,
+        "y": 1581
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 700",
+      "tag": "h3",
+      "text": "Nuit à Paris"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 1226,
+        "y": 1583
+      },
+      "color": "#b8a6ab",
+      "depth": 12,
+      "font": "11px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 16,
+        "w": 16,
+        "x": 932,
+        "y": 1609
+      },
+      "color": "#b8a6ab",
+      "depth": 12,
+      "font": "11px 400",
+      "tag": "svg"
+    },
+    {
+      "background": "#201119cc",
+      "box": {
+        "h": 36,
+        "w": 334,
+        "x": 932,
+        "y": 1684
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "13px 600",
+      "tag": "button",
+      "text": "Open in lobby"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 17,
+        "x": 1044,
+        "y": 1693
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "13px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 628,
+        "w": 1200,
+        "x": 115,
+        "y": 1769
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 15,
+        "w": 172,
+        "x": 168,
+        "y": 1882
+      },
+      "color": "#e54858",
+      "depth": 11,
+      "font": "10px 700",
+      "tag": "p",
+      "text": "SEASON 4"
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 172,
+        "x": 168,
+        "y": 1901
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "18px 700",
+      "tag": "h3",
+      "text": "Global leaderboard"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 108,
+        "x": 660,
+        "y": 1887
+      },
+      "color": "#b8a6ab",
+      "depth": 10,
+      "font": "13px 600",
+      "tag": "button",
+      "text": "All ranks"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 17,
+        "x": 735,
+        "y": 1897
+      },
+      "color": "#b8a6ab",
+      "depth": 11,
+      "font": "13px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 1959
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 1959
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 10,
+        "w": 10,
+        "x": 355,
+        "y": 1963
+      },
+      "color": "#e54858",
+      "depth": 14,
+      "font": "10px 700",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2020
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2020
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 10,
+        "w": 10,
+        "x": 363,
+        "y": 2024
+      },
+      "color": "#e54858",
+      "depth": 14,
+      "font": "10px 700",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2081
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2081
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 10,
+        "w": 10,
+        "x": 351,
+        "y": 2085
+      },
+      "color": "#e54858",
+      "depth": 14,
+      "font": "10px 700",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2142
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2142
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 10,
+        "w": 10,
+        "x": 372,
+        "y": 2146
+      },
+      "color": "#e54858",
+      "depth": 14,
+      "font": "10px 700",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2203
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 196,
+        "y": 2203
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 10,
+        "w": 10,
+        "x": 335,
+        "y": 2207
+      },
+      "color": "#e54858",
+      "depth": 14,
+      "font": "10px 700",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 131,
+        "x": 829,
+        "y": 1886
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 700",
+      "tag": "h3",
+      "text": "Featured players"
+    },
+    {
+      "box": {
+        "h": 16,
+        "w": 16,
+        "x": 1246,
+        "y": 1890
+      },
+      "color": "#f5c66b",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "background": "#1a0e1280",
+      "box": {
+        "h": 60,
+        "w": 433,
+        "x": 829,
+        "y": 1926
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "button",
+      "text": "Momo Takahashi 149 wins · JP"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 840,
+        "y": 1937
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 840,
+        "y": 1937
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 1221,
+        "y": 1941
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "background": "#1a0e1280",
+      "box": {
+        "h": 60,
+        "w": 433,
+        "x": 829,
+        "y": 1998
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "button",
+      "text": "Sofia Costa 137 wins · BR"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 840,
+        "y": 2009
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 840,
+        "y": 2009
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 1221,
+        "y": 2013
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "background": "#1a0e1280",
+      "box": {
+        "h": 60,
+        "w": 433,
+        "x": 829,
+        "y": 2070
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "button",
+      "text": "Wahbi Nouri 129 wins · TN"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 840,
+        "y": 2081
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "role": "img",
+      "tag": "span"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 840,
+        "y": 2081
+      },
+      "color": "#f8f2f3",
+      "depth": 13,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 30,
+        "x": 1221,
+        "y": 2085
+      },
+      "color": "#f8f2f3",
+      "depth": 12,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 12,
+        "w": 12,
+        "x": 1223,
+        "y": 2209
+      },
+      "color": "#f5c66b",
+      "depth": 12,
+      "font": "12px 700",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 207,
+        "w": 1200,
+        "x": 115,
+        "y": 2397
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 15,
+        "w": 220,
+        "x": 176,
+        "y": 2422
+      },
+      "color": "#e54858",
+      "depth": 10,
+      "font": "10px 700",
+      "tag": "p",
+      "text": "TROPHY CABINET"
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 220,
+        "x": 176,
+        "y": 2441
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "20px 700",
+      "tag": "h3",
+      "text": "Little wins, big medals"
+    },
+    {
+      "background": "#201119cc",
+      "box": {
+        "h": 36,
+        "w": 168,
+        "x": 1086,
+        "y": 2427
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "13px 600",
+      "tag": "button",
+      "text": "See achievements"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 17,
+        "x": 1222,
+        "y": 2437
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "13px 600",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 24,
+        "x": 220,
+        "y": 2509
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 24,
+        "x": 348,
+        "y": 2509
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 24,
+        "x": 476,
+        "y": 2509
+      },
+      "color": "#b8a6ab",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 24,
+        "x": 604,
+        "y": 2509
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 24,
+        "x": 732,
+        "y": 2509
+      },
+      "color": "#b8a6ab",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 24,
+        "x": 860,
+        "y": 2509
+      },
+      "color": "#b8a6ab",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 431,
+        "w": 1200,
+        "x": 115,
+        "y": 2603
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 488,
+        "x": 795,
+        "y": 2699
+      },
+      "color": "#e54858",
+      "depth": 9,
+      "font": "11px 700",
+      "tag": "p",
+      "text": "ONE GAME, MANY VOICES"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 488,
+        "x": 795,
+        "y": 2724
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "30px 700",
+      "tag": "h2",
+      "text": "Play in the language you dream in"
+    },
+    {
+      "box": {
+        "h": 348,
+        "w": 1200,
+        "x": 115,
+        "y": 3034
+      },
+      "color": "#f8f2f3",
+      "depth": 6,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 196,
+        "y": 3083
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 222,
+        "y": 3083
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 248,
+        "y": 3083
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 38,
+        "x": 274,
+        "y": 3083
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 40,
+        "w": 576,
+        "x": 427,
+        "y": 3137
+      },
+      "color": "#f8f2f3",
+      "depth": 9,
+      "font": "36px 800",
+      "tag": "h2",
+      "text": "Your canvas is waiting."
+    },
+    {
+      "box": {
+        "h": 40,
+        "w": 448,
+        "x": 491,
+        "y": 3185
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "p",
+      "text": "Grab a room code, invite a friend, and find out who really knows how to draw a camel."
+    },
+    {
+      "box": {
+        "h": 52,
+        "w": 153,
+        "x": 537,
+        "y": 3249
+      },
+      "color": "#ffffff",
+      "depth": 10,
+      "font": "15px 600",
+      "tag": "button",
+      "text": "Play now"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 20,
+        "x": 566,
+        "y": 3265
+      },
+      "color": "#ffffff",
+      "depth": 11,
+      "font": "15px 600",
+      "tag": "svg"
+    },
+    {
+      "background": "#201119cc",
+      "box": {
+        "h": 52,
+        "w": 190,
+        "x": 703,
+        "y": 3249
+      },
+      "color": "#f8f2f3",
+      "depth": 10,
+      "font": "15px 600",
+      "tag": "button",
+      "text": "Create a room"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 20,
+        "x": 732,
+        "y": 3265
+      },
+      "color": "#f8f2f3",
+      "depth": 11,
+      "font": "15px 600",
+      "tag": "svg"
+    },
+    {
+      "background": "#190c1166",
+      "box": {
+        "h": 295,
+        "w": 1430,
+        "x": 0,
+        "y": 3462
+      },
+      "color": "#f8f2f3",
+      "depth": 4,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "footer"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 36,
+        "x": 147,
+        "y": 3511
+      },
+      "color": "#f8f2f3",
+      "depth": 8,
+      "font": "16px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 46,
+        "w": 320,
+        "x": 147,
+        "y": 3565
+      },
+      "color": "#b8a6ab",
+      "depth": 7,
+      "font": "14px 400",
+      "tag": "p",
+      "text": "Draw together, guess faster. A multilingual drawing party built for curious minds."
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 231,
+        "x": 510,
+        "y": 3511
+      },
+      "color": "#f8f2f3",
+      "depth": 7,
+      "font": "11px 700",
+      "tag": "h3",
+      "text": "GAME"
+    },
+    {
+      "box": {
+        "h": 88,
+        "w": 231,
+        "x": 510,
+        "y": 3539
+      },
+      "color": "#f8f2f3",
+      "depth": 7,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "ul"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 60,
+        "x": 510,
+        "y": 3542
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Play now"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 82,
+        "x": 510,
+        "y": 3574
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Create room"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 78,
+        "x": 510,
+        "y": 3606
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "How to play"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 231,
+        "x": 781,
+        "y": 3511
+      },
+      "color": "#f8f2f3",
+      "depth": 7,
+      "font": "11px 700",
+      "tag": "h3",
+      "text": "COMMUNITY"
+    },
+    {
+      "box": {
+        "h": 88,
+        "w": 231,
+        "x": 781,
+        "y": 3539
+      },
+      "color": "#f8f2f3",
+      "depth": 7,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "ul"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 60,
+        "x": 781,
+        "y": 3542
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Rankings"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 94,
+        "x": 781,
+        "y": 3574
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Achievements"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 49,
+        "x": 781,
+        "y": 3606
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Friends"
+    },
+    {
+      "box": {
+        "h": 17,
+        "w": 231,
+        "x": 1052,
+        "y": 3511
+      },
+      "color": "#f8f2f3",
+      "depth": 7,
+      "font": "11px 700",
+      "tag": "h3",
+      "text": "SUPPORT"
+    },
+    {
+      "box": {
+        "h": 88,
+        "w": 231,
+        "x": 1052,
+        "y": 3539
+      },
+      "color": "#f8f2f3",
+      "depth": 7,
+      "display": "block",
+      "font": "16px 400",
+      "tag": "ul"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 77,
+        "x": 1052,
+        "y": 3542
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Help centre"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 49,
+        "x": 1052,
+        "y": 3574
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Privacy"
+    },
+    {
+      "box": {
+        "h": 20,
+        "w": 41,
+        "x": 1052,
+        "y": 3606
+      },
+      "color": "#b8a6ab",
+      "depth": 9,
+      "font": "14px 400",
+      "tag": "button",
+      "text": "Terms"
+    }
+  ],
+  "own_browser": false,
+  "page": {
+    "h": 3757,
+    "w": 1430
+  },
+  "sign_in_page": false,
+  "signed_in": false,
+  "signed_in_site": null,
+  "text": "MIMO DRAW Play Rankings Achievements Friends Create room EN Sketch Fox MULTIPLAYER DRAWING PARTY Draw wild. Guess fast. Laugh together. One canvas, up to 20 friends and a ticking clock. Sketch a secret word, watch the guesses fly in, and climb the crimson ranks - in English, French, Arabic or Darija. Play now Create room 9,431 players online right now Nova is drawing ROUND 2 · 8 PLAYERS 0:42 ＿ ＿ ＿ ＿ 8 Correct! Nova guessed it +180 LIVE SCORES 1 Ines 1240 2 Théo 1180 3 Yara 960 ❤️ 😂 🔥 +12 48,210 DRAWINGS TODAY 1,284 ROOMS OPEN NOW 9,431 PLAYERS ONLINE 4 LANGUAGES HOW IT WORKS Three steps to a full canvas No downloads, no tutorials. Pick a room, grab a brush and let the chaos paint itself. Full guide 01 01 Join or host a room Quick play drops you into a game. Or set your own rounds, timer, language and word packs. 02 02 Draw it, guess it The server hands the drawer a secret word. Everyone else sees hints and races to guess. 03 03 Collect points & rank up Faster guesses score more. Earn XP, unlock medallions and chase the weekly podium. LIVE LOBBIES Find a room, make it yours Sample rooms showing the themes you can play. On a connected server these are replaced by real live rooms. Browse all EN K7M2QX Crimson Canvas 8/20 hosted by inkqueen 3 rounds 80s Animals Food Open in lobby ARY DARJ4 Darija Nights 6/16 hosted by kito 3 rounds 75s Food Places Open in lobby FR PARIS9 Nuit à Paris 5/20 hosted by doodleshark 4 rounds 60s Culture Open in lobby SEASON 4 Global leaderboard All ranks 1 Ines Belkacem 42 @inkqueen · MA 98 240 ▲ 2 2 Théo Marchand 39 @doodleshark · FR 94 120 ▼ 1 3 Yara Mansour 37 @qalam · AE 90 380 ▲ 1 4 Momo Takahashi 34 @pixelmomo · JP 84 200 ▲ 3 5 Sofia Costa 31 @sardine · BR 79 810 ▼ 2 Featured players Momo Takahashi 149 wins · JP Sofia Costa 137 wins · BR Wahbi Nouri 129 wins · TN YOUR PROGRESS Level 12 12 100 / 500 XP Gold next TROPHY CABINET Little wins, big medals See achievements First Game First Victory Perfect Round Fast Guesser Master Artist Winning Streak ONE GAME, MANY VOICES Play in the language you dream in EN LTR Draw it. Guess it. Win it. English FR LTR Dessinez. Devinez. Gagnez. Français AR RTL ارسم. خمّن. اربح. العربية Your canvas is waiting. Grab a room code, invite a friend, and find out who really knows how to draw a camel. Play now Create a room MIMO DRAW Draw together, guess faster. A multilingual drawing party built for curious minds. EN FR AR GAME Play now Create room How to play COMMUNITY Rankings Achievements Friends SUPPORT Help centre Privacy Terms © 2026 MIMO DRAW. Original artwork, made for players. Made with ink, pixels and a little chaos.",
+  "title": "MIMO DRAW - Multiplayer Drawing & Guessing",
+  "url": "http://127.0.0.1:55240/",
+  "viewport": {
+    "h": 900,
+    "w": 1440
+  }
+}

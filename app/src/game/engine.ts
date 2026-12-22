@@ -1,0 +1,776 @@
+import type {
+  ChatMessage,
+  EngineEvent,
+  GuessResult,
+  Language,
+  Phase,
+  PlayerState,
+  PlayerView,
+  RoomSettings,
+  RoomView,
+  RoundResult,
+  Stroke,
+  WordCategory,
+  WordEntry,
+} from './types';
+import { wordPool } from './words';
+
+export const DEFAULT_SETTINGS: RoomSettings = {
+  name: 'Crimson Canvas',
+  isPublic: true,
+  maxPlayers: 20,
+  rounds: 3,
+  roundSeconds: 80,
+  pointsGoal: 0,
+  language: 'en',
+  categories: [],
+};
+
+export const MIN_PLAYERS = 1;
+export const MAX_PLAYERS = 50;
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function makeRoomCode(rng: () => number = Math.random): string {
+  let code = '';
+  for (let i = 0; i < 6; i++) code += CODE_ALPHABET[Math.floor(rng() * CODE_ALPHABET.length)];
+  return code;
+}
+
+export function makeId(rng: () => number = Math.random, size = 12): string {
+  let out = '';
+  for (let i = 0; i < size; i++) out += CODE_ALPHABET[Math.floor(rng() * CODE_ALPHABET.length)];
+  return out;
+}
+
+export function normalizeAnswer(input: string): string {
+  return input
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0640/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .toLowerCase()
+    .replace(/[’‘`]/g, "'")
+    .replace(/[^\p{L}\p{N}'\s-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(
+        prev[j] + 1,
+        cur[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+export function maskWord(word: string, revealed: Set<number>): string {
+  const chars = Array.from(word);
+  const tokens = chars.map((char, index) => {
+    if (/\s/.test(char)) return '  ';
+    if (revealed.has(index)) return char;
+    if (/[\p{L}\p{N}]/u.test(char)) return '＿';
+    return char;
+  });
+  return tokens.join('\u2009');
+}
+
+export function shuffle<T>(items: T[], rng: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+const AVATAR_SEEDS = ['fox', 'cat', 'owl', 'ghost', 'robot', 'blob', 'frog', 'lion'];
+
+export function randomAvatar(rng: () => number = Math.random): string {
+  return AVATAR_SEEDS[Math.floor(rng() * AVATAR_SEEDS.length)];
+}
+
+interface JoinOptions {
+  isHost?: boolean;
+  isBot?: boolean;
+}
+
+interface EngineSerialized {
+  code: string;
+  settings: RoomSettings;
+  players: PlayerState[];
+  hostId: string;
+  phase: Phase;
+  round: number;
+  turnOrder: string[];
+  turnIndex: number;
+  drawerId: string | null;
+  word: string;
+  wordChoices: string[];
+  revealed: number[];
+  strokes: Stroke[];
+  messages: ChatMessage[];
+  lastRound: RoundResult | null;
+  deadline: number;
+  timeLeft: number;
+  roundStartedAt: number;
+  version: number;
+  usedWords: string[];
+  guessOrder: number;
+  seq: number;
+  drawerDisconnectedAt: number | null;
+}
+
+export class RoomEngine {
+  readonly code: string;
+  settings: RoomSettings;
+  players = new Map<string, PlayerState>();
+  hostId = '';
+  phase: Phase = 'lobby';
+  round = 1;
+  turnOrder: string[] = [];
+  turnIndex = -1;
+  drawerId: string | null = null;
+  word = '';
+  wordChoices: string[] = [];
+  revealed = new Set<number>();
+  strokes: Stroke[] = [];
+  messages: ChatMessage[] = [];
+  lastRound: RoundResult | null = null;
+  deadline = 0;
+  timeLeft = 0;
+  roundStartedAt = 0;
+  version = 0;
+  usedWords = new Set<string>();
+  guessOrder = 0;
+  seq = 0;
+  drawerDisconnectedAt: number | null = null;
+
+  private rng: () => number;
+
+  constructor(code: string, settings: RoomSettings = DEFAULT_SETTINGS, rng: () => number = Math.random) {
+    this.code = code;
+    this.settings = { ...DEFAULT_SETTINGS, ...settings };
+    this.rng = rng;
+  }
+
+  // ---------------------------------------------------------------- players
+
+  addPlayer(id: string, name: string, avatar: string, opts: JoinOptions = {}): EngineEvent[] {
+    const existing = this.players.get(id);
+    if (existing) {
+      existing.connected = true;
+      if (opts.isHost) existing.isHost = true;
+      this.drawerDisconnectedAt = existing.id === this.drawerId ? null : this.drawerDisconnectedAt;
+      return this.state();
+    }
+    const clean = name.trim().slice(0, 24) || 'Player';
+    const player: PlayerState = {
+      id,
+      name: clean,
+      avatar: avatar || randomAvatar(this.rng),
+      score: 0,
+      roundPoints: 0,
+      isHost: opts.isHost ?? this.players.size === 0,
+      connected: true,
+      guessed: false,
+      isBot: opts.isBot ?? false,
+      joinedAt: Date.now(),
+    };
+    this.players.set(id, player);
+    if (!this.hostId || !this.players.get(this.hostId)?.connected) this.hostId = id;
+    this.system(`${clean} joined the room`, 'join');
+    return this.state();
+  }
+
+  removePlayer(id: string, now = Date.now()): EngineEvent[] {
+    const player = this.players.get(id);
+    if (!player) return [];
+    player.connected = false;
+    this.system(`${player.name} left`, 'leave');
+    if (this.phase === 'lobby' || this.phase === 'gameEnd') {
+      this.players.delete(id);
+    } else if (id === this.drawerId) {
+      this.drawerDisconnectedAt = now;
+    }
+    this.ensureHost();
+    return this.state();
+  }
+
+  reconnect(id: string): EngineEvent[] {
+    const player = this.players.get(id);
+    if (!player) return [];
+    player.connected = true;
+    if (id === this.drawerId) this.drawerDisconnectedAt = null;
+    return this.state();
+  }
+
+  kick(byId: string, targetId: string): EngineEvent[] {
+    if (byId !== this.hostId || targetId === byId) return [];
+    const target = this.players.get(targetId);
+    if (!target) return [];
+    this.players.delete(targetId);
+    this.turnOrder = this.turnOrder.filter((pid) => pid !== targetId);
+    if (this.turnIndex >= this.turnOrder.length) this.turnIndex = 0;
+    this.system(`${target.name} was removed by the host`, 'system');
+    if (targetId === this.drawerId && (this.phase === 'drawing' || this.phase === 'choosing')) {
+      return [...this.endRound(Date.now(), 'drawer-left'), ...this.state()];
+    }
+    this.ensureHost();
+    return this.state();
+  }
+
+  private ensureHost(): void {
+    const host = this.players.get(this.hostId);
+    if (host?.connected) return;
+    const next = [...this.players.values()].find((p) => p.connected && !p.isBot);
+    this.hostId = next?.id ?? '';
+    for (const p of this.players.values()) p.isHost = p.id === this.hostId;
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  setSettings(byId: string, patch: Partial<RoomSettings>): EngineEvent[] {
+    if (byId !== this.hostId || this.phase !== 'lobby') return [];
+    this.settings = { ...this.settings, ...patch };
+    this.settings.maxPlayers = Math.min(MAX_PLAYERS, Math.max(2, this.settings.maxPlayers));
+    this.settings.rounds = Math.min(10, Math.max(1, this.settings.rounds));
+    this.settings.roundSeconds = Math.min(180, Math.max(30, this.settings.roundSeconds));
+    return this.state();
+  }
+
+  // ---------------------------------------------------------------- game flow
+
+  startGame(byId: string, now = Date.now()): EngineEvent[] {
+    if (byId !== this.hostId || this.phase !== 'lobby') return [];
+    const pool = this.drawPool();
+    if (!pool.length) return [];
+    this.phase = 'choosing';
+    this.round = 1;
+    this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
+    this.turnIndex = -1;
+    this.lastRound = null;
+    for (const p of this.players.values()) {
+      p.score = 0;
+      p.roundPoints = 0;
+      p.guessed = false;
+    }
+    this.system('The game is starting. Get your pencils ready!', 'system');
+    return this.startTurn(now);
+  }
+
+  private drawPool(): PlayerState[] {
+    return [...this.players.values()].filter((p) => p.connected && !p.isBot);
+  }
+
+  private startTurn(now: number): EngineEvent[] {
+    const pool = this.drawPool();
+    if (!pool.length) return this.endGame();
+    this.turnOrder = this.turnOrder.filter((id) => this.players.get(id)?.connected && !this.players.get(id)?.isBot);
+    if (!this.turnOrder.length) this.turnOrder = pool.map((p) => p.id);
+    if (this.turnIndex < 0 || this.turnIndex >= this.turnOrder.length) this.turnIndex = 0;
+    const drawerId = this.turnOrder[this.turnIndex];
+    if (!this.players.get(drawerId)) {
+      this.turnIndex++;
+      return this.startTurn(now);
+    }
+    this.drawerId = drawerId;
+    this.drawerDisconnectedAt = null;
+    this.strokes = [];
+    this.revealed = new Set();
+    this.word = '';
+    this.guessOrder = 0;
+    this.roundStartedAt = now;
+    for (const p of this.players.values()) {
+      p.guessed = false;
+      p.roundPoints = 0;
+    }
+    this.wordChoices = this.pickWordChoices();
+    this.phase = 'choosing';
+    this.timeLeft = 12;
+    this.deadline = now + 12_000;
+    const drawer = this.players.get(drawerId);
+    this.system(`Round ${this.round} of ${this.settings.rounds} - ${drawer?.name ?? 'Someone'} is drawing`, 'system');
+    return this.state();
+  }
+
+  private pickWordChoices(): string[] {
+    let pool = wordPool(this.settings.language, this.settings.categories, this.settings.customWords);
+    let fresh = pool.filter((w) => !this.usedWords.has(w.word));
+    if (fresh.length < 3) {
+      this.usedWords.clear();
+      fresh = pool;
+    }
+    const choices: string[] = [];
+    const bag = shuffle(fresh, this.rng);
+    for (const entry of bag) {
+      if (choices.includes(entry.word)) continue;
+      choices.push(entry.word);
+      if (choices.length >= 3) break;
+    }
+    if (!choices.length) choices.push('star');
+    for (const choice of choices) this.usedWords.add(choice);
+    return choices;
+  }
+
+  chooseWord(playerId: string, word: string, now = Date.now()): EngineEvent[] {
+    if (this.phase !== 'choosing' || playerId !== this.drawerId) return [];
+    if (!this.wordChoices.includes(word)) return [];
+    this.word = word;
+    this.phase = 'drawing';
+    this.revealed = new Set();
+    this.strokes = [];
+    this.guessOrder = 0;
+    this.timeLeft = this.settings.roundSeconds;
+    this.deadline = now + this.settings.roundSeconds * 1000;
+    this.roundStartedAt = now;
+    return this.state();
+  }
+
+  private timeRatio(now: number): number {
+    if (!this.deadline) return 0;
+    return Math.max(0, Math.min(1, (this.deadline - now) / (this.settings.roundSeconds * 1000)));
+  }
+
+  guess(playerId: string, text: string, now = Date.now()): EngineEvent[] {
+    const player = this.players.get(playerId);
+    const clean = text.trim().slice(0, 120);
+    if (!player || !clean) return [];
+    if (this.phase !== 'drawing' || playerId === this.drawerId || player.guessed) {
+      return this.chat(playerId, clean, now);
+    }
+    const answer = normalizeAnswer(this.word);
+    const attempt = normalizeAnswer(clean);
+    if (attempt === answer) {
+      const ratio = this.timeRatio(now);
+      const base = Math.round(60 + 140 * ratio);
+      const orderBonus = Math.max(0, 30 - this.guessOrder * 8);
+      const points = base + orderBonus;
+      this.guessOrder++;
+      player.guessed = true;
+      player.score += points;
+      player.roundPoints += points;
+      const message = this.pushMessage({
+        kind: 'correct',
+        playerId,
+        name: player.name,
+        text: `${player.name} guessed the word! +${points}`,
+      });
+      const events: EngineEvent[] = [{ type: 'chat', message }];
+      if (this.allGuessersGuessed()) {
+        events.push(...this.endRound(now, 'all-guessed'));
+      } else {
+        events.push(...this.state());
+      }
+      return events;
+    }
+    if (this.word.length > 2 && levenshtein(attempt, answer) <= 1) {
+      const message = this.pushMessage({ kind: 'close', name: player.name, text: `${player.name} is very close!` });
+      return [{ type: 'chat', message }];
+    }
+    return this.chat(playerId, clean, now);
+  }
+
+  chat(playerId: string, text: string, now = Date.now()): EngineEvent[] {
+    const player = this.players.get(playerId);
+    const clean = text.trim().slice(0, 160);
+    if (!player || !clean) return [];
+    if (this.phase === 'drawing' && !player.guessed && playerId !== this.drawerId) {
+      const answer = normalizeAnswer(this.word);
+      if (answer && normalizeAnswer(clean).includes(answer)) {
+        const message = this.pushMessage({ kind: 'system', name: player.name, text: `${player.name} tried to sneak the answer into chat` });
+        return [{ type: 'chat', message }];
+      }
+    }
+    const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, text: clean });
+    void now;
+    return [{ type: 'chat', message }];
+  }
+
+  reaction(playerId: string, emoji: string): EngineEvent[] {
+    const player = this.players.get(playerId);
+    const allowed = ['❤️', '😂', '😮', '👏', '🔥', '😭', '🎉'];
+    if (!player || !allowed.includes(emoji)) return [];
+    const message = this.pushMessage({ kind: 'reaction', playerId, name: player.name, text: emoji });
+    return [{ type: 'chat', message }];
+  }
+
+  private allGuessersGuessed(): boolean {
+    const guessers = [...this.players.values()].filter((p) => p.connected && p.id !== this.drawerId);
+    return guessers.length > 0 && guessers.every((p) => p.guessed);
+  }
+
+  private endRound(now: number, reason: RoundResult['reason']): EngineEvent[] {
+    if (this.phase !== 'drawing' && this.phase !== 'choosing') return [];
+    const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
+    const guesses: GuessResult[] = [...this.players.values()]
+      .filter((p) => p.guessed && p.roundPoints > 0)
+      .sort((a, b) => b.roundPoints - a.roundPoints)
+      .map((p, index) => ({ playerId: p.id, name: p.name, points: p.roundPoints, order: index + 1 }));
+    const drawerPoints = guesses.length * 25 + (reason === 'all-guessed' ? 20 : 0);
+    if (drawer) {
+      drawer.score += drawerPoints;
+      drawer.roundPoints = drawerPoints;
+    }
+    const result: RoundResult = {
+      word: this.word || this.wordChoices[0] || '',
+      drawerId: this.drawerId ?? '',
+      drawerName: drawer?.name ?? 'Someone',
+      drawerPoints,
+      guesses,
+      reason,
+    };
+    this.lastRound = result;
+    this.phase = 'roundEnd';
+    this.deadline = now + 6000;
+    this.timeLeft = 6;
+    this.system(`The word was "${result.word}"`, 'system');
+    const events: EngineEvent[] = [{ type: 'roundEnd', result }];
+    return [...events, ...this.state()];
+  }
+
+  private nextTurn(now: number): EngineEvent[] {
+    if (this.phase === 'gameEnd') return [];
+    const pool = this.drawPool();
+    if (!pool.length) return this.endGame();
+    let guard = 0;
+    do {
+      this.turnIndex++;
+      if (this.turnIndex >= this.turnOrder.length) {
+        this.turnIndex = 0;
+        this.round++;
+        this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
+        const leader = this.ranking()[0];
+        if (this.round > this.settings.rounds || (this.settings.pointsGoal > 0 && leader && leader.score >= this.settings.pointsGoal)) {
+          return this.endGame();
+        }
+      }
+      guard++;
+    } while (guard < 200 && !this.players.get(this.turnOrder[this.turnIndex])?.connected);
+    return this.startTurn(now);
+  }
+
+  endGame(): EngineEvent[] {
+    if (this.phase === 'gameEnd') return [];
+    this.phase = 'gameEnd';
+    this.deadline = 0;
+    this.timeLeft = 0;
+    const winner = this.ranking()[0];
+    this.system(winner ? `${winner.name} wins the match!` : 'The match is over', 'system');
+    const events: EngineEvent[] = [{ type: 'gameEnd', winnerId: winner?.id ?? null }];
+    return [...events, ...this.state()];
+  }
+
+  playAgain(byId: string): EngineEvent[] {
+    if (byId !== this.hostId) return [];
+    this.phase = 'lobby';
+    this.round = 1;
+    this.turnIndex = -1;
+    this.drawerId = null;
+    this.word = '';
+    this.strokes = [];
+    this.lastRound = null;
+    for (const p of this.players.values()) {
+      p.score = 0;
+      p.roundPoints = 0;
+      p.guessed = false;
+    }
+    return this.state();
+  }
+
+  tick(now = Date.now()): EngineEvent[] {
+    if (this.phase === 'choosing') {
+      if (this.drawerId && this.drawerDisconnectedAt && now - this.drawerDisconnectedAt > 20_000) {
+        this.drawerDisconnectedAt = null;
+        return this.startTurn(now);
+      }
+      if (this.drawerId && !this.players.get(this.drawerId)?.connected && !this.drawerDisconnectedAt) {
+        this.drawerDisconnectedAt = now;
+      }
+      const left = Math.max(0, Math.ceil((this.deadline - now) / 1000));
+      if (left !== this.timeLeft) {
+        this.timeLeft = left;
+        if (left <= 0) {
+          const auto = this.wordChoices[0];
+          if (auto) return this.chooseWord(this.drawerId ?? '', auto, now);
+        }
+        return this.state();
+      }
+      return [];
+    }
+    if (this.phase === 'drawing') {
+      if (this.drawerId && !this.players.get(this.drawerId)?.connected) {
+        if (!this.drawerDisconnectedAt) this.drawerDisconnectedAt = now;
+        if (now - this.drawerDisconnectedAt > 20_000) {
+          this.drawerDisconnectedAt = null;
+          return this.endRound(now, 'drawer-left');
+        }
+      }
+      const left = Math.max(0, Math.ceil((this.deadline - now) / 1000));
+      const events: EngineEvent[] = [];
+      if (left !== this.timeLeft) {
+        this.timeLeft = left;
+        const before = this.revealed.size;
+        this.revealHints(now);
+        if (left <= 0) return this.endRound(now, 'time');
+        if (before !== this.revealed.size || left % 1 === 0) events.push(...this.state());
+      }
+      return events;
+    }
+    if (this.phase === 'roundEnd') {
+      if (now >= this.deadline) return this.nextTurn(now);
+      const left = Math.max(0, Math.ceil((this.deadline - now) / 1000));
+      if (left !== this.timeLeft) {
+        this.timeLeft = left;
+        return this.state();
+      }
+    }
+    return [];
+  }
+
+  private revealHints(now: number): void {
+    const elapsed = 1 - this.timeRatio(now);
+    const letters = Array.from(this.word)
+      .map((c, i) => (/\p{L}/u.test(c) ? i : -1))
+      .filter((i) => i >= 0);
+    const maxReveals = Math.max(0, Math.floor(letters.length / 2));
+    const desired = Math.min(maxReveals, elapsed >= 0.88 ? 4 : elapsed >= 0.75 ? 3 : elapsed >= 0.6 ? 2 : elapsed >= 0.4 ? 1 : 0);
+    while (this.revealed.size < desired) {
+      const candidates = letters.filter((i) => !this.revealed.has(i));
+      if (!candidates.length) break;
+      this.revealed.add(candidates[Math.floor(this.rng() * candidates.length)]);
+    }
+  }
+
+  // ---------------------------------------------------------------- drawing
+
+  private canDraw(playerId: string): boolean {
+    return this.phase === 'drawing' && playerId === this.drawerId;
+  }
+
+  beginStroke(
+    playerId: string,
+    data: { id: string; tool: 'pen' | 'eraser'; color: string; width: number; point: [number, number] },
+  ): EngineEvent[] {
+    if (!this.canDraw(playerId)) return [];
+    const id = String(data.id).slice(0, 40);
+    if (!/^[a-zA-Z0-9_-]{6,40}$/.test(id) || this.strokes.some((s) => s.id === id)) return [];
+    const color = /^#[0-9a-fA-F]{6}$/.test(data.color) ? data.color : '#F8F2F3';
+    const width = Math.min(40, Math.max(1, Number(data.width) || 6));
+    const [x, y] = data.point.map((n) => Math.max(0, Math.min(1, Number(n) || 0)));
+    const stroke: Stroke = {
+      id,
+      playerId,
+      tool: data.tool === 'eraser' ? 'eraser' : 'pen',
+      color,
+      width,
+      points: [x, y],
+    };
+    this.strokes.push(stroke);
+    return [{ type: 'stroke', event: { op: 'start', stroke } }];
+  }
+
+  addStrokePoints(playerId: string, strokeId: string, points: number[]): EngineEvent[] {
+    if (!this.canDraw(playerId)) return [];
+    const stroke = this.strokes.find((s) => s.id === strokeId && s.playerId === playerId);
+    if (!stroke) return [];
+    const clean: number[] = [];
+    for (let i = 0; i + 1 < points.length && i < 128; i += 2) {
+      const x = Math.max(0, Math.min(1, Number(points[i]) || 0));
+      const y = Math.max(0, Math.min(1, Number(points[i + 1]) || 0));
+      clean.push(x, y);
+    }
+    if (!clean.length) return [];
+    stroke.points.push(...clean);
+    return [{ type: 'stroke', event: { op: 'points', strokeId, points: clean } }];
+  }
+
+  endStroke(playerId: string, strokeId: string): EngineEvent[] {
+    if (!this.canDraw(playerId)) return [];
+    if (!this.strokes.some((s) => s.id === strokeId && s.playerId === playerId)) return [];
+    return [{ type: 'stroke', event: { op: 'end', strokeId } }];
+  }
+
+  undoStroke(playerId: string): EngineEvent[] {
+    if (!this.canDraw(playerId)) return [];
+    for (let i = this.strokes.length - 1; i >= 0; i--) {
+      if (this.strokes[i].playerId === playerId) {
+        this.strokes.splice(i, 1);
+        break;
+      }
+    }
+    return [{ type: 'stroke', event: { op: 'reset', strokes: this.strokes } }];
+  }
+
+  clearCanvas(playerId: string): EngineEvent[] {
+    if (!this.canDraw(playerId)) return [];
+    this.strokes = [];
+    return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }];
+  }
+
+  // ---------------------------------------------------------------- views
+
+  private toView(p: PlayerState): PlayerView {
+    return {
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      score: p.score,
+      roundPoints: p.roundPoints,
+      isHost: p.id === this.hostId,
+      connected: p.connected,
+      guessed: p.guessed,
+      isBot: p.isBot,
+    };
+  }
+
+  ranking(): PlayerView[] {
+    return [...this.players.values()]
+      .map((p) => this.toView(p))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  }
+
+  snapshot(viewerId: string | null, now = Date.now()): RoomView {
+    const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
+    void drawer;
+    const { password: _password, ...publicSettings } = this.settings;
+    void _password;
+    return {
+      code: this.code,
+      settings: publicSettings,
+      phase: this.phase,
+      hostId: this.hostId,
+      round: this.round,
+      totalRounds: this.settings.rounds,
+      drawerId: this.drawerId,
+      players: [...this.players.values()].map((p) => this.toView(p)),
+      ranking: this.ranking(),
+      hint: this.word ? maskWord(this.word, this.revealed) : '',
+      wordLength: Array.from(this.word).length,
+      timeLeft: this.timeLeft,
+      roundSeconds: this.settings.roundSeconds,
+      messages: this.messages.slice(-70),
+      lastRound: this.lastRound,
+      word: viewerId && viewerId === this.drawerId ? this.word || undefined : undefined,
+      wordChoices: viewerId && viewerId === this.drawerId && this.phase === 'choosing' ? this.wordChoices : undefined,
+      strokes: this.strokes,
+      serverNow: now,
+      deadline: this.deadline,
+      version: this.version,
+    };
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  private pushMessage(partial: Omit<ChatMessage, 'id' | 'ts'>): ChatMessage {
+    const message: ChatMessage = {
+      ...partial,
+      id: `m${++this.seq}`,
+      ts: Date.now(),
+    };
+    this.messages.push(message);
+    if (this.messages.length > 120) this.messages.splice(0, this.messages.length - 120);
+    return message;
+  }
+
+  private system(text: string, kind: ChatMessage['kind'] = 'system'): ChatMessage {
+    return this.pushMessage({ kind, text });
+  }
+
+  private state(): EngineEvent[] {
+    this.version++;
+    return [{ type: 'state' }];
+  }
+
+  // ---------------------------------------------------------------- persistence
+
+  serialize(): string {
+    const data: EngineSerialized = {
+      code: this.code,
+      settings: this.settings,
+      players: [...this.players.values()],
+      hostId: this.hostId,
+      phase: this.phase,
+      round: this.round,
+      turnOrder: this.turnOrder,
+      turnIndex: this.turnIndex,
+      drawerId: this.drawerId,
+      word: this.word,
+      wordChoices: this.wordChoices,
+      revealed: [...this.revealed],
+      strokes: this.strokes,
+      messages: this.messages,
+      lastRound: this.lastRound,
+      deadline: this.deadline,
+      timeLeft: this.timeLeft,
+      roundStartedAt: this.roundStartedAt,
+      version: this.version,
+      usedWords: [...this.usedWords],
+      guessOrder: this.guessOrder,
+      seq: this.seq,
+      drawerDisconnectedAt: this.drawerDisconnectedAt,
+    };
+    return JSON.stringify(data);
+  }
+
+  static deserialize(json: string, rng: () => number = Math.random): RoomEngine {
+    const data = JSON.parse(json) as EngineSerialized;
+    const engine = new RoomEngine(data.code, data.settings, rng);
+    for (const p of data.players) engine.players.set(p.id, p);
+    engine.hostId = data.hostId;
+    engine.phase = data.phase;
+    engine.round = data.round;
+    engine.turnOrder = data.turnOrder;
+    engine.turnIndex = data.turnIndex;
+    engine.drawerId = data.drawerId;
+    engine.word = data.word;
+    engine.wordChoices = data.wordChoices;
+    engine.revealed = new Set(data.revealed);
+    engine.strokes = data.strokes;
+    engine.messages = data.messages;
+    engine.lastRound = data.lastRound;
+    engine.deadline = data.deadline;
+    engine.timeLeft = data.timeLeft;
+    engine.roundStartedAt = data.roundStartedAt;
+    engine.version = data.version;
+    engine.usedWords = new Set(data.usedWords);
+    engine.guessOrder = data.guessOrder;
+    engine.seq = data.seq;
+    engine.drawerDisconnectedAt = data.drawerDisconnectedAt;
+    return engine;
+  }
+}
+
+export function settingsSummary(settings: RoomSettings): string {
+  return `${settings.rounds} rounds · ${settings.roundSeconds}s · ${settings.language.toUpperCase()}`;
+}
+
+export const LANGUAGE_CYCLE: Language[] = ['en', 'fr', 'ar', 'ary'];
+
+export const ALL_CATEGORY_IDS: WordCategory[] = [
+  'animals',
+  'food',
+  'objects',
+  'places',
+  'nature',
+  'actions',
+  'culture',
+  'sports',
+];
+
+export function wordEntriesFor(language: Language, categories: WordCategory[]): WordEntry[] {
+  return wordPool(language, categories);
+}

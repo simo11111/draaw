@@ -1,0 +1,401 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useApp } from '../store';
+import { PracticeRoom } from './practice';
+import type { EngineEvent, Language, RoomSettings, RoomView, ServerMessage, Stroke, StrokeEvent, WordCategory } from './types';
+import { RoomSocket, type ConnStatus } from '../net/wsClient';
+import { config, isRealtimeConfigured } from '../config';
+import type { StrokeStart } from '../components/DrawingCanvas';
+
+export type SessionStatus = ConnStatus | 'local';
+
+function applyStroke(strokes: Stroke[], event: StrokeEvent): Stroke[] {
+  switch (event.op) {
+    case 'start':
+      return [...strokes, event.stroke];
+    case 'points':
+      return strokes.map((stroke) =>
+        stroke.id === event.strokeId ? { ...stroke, points: [...stroke.points, ...event.points] } : stroke,
+      );
+    case 'end':
+      return strokes;
+    case 'reset':
+      return event.strokes;
+    case 'undo':
+      return strokes.slice(0, -1);
+    case 'clear':
+      return [];
+    default:
+      return strokes;
+  }
+}
+
+function mergeMessages<T extends { id: string; ts: number }>(a: T[], b: T[]): T[] {
+  const map = new Map<string, T>();
+  for (const item of [...a, ...b]) map.set(item.id, item);
+  return [...map.values()].sort((x, y) => x.ts - y.ts).slice(-70);
+}
+
+function buildWsUrl(code: string): string {
+  const base = (config.websocketUrl ?? '').replace(/\/+$/, '');
+  return `${base}/room/${encodeURIComponent(code)}`;
+}
+
+const RECONNECT_PREFIX = 'mimo-reconnect:';
+
+function loadReconnect(code: string): { playerId?: string; token?: string } | null {
+  try {
+    const raw = sessionStorage.getItem(RECONNECT_PREFIX + code);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveReconnect(code: string, playerId: string, token: string): void {
+  try {
+    sessionStorage.setItem(RECONNECT_PREFIX + code, JSON.stringify({ playerId, token }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export interface RoomSession {
+  mode: 'practice' | 'online';
+  status: SessionStatus;
+  room: RoomView | null;
+  strokes: Stroke[];
+  myId: string;
+  isHost: boolean;
+  isDrawer: boolean;
+  switchToPractice: () => void;
+  start: () => void;
+  playAgain: () => void;
+  chooseWord: (word: string) => void;
+  guess: (text: string) => void;
+  chat: (text: string) => void;
+  reaction: (emoji: string) => void;
+  kick: (playerId: string) => void;
+  updateRoomSettings: (patch: Partial<RoomSettings>) => void;
+  beginStroke: (stroke: StrokeStart) => void;
+  addPoints: (strokeId: string, points: number[]) => void;
+  endStroke: (strokeId: string) => void;
+  undo: () => void;
+  clear: () => void;
+}
+
+export function useRoomSession(code: string): RoomSession {
+  const { profile, pendingRoom, recordMatch, toast } = useApp();
+  const initialProfile = useRef(profile).current;
+  const initialPending = useRef(pendingRoom).current;
+  const [mode, setMode] = useState<'practice' | 'online'>(isRealtimeConfigured ? 'online' : 'practice');
+  const [status, setStatus] = useState<SessionStatus>(isRealtimeConfigured ? 'connecting' : 'local');
+  const [room, setRoomState] = useState<RoomView | null>(null);
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const practiceRef = useRef<PracticeRoom | null>(null);
+  const socketRef = useRef<RoomSocket | null>(null);
+  const recordedRef = useRef(false);
+
+  const commitRoom = useCallback((next: RoomView) => setRoomState(next), []);
+
+  const applyPracticeEvents = useCallback((events: EngineEvent[]) => {
+    const practice = practiceRef.current;
+    if (!practice) return;
+    for (const event of events) {
+      if (event.type === 'stroke') {
+        setStrokes((prev) => applyStroke(prev, event.event));
+      }
+    }
+    if (events.some((event) => event.type !== 'stroke')) {
+      const snapshot = practice.engine.snapshot(initialProfile.id);
+      commitRoom(snapshot);
+      setStrokes(snapshot.strokes);
+    }
+  }, [commitRoom, initialProfile.id]);
+
+  // ------------------------------------------------------------ practice room
+  useEffect(() => {
+    if (mode !== 'practice') return;
+    const practice = new PracticeRoom({
+      playerId: initialProfile.id,
+      playerName: initialProfile.displayName,
+      avatar: initialProfile.avatar,
+      rounds: initialPending?.rounds ?? 3,
+      roundSeconds: initialPending?.roundSeconds ?? 80,
+      language: (initialPending?.language ?? 'en') as Language,
+      categories: (initialPending?.categories ?? []) as WordCategory[],
+    });
+    practice.engine.settings.name = initialPending?.name ?? 'Practice sketchpad';
+    practice.engine.settings.pointsGoal = initialPending?.pointsGoal ?? 0;
+    practice.engine.settings.maxPlayers = initialPending?.maxPlayers ?? 8;
+    practice.engine.settings.customWords = initialPending?.customWords;
+    practiceRef.current = practice;
+    setStatus('local');
+    commitRoom(practice.engine.snapshot(initialProfile.id));
+    setStrokes(practice.engine.strokes);
+    if (initialPending?.autoStart) applyPracticeEvents(practice.start());
+    const timer = window.setInterval(() => {
+      const events = practice.tick();
+      if (events.length) applyPracticeEvents(events);
+    }, 450);
+    return () => {
+      window.clearInterval(timer);
+      practiceRef.current = null;
+    };
+  }, [mode, commitRoom, applyPracticeEvents, initialProfile.id, initialPending]);
+
+  // ------------------------------------------------------------ online room
+  const handleServerMessage = useCallback((message: ServerMessage) => {
+    switch (message.t) {
+      case 'welcome':
+        commitRoom(message.room);
+        setStrokes(message.room.strokes);
+        break;
+      case 'state':
+        setRoomState((prev) =>
+          prev ? { ...message.room, messages: mergeMessages(prev.messages, message.room.messages) } : message.room,
+        );
+        break;
+      case 'stroke':
+        setStrokes((prev) => applyStroke(prev, message.event));
+        break;
+      case 'chat':
+        setRoomState((prev) =>
+          prev ? { ...prev, messages: mergeMessages(prev.messages, [message.message]) } : prev,
+        );
+        break;
+      case 'error':
+        toast(message.message, 'error');
+        break;
+      case 'roundEnd':
+      case 'gameEnd':
+      case 'pong':
+        break;
+    }
+  }, [commitRoom, toast]);
+
+  useEffect(() => {
+    if (mode !== 'online') return;
+    const saved = loadReconnect(code);
+    const socket = new RoomSocket(
+      buildWsUrl(code),
+      {
+        code,
+        playerId: initialProfile.id,
+        name: initialProfile.displayName,
+        avatar: initialProfile.avatar,
+        password: initialPending?.password,
+        settings: initialPending
+          ? {
+              name: initialPending.name,
+              isPublic: initialPending.isPublic,
+              maxPlayers: initialPending.maxPlayers,
+              rounds: initialPending.rounds,
+              roundSeconds: initialPending.roundSeconds,
+              pointsGoal: initialPending.pointsGoal,
+              language: initialPending.language,
+              categories: initialPending.categories as WordCategory[],
+              password: initialPending.password,
+              customWords: initialPending.customWords,
+            }
+          : undefined,
+        reconnectToken: saved?.token,
+      },
+      {
+        onMessage: handleServerMessage,
+        onStatus: setStatus,
+        onToken: (token) => saveReconnect(code, initialProfile.id, token),
+      },
+    );
+    socketRef.current = socket;
+    socket.connect();
+    return () => {
+      socket.close();
+      socketRef.current = null;
+    };
+  }, [mode, code, handleServerMessage, initialProfile, initialPending]);
+
+  // ------------------------------------------------------------ match persistence
+  useEffect(() => {
+    if (!room || room.phase !== 'gameEnd') {
+      recordedRef.current = false;
+      return;
+    }
+    if (recordedRef.current) return;
+    recordedRef.current = true;
+    const me = room.players.find((player) => player.id === initialProfile.id);
+    const place = room.ranking.findIndex((player) => player.id === initialProfile.id) + 1;
+    const guessers = room.players.filter((player) => player.id !== room.drawerId && player.connected).length;
+    recordMatch(
+      {
+        room: room.settings.name,
+        mode: mode === 'practice' ? 'practice' : 'multiplayer',
+        players: room.players.length,
+        points: me?.score ?? 0,
+        place: Math.max(1, place),
+        won: place === 1,
+        rounds: room.totalRounds,
+      },
+      {
+        perfect: guessers > 0 && (room.lastRound?.guesses.length ?? 0) >= guessers,
+        drawerPoints: room.lastRound?.drawerPoints ?? 0,
+      },
+    );
+  }, [room, mode, recordMatch, initialProfile.id]);
+
+  const isPractice = mode === 'practice';
+  const myId = initialProfile.id;
+  const isHost = room?.hostId === myId;
+  const isDrawer = room?.drawerId === myId;
+
+  const start = useCallback(() => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.start());
+    } else {
+      socketRef.current?.start();
+    }
+  }, [isPractice, applyPracticeEvents]);
+
+  const playAgain = useCallback(() => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) {
+        applyPracticeEvents(practice.engine.playAgain(myId));
+        applyPracticeEvents(practice.start());
+      }
+    } else {
+      socketRef.current?.again();
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const chooseWord = useCallback((word: string) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.chooseWord(myId, word));
+    } else {
+      socketRef.current?.choose(word);
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const guess = useCallback((text: string) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.guess(myId, text));
+    } else {
+      socketRef.current?.guess(text);
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const chat = useCallback((text: string) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.chat(myId, text));
+    } else {
+      socketRef.current?.chat(text);
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const reaction = useCallback((emoji: string) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.reaction(myId, emoji));
+    } else {
+      socketRef.current?.reaction(emoji);
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const kick = useCallback((playerId: string) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.kick(myId, playerId));
+    } else {
+      socketRef.current?.kick(playerId);
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const updateRoomSettings = useCallback((patch: Partial<RoomSettings>) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.setSettings(myId, patch));
+    } else {
+      socketRef.current?.updateSettings(patch);
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const beginStroke = useCallback((stroke: StrokeStart) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.beginStroke(myId, stroke));
+    } else {
+      const { point, ...rest } = stroke;
+      socketRef.current?.sendStroke({ op: 'start', stroke: { ...rest, playerId: myId, points: point } });
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const addPoints = useCallback((strokeId: string, points: number[]) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.addStrokePoints(myId, strokeId, points));
+    } else {
+      socketRef.current?.sendStroke({ op: 'points', strokeId, points });
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const endStroke = useCallback((strokeId: string) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.endStroke(myId, strokeId));
+    } else {
+      socketRef.current?.sendStroke({ op: 'end', strokeId });
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const undo = useCallback(() => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.undoStroke(myId));
+    } else {
+      socketRef.current?.sendStroke({ op: 'undo' });
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const clear = useCallback(() => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.clearCanvas(myId));
+    } else {
+      socketRef.current?.sendStroke({ op: 'clear' });
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
+  const switchToPractice = useCallback(() => {
+    socketRef.current?.close();
+    socketRef.current = null;
+    setMode('practice');
+    setStatus('local');
+  }, []);
+
+  return {
+    mode,
+    status,
+    room,
+    strokes,
+    myId,
+    isHost,
+    isDrawer,
+    switchToPractice,
+    start,
+    playAgain,
+    chooseWord,
+    guess,
+    chat,
+    reaction,
+    kick,
+    updateRoomSettings,
+    beginStroke,
+    addPoints,
+    endStroke,
+    undo,
+    clear,
+  };
+}

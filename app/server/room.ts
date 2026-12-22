@@ -1,0 +1,479 @@
+import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
+import type { ClientMessage, EngineEvent, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
+
+export interface Env {
+  ROOMS: DurableObjectNamespace;
+  SUPABASE_URL?: string;
+  SUPABASE_ANON_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  ADMIN_TOKEN?: string;
+}
+
+interface Attachment {
+  playerId: string;
+  name: string;
+  token: string;
+  joined: boolean;
+  seen: string[];
+}
+
+const MAX_FRAME = 32_000;
+const LANGUAGES = new Set(['en', 'fr', 'ar', 'ary']);
+const CATEGORIES = new Set(['animals', 'food', 'objects', 'places', 'nature', 'actions', 'culture', 'sports', 'custom']);
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const raw = input as Record<string, unknown>;
+  const out: Partial<RoomSettings> = {};
+  if (typeof raw.name === 'string') out.name = raw.name.trim().slice(0, 40) || 'MIMO Room';
+  if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
+  if (typeof raw.maxPlayers === 'number') out.maxPlayers = clamp(Math.floor(raw.maxPlayers), 2, MAX_PLAYERS);
+  if (typeof raw.rounds === 'number') out.rounds = clamp(Math.floor(raw.rounds), 1, 10);
+  if (typeof raw.roundSeconds === 'number') out.roundSeconds = clamp(Math.floor(raw.roundSeconds), 30, 180);
+  if (typeof raw.pointsGoal === 'number') out.pointsGoal = clamp(Math.floor(raw.pointsGoal), 0, 5000);
+  if (typeof raw.language === 'string' && LANGUAGES.has(raw.language)) out.language = raw.language as RoomSettings['language'];
+  if (Array.isArray(raw.categories)) out.categories = raw.categories.filter((c): c is RoomSettings['categories'][number] => typeof c === 'string' && CATEGORIES.has(c));
+  if (typeof raw.password === 'string' && raw.password.trim()) out.password = raw.password.trim().slice(0, 40);
+  if (Array.isArray(raw.customWords)) out.customWords = raw.customWords.filter((w): w is string => typeof w === 'string').map((w) => w.trim().slice(0, 30)).filter(Boolean).slice(0, 100);
+  return out;
+}
+
+function isStrokeEvent(input: unknown): input is StrokeEvent {
+  if (!input || typeof input !== 'object') return false;
+  const op = (input as { op?: unknown }).op;
+  return op === 'start' || op === 'points' || op === 'end' || op === 'undo' || op === 'clear' || op === 'reset';
+}
+
+/**
+ * One Durable Object per room code. It is the single authority for the game:
+ * words, guesses, scores, turn rotation, drawing state and membership all live
+ * here. Browsers only send intents and render the state they are given.
+ */
+export class RoomDO {
+  private ctx: DurableObjectState;
+  private env: Env;
+  private engine: RoomEngine | null = null;
+  private loaded = false;
+  private tokens = new Map<string, string>();
+  private code = 'ROOM';
+  private queue: Promise<void> = Promise.resolve();
+  private rate = new Map<WebSocket, { at: number; kind: string }[]>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  // -------------------------------------------------------------- transport
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    this.code = (url.pathname.split('/').filter(Boolean).pop() ?? 'ROOM').toUpperCase().slice(0, 12);
+
+    if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    const engine = await this.loadEngine();
+    if (!engine) {
+      return json({ code: this.code, exists: false, players: 0 });
+    }
+    return json({
+      code: this.code,
+      exists: true,
+      name: engine.settings.name,
+      phase: engine.phase,
+      players: engine.players.size,
+      maxPlayers: engine.settings.maxPlayers,
+      rounds: engine.settings.rounds,
+      roundSeconds: engine.settings.roundSeconds,
+      language: engine.settings.language,
+      hasPassword: Boolean(engine.settings.password),
+      isPublic: engine.settings.isPublic,
+    });
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const raw = typeof message === 'string' ? message : new TextDecoder().decode(message);
+    this.queue = this.queue
+      .then(() => this.process(ws, raw))
+      .catch((error: unknown) => {
+        console.error('room message failed', error);
+        this.send(ws, { t: 'error', code: 'server_error', message: 'Something went wrong. Try again.' });
+      });
+    await this.queue;
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    const att = this.attachment(ws);
+    this.rate.delete(ws);
+    if (!att?.joined) {
+      await this.scheduleCleanupIfEmpty();
+      return;
+    }
+    const engine = await this.loadEngine();
+    if (engine && engine.players.get(att.playerId)?.connected) {
+      engine.removePlayer(att.playerId);
+      await this.persist();
+      this.broadcastState();
+    }
+    await this.scheduleCleanupIfEmpty();
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    await this.webSocketClose(ws);
+  }
+
+  async alarm(): Promise<void> {
+    const sockets = this.ctx.getWebSockets();
+    if (sockets.length === 0) {
+      await this.ctx.storage.deleteAll();
+      this.engine = null;
+      this.loaded = true;
+      this.tokens.clear();
+      return;
+    }
+    const engine = await this.loadEngine();
+    if (!engine) return;
+    const events = engine.tick(Date.now());
+    this.dispatch(events);
+    await this.persist();
+    await this.scheduleAlarm();
+  }
+
+  // -------------------------------------------------------------- storage
+
+  private async loadEngine(): Promise<RoomEngine | null> {
+    if (this.loaded) return this.engine;
+    this.loaded = true;
+    const raw = await this.ctx.storage.get<string>('engine');
+    if (raw) {
+      try {
+        this.engine = RoomEngine.deserialize(raw);
+      } catch {
+        this.engine = null;
+      }
+    }
+    const tokens = await this.ctx.storage.get<Record<string, string>>('tokens');
+    if (tokens) this.tokens = new Map(Object.entries(tokens));
+    return this.engine;
+  }
+
+  private async persist(): Promise<void> {
+    if (this.engine) await this.ctx.storage.put('engine', this.engine.serialize());
+    await this.ctx.storage.put('tokens', Object.fromEntries(this.tokens));
+  }
+
+  private async scheduleAlarm(): Promise<void> {
+    if (!this.engine) return;
+    const active = this.engine.phase === 'choosing' || this.engine.phase === 'drawing' || this.engine.phase === 'roundEnd';
+    const hasSockets = this.ctx.getWebSockets().length > 0;
+    if (active && hasSockets) {
+      await this.ctx.storage.setAlarm(Date.now() + 1000);
+    } else if (!hasSockets) {
+      await this.ctx.storage.setAlarm(Date.now() + 120_000);
+    }
+  }
+
+  private async scheduleCleanupIfEmpty(): Promise<void> {
+    if (this.ctx.getWebSockets().length === 0) {
+      await this.ctx.storage.setAlarm(Date.now() + 120_000);
+    }
+  }
+
+  // -------------------------------------------------------------- helpers
+
+  private attachment(ws: WebSocket): Attachment | null {
+    try {
+      return (ws.deserializeAttachment() as Attachment | null) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private send(ws: WebSocket, message: ServerMessage): void {
+    try {
+      ws.send(JSON.stringify(message));
+    } catch {
+      /* socket already closed */
+    }
+  }
+
+  private broadcastState(): void {
+    if (!this.engine) return;
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = this.attachment(ws);
+      if (!att?.joined) continue;
+      const room = this.engine.snapshot(att.playerId);
+      // Strokes travel as separate, compact events; a fresh join gets them in `welcome`.
+      this.send(ws, { t: 'state', room: { ...room, strokes: [] } });
+    }
+  }
+
+  private broadcastStroke(event: StrokeEvent): void {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = this.attachment(ws);
+      if (att?.joined) this.send(ws, { t: 'stroke', event });
+    }
+  }
+
+  private broadcastChat(message: ServerMessage & { t: 'chat' }): void {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = this.attachment(ws);
+      if (att?.joined) this.send(ws, message);
+    }
+  }
+
+  private dispatch(events: EngineEvent[]): void {
+    for (const event of events) {
+      switch (event.type) {
+        case 'stroke':
+          this.broadcastStroke(event.event);
+          break;
+        case 'chat':
+          this.broadcastChat({ t: 'chat', message: event.message });
+          break;
+        case 'roundEnd':
+          for (const ws of this.ctx.getWebSockets()) {
+            if (this.attachment(ws)?.joined) this.send(ws, { t: 'roundEnd', result: event.result });
+          }
+          break;
+        case 'gameEnd':
+          for (const ws of this.ctx.getWebSockets()) {
+            if (this.attachment(ws)?.joined) this.send(ws, { t: 'gameEnd', winnerId: event.winnerId });
+          }
+          break;
+        case 'state':
+          this.broadcastState();
+          break;
+      }
+    }
+  }
+
+  private allowed(ws: WebSocket, kind: string, limit: number, windowMs: number): boolean {
+    const now = Date.now();
+    const entries = (this.rate.get(ws) ?? []).filter((entry) => now - entry.at < windowMs);
+    const count = entries.filter((entry) => entry.kind === kind).length;
+    if (count >= limit) {
+      this.rate.set(ws, entries);
+      return false;
+    }
+    entries.push({ at: now, kind });
+    this.rate.set(ws, entries.slice(-200));
+    return true;
+  }
+
+  // -------------------------------------------------------------- messages
+
+  private async process(ws: WebSocket, raw: string): Promise<void> {
+    if (raw.length > MAX_FRAME) {
+      ws.close(1009, 'Message too large');
+      return;
+    }
+    let message: ClientMessage;
+    try {
+      message = JSON.parse(raw) as ClientMessage;
+    } catch {
+      this.send(ws, { t: 'error', code: 'bad_json', message: 'Malformed message.' });
+      return;
+    }
+    if (!message || typeof message !== 'object' || typeof message.t !== 'string') {
+      this.send(ws, { t: 'error', code: 'bad_message', message: 'Malformed message.' });
+      return;
+    }
+    const msgId = typeof message.msgId === 'string' ? message.msgId : '';
+    if (msgId && !/^[a-zA-Z0-9-]{4,80}$/.test(msgId)) {
+      this.send(ws, { t: 'error', code: 'bad_id', message: 'Malformed message id.' });
+      return;
+    }
+
+    let att = this.attachment(ws);
+    if (att && msgId) {
+      if (att.seen.includes(msgId)) return; // duplicate delivery
+      att = { ...att, seen: [...att.seen, msgId].slice(-80) };
+      ws.serializeAttachment(att);
+    }
+
+    if (message.t === 'join') {
+      await this.handleJoin(ws, message);
+      return;
+    }
+
+    if (!att?.joined) {
+      this.send(ws, { t: 'error', code: 'not_joined', message: 'Join a room first.' });
+      return;
+    }
+
+    const engine = this.engine;
+    if (!engine) return;
+
+    if (message.t === 'ping') {
+      this.send(ws, { t: 'pong', ts: Number(message.ts) || Date.now() });
+      return;
+    }
+
+    if (!this.allowed(ws, message.t === 'stroke' ? 'stroke' : 'chat', message.t === 'stroke' ? 300 : 8, 10_000)) {
+      this.send(ws, { t: 'error', code: 'rate_limited', message: 'Slow down a little.' });
+      return;
+    }
+
+    let events: EngineEvent[] = [];
+    switch (message.t) {
+      case 'start':
+        events = engine.startGame(att.playerId);
+        break;
+      case 'again':
+        events = engine.playAgain(att.playerId);
+        break;
+      case 'choose':
+        events = engine.chooseWord(att.playerId, String(message.word ?? '').slice(0, 40));
+        break;
+      case 'guess':
+        events = engine.guess(att.playerId, String(message.text ?? '').slice(0, 120));
+        break;
+      case 'chat':
+        events = engine.chat(att.playerId, String(message.text ?? '').slice(0, 160));
+        break;
+      case 'reaction':
+        events = engine.reaction(att.playerId, String(message.emoji ?? '').slice(0, 8));
+        break;
+      case 'kick':
+        events = engine.kick(att.playerId, String(message.playerId ?? '').slice(0, 64));
+        break;
+      case 'settings':
+        events = engine.setSettings(att.playerId, sanitizeSettings(message.settings) ?? {});
+        break;
+      case 'leave':
+        events = engine.removePlayer(att.playerId);
+        ws.close(1000, 'left');
+        break;
+      case 'stroke': {
+        if (!isStrokeEvent(message.event)) break;
+        const event = message.event;
+        if (event.op === 'start') {
+          const stroke = event.stroke;
+          if (!stroke || typeof stroke.id !== 'string' || !Array.isArray(stroke.points) || stroke.points.length < 2) break;
+          events = engine.beginStroke(att.playerId, {
+            id: stroke.id,
+            tool: stroke.tool === 'eraser' ? 'eraser' : 'pen',
+            color: String(stroke.color ?? '#F8F2F3'),
+            width: Number(stroke.width) || 6,
+            point: [Number(stroke.points[0]) || 0, Number(stroke.points[1]) || 0],
+          });
+        } else if (event.op === 'points') {
+          events = engine.addStrokePoints(att.playerId, String(event.strokeId ?? ''), Array.isArray(event.points) ? event.points.map(Number) : []);
+        } else if (event.op === 'end') {
+          events = engine.endStroke(att.playerId, String(event.strokeId ?? ''));
+        } else if (event.op === 'undo') {
+          events = engine.undoStroke(att.playerId);
+        } else if (event.op === 'clear') {
+          events = engine.clearCanvas(att.playerId);
+        }
+        break;
+      }
+      default:
+        this.send(ws, { t: 'error', code: 'unknown_type', message: 'Unknown action.' });
+        return;
+    }
+
+    this.dispatch(events);
+    if (events.length) {
+      await this.persist();
+      await this.scheduleAlarm();
+    }
+  }
+
+  private async handleJoin(ws: WebSocket, message: Extract<ClientMessage, { t: 'join' }>): Promise<void> {
+    const att = this.attachment(ws);
+    if (att?.joined) {
+      this.send(ws, { t: 'error', code: 'already_joined', message: 'You are already in this room.' });
+      return;
+    }
+    if (!this.allowed(ws, 'join', 5, 60_000)) {
+      this.send(ws, { t: 'error', code: 'rate_limited', message: 'Too many join attempts.' });
+      return;
+    }
+    if (String(message.code ?? '').toUpperCase() !== this.code) {
+      this.send(ws, { t: 'error', code: 'wrong_room', message: 'This room code does not match the connection.' });
+      return;
+    }
+    const playerId = String(message.playerId ?? '').slice(0, 64);
+    const name = String(message.name ?? '').trim().slice(0, 24);
+    const avatar = String(message.avatar ?? 'fox').slice(0, 20);
+    if (!/^[a-zA-Z0-9_-]{3,64}$/.test(playerId) || name.length < 1) {
+      this.send(ws, { t: 'error', code: 'bad_identity', message: 'Choose a name and try again.' });
+      return;
+    }
+
+    await this.loadEngine();
+    let engine = this.engine;
+    if (!engine) {
+      const settings = sanitizeSettings(message.settings) ?? {};
+      engine = new RoomEngine(this.code, {
+        name: settings.name ?? `Room ${this.code}`,
+        isPublic: settings.isPublic ?? true,
+        maxPlayers: settings.maxPlayers ?? 20,
+        rounds: settings.rounds ?? 3,
+        roundSeconds: settings.roundSeconds ?? 80,
+        pointsGoal: settings.pointsGoal ?? 0,
+        language: settings.language ?? 'en',
+        categories: settings.categories ?? [],
+        password: settings.password,
+        customWords: settings.customWords,
+      });
+      this.engine = engine;
+    }
+
+    const existing = engine.players.get(playerId);
+    const token = String(message.reconnectToken ?? '');
+    const canReconnect = Boolean(existing && token && this.tokens.get(token) === playerId);
+    if (existing && existing.connected && !canReconnect) {
+      this.send(ws, { t: 'error', code: 'already_connected', message: 'This player is already connected in another tab.' });
+      return;
+    }
+    if (engine.settings.password && engine.players.size > 0 && !canReconnect && message.password !== engine.settings.password) {
+      this.send(ws, { t: 'error', code: 'bad_password', message: 'That room password is not right.' });
+      return;
+    }
+    if (!existing && engine.players.size >= engine.settings.maxPlayers) {
+      this.send(ws, { t: 'error', code: 'room_full', message: 'This room is full.' });
+      return;
+    }
+
+    if (canReconnect) {
+      for (const other of this.ctx.getWebSockets()) {
+        if (other !== ws && this.attachment(other)?.playerId === playerId) {
+          try { other.close(4001, 'reconnected elsewhere'); } catch { /* ignore */ }
+        }
+      }
+      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost });
+    } else {
+      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0 });
+    }
+
+    const freshToken = crypto.randomUUID();
+    this.tokens.set(freshToken, playerId);
+    const next: Attachment = { playerId, name, token: freshToken, joined: true, seen: [] };
+    ws.serializeAttachment(next);
+    const room = engine.snapshot(playerId);
+    this.send(ws, { t: 'welcome', playerId, reconnectToken: freshToken, room, sync: true });
+    this.broadcastState();
+    await this.persist();
+    await this.scheduleAlarm();
+    void this.env;
+  }
+}
