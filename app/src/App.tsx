@@ -14,6 +14,7 @@ import { Settings } from './pages/Settings';
 import { Admin } from './pages/Admin';
 import { HowToPlay, Legal, NotFound, Support } from './pages/Info';
 import { Blocked } from './pages/Blocked';
+import { ConfirmEmail } from './pages/ConfirmEmail';
 
 function Screens() {
   const path = useRoute();
@@ -26,6 +27,7 @@ function Screens() {
       {!immersive && <Header />}
       <div className="min-w-0 flex-1">
         {page === 'blocked' && <Blocked />}
+        {page === 'confirm' && <ConfirmEmail />}
         {page === 'home' && <Landing />}
         {page === 'lobby' && <Lobby />}
         {page === 'create' && <CreateRoom />}
