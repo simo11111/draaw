@@ -1,0 +1,628 @@
+{
+  "a11y": {
+    "images_without_alt": 0,
+    "landmarks": {
+      "contentinfo": 1,
+      "main": 1
+    },
+    "lang": "en",
+    "unnamed_controls": 0,
+    "unnamed_examples": []
+  },
+  "assets": {
+    "images": []
+  },
+  "design": {
+    "backgrounds": [
+      {
+        "count": 3,
+        "value": "#ffffff"
+      },
+      {
+        "count": 3,
+        "value": "#f1f1f1"
+      },
+      {
+        "count": 2,
+        "value": "#ebebeb"
+      },
+      {
+        "count": 1,
+        "value": "#10090c"
+      },
+      {
+        "count": 1,
+        "value": "#999999"
+      }
+    ],
+    "font_sizes": [
+      {
+        "count": 7,
+        "value": "13px"
+      },
+      {
+        "count": 3,
+        "value": "30px"
+      },
+      {
+        "count": 2,
+        "value": "15px"
+      },
+      {
+        "count": 1,
+        "value": "60px"
+      }
+    ],
+    "font_weights": [
+      {
+        "count": 11,
+        "value": "400"
+      },
+      {
+        "count": 2,
+        "value": "300"
+      }
+    ],
+    "fonts": [
+      {
+        "count": 13,
+        "value": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Oxygen, Ubuntu, \"Helvetica Neue\", Arial, sans-serif"
+      }
+    ],
+    "max_widths": [
+      {
+        "count": 4,
+        "value": "960px"
+      }
+    ],
+    "radii": [
+      {
+        "count": 3,
+        "value": "50%"
+      }
+    ],
+    "shadows": [],
+    "spacing": [
+      {
+        "count": 4,
+        "value": "5px"
+      },
+      {
+        "count": 2,
+        "value": "44px"
+      },
+      {
+        "count": 2,
+        "value": "18px"
+      },
+      {
+        "count": 2,
+        "value": "3.25px"
+      },
+      {
+        "count": 2,
+        "value": "15px"
+      },
+      {
+        "count": 1,
+        "value": "41px"
+      },
+      {
+        "count": 1,
+        "value": "35px"
+      },
+      {
+        "count": 1,
+        "value": "30px"
+      },
+      {
+        "count": 1,
+        "value": "60px"
+      },
+      {
+        "count": 1,
+        "value": "22.5px"
+      },
+      {
+        "count": 1,
+        "value": "26px"
+      },
+      {
+        "count": 1,
+        "value": "31px"
+      },
+      {
+        "count": 1,
+        "value": "40px"
+      },
+      {
+        "count": 1,
+        "value": "27px"
+      }
+    ],
+    "text_colors": [
+      {
+        "count": 10,
+        "value": "#404040"
+      },
+      {
+        "count": 2,
+        "value": "#0051c3"
+      },
+      {
+        "count": 1,
+        "value": "#595959"
+      }
+    ]
+  },
+  "forms": [],
+  "headings": [
+    {
+      "level": 1,
+      "text": "Sorry, you have been blocked"
+    },
+    {
+      "level": 2,
+      "text": "You are unable to access gartic.io"
+    },
+    {
+      "level": 2,
+      "text": "Why have I been blocked?"
+    },
+    {
+      "level": 2,
+      "text": "What can I do to resolve this?"
+    }
+  ],
+  "lang": "en",
+  "layouts": [
+    {
+      "blocks": [
+        {
+          "column": {
+            "max_w": 960,
+            "pad": [
+              0,
+              0
+            ],
+            "w": 960,
+            "x": 233
+          },
+          "h": 198,
+          "heading": "Why have I been blocked?",
+          "pad": [
+            31,
+            0,
+            0,
+            0
+          ],
+          "per_row": 2,
+          "tag": "main",
+          "w": 960,
+          "y": 688
+        },
+        {
+          "h": 167,
+          "heading": "Why have I been blocked?",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 458,
+          "y": 719
+        },
+        {
+          "h": 167,
+          "heading": "What can I do to resolve this?",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 458,
+          "y": 719
+        },
+        {
+          "h": 67,
+          "pad": [
+            40,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "footer",
+          "w": 960,
+          "y": 913
+        }
+      ],
+      "page_h": 1021,
+      "page_w": 1425,
+      "type": {
+        "body": 15,
+        "h1": 60,
+        "h2": 30,
+        "h3": 0
+      },
+      "width": 1440
+    },
+    {
+      "blocks": [
+        {
+          "column": {
+            "max_w": 960,
+            "pad": [
+              0,
+              0
+            ],
+            "w": 691,
+            "x": 38
+          },
+          "h": 296,
+          "heading": "Why have I been blocked?",
+          "pad": [
+            30,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "main",
+          "w": 691,
+          "y": 346
+        },
+        {
+          "h": 122,
+          "heading": "Why have I been blocked?",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 691,
+          "y": 376
+        },
+        {
+          "h": 99,
+          "heading": "What can I do to resolve this?",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 691,
+          "y": 543
+        },
+        {
+          "h": 88,
+          "pad": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "footer",
+          "w": 691,
+          "y": 722
+        }
+      ],
+      "page_h": 900,
+      "page_w": 768,
+      "type": {
+        "body": 15,
+        "h1": 36,
+        "h2": 30,
+        "h3": 0
+      },
+      "width": 768
+    },
+    {
+      "blocks": [
+        {
+          "column": {
+            "max_w": 960,
+            "pad": [
+              0,
+              0
+            ],
+            "w": 351,
+            "x": 20
+          },
+          "h": 453,
+          "heading": "Why have I been blocked?",
+          "pad": [
+            30,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "main",
+          "w": 351,
+          "y": 428
+        },
+        {
+          "h": 192,
+          "heading": "Why have I been blocked?",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 351,
+          "y": 458
+        },
+        {
+          "h": 186,
+          "heading": "What can I do to resolve this?",
+          "pad": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "section",
+          "w": 351,
+          "y": 695
+        },
+        {
+          "h": 85,
+          "pad": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "per_row": 1,
+          "tag": "footer",
+          "w": 351,
+          "y": 961
+        }
+      ],
+      "page_h": 1064,
+      "page_w": 390,
+      "type": {
+        "body": 15,
+        "h1": 36,
+        "h2": 30,
+        "h3": 0
+      },
+      "width": 390
+    }
+  ],
+  "links": [
+    {
+      "href": "https://www.cloudflare.com/5xx-error-landing",
+      "text": "Cloudflare"
+    }
+  ],
+  "outline": [
+    {
+      "box": {
+        "h": 72,
+        "w": 960,
+        "x": 233,
+        "y": 35
+      },
+      "color": "#404040",
+      "depth": 7,
+      "font": "60px 300",
+      "tag": "h1",
+      "text": "Sorry, you have been blocked"
+    },
+    {
+      "box": {
+        "h": 39,
+        "w": 960,
+        "x": 233,
+        "y": 107
+      },
+      "color": "#595959",
+      "depth": 7,
+      "font": "30px 300",
+      "tag": "h2",
+      "text": "You are unable to access gartic.io"
+    },
+    {
+      "box": {
+        "h": 158,
+        "w": 158,
+        "x": 634,
+        "y": 416
+      },
+      "color": "#404040",
+      "depth": 10,
+      "font": "15px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 82,
+        "w": 81,
+        "x": 672,
+        "y": 454
+      },
+      "color": "#404040",
+      "depth": 10,
+      "font": "15px 400",
+      "tag": "svg"
+    },
+    {
+      "box": {
+        "h": 198,
+        "w": 960,
+        "x": 233,
+        "y": 688
+      },
+      "color": "#404040",
+      "depth": 6,
+      "display": "block",
+      "font": "15px 400",
+      "tag": "main"
+    },
+    {
+      "box": {
+        "h": 167,
+        "w": 458,
+        "x": 233,
+        "y": 719
+      },
+      "color": "#404040",
+      "depth": 8,
+      "display": "block",
+      "font": "15px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 458,
+        "x": 233,
+        "y": 719
+      },
+      "color": "#404040",
+      "depth": 9,
+      "font": "30px 400",
+      "tag": "h2",
+      "text": "Why have I been blocked?"
+    },
+    {
+      "box": {
+        "h": 113,
+        "w": 458,
+        "x": 233,
+        "y": 773
+      },
+      "color": "#404040",
+      "depth": 9,
+      "font": "15px 400",
+      "tag": "p",
+      "text": "This website is using a security service to protect itself from online attacks. The action you just performed triggered the security solution. There are several actions that could trigger this block i"
+    },
+    {
+      "box": {
+        "h": 167,
+        "w": 458,
+        "x": 735,
+        "y": 719
+      },
+      "color": "#404040",
+      "depth": 8,
+      "display": "block",
+      "font": "15px 400",
+      "tag": "section"
+    },
+    {
+      "box": {
+        "h": 36,
+        "w": 458,
+        "x": 735,
+        "y": 719
+      },
+      "color": "#404040",
+      "depth": 9,
+      "font": "30px 400",
+      "tag": "h2",
+      "text": "What can I do to resolve this?"
+    },
+    {
+      "box": {
+        "h": 68,
+        "w": 458,
+        "x": 735,
+        "y": 773
+      },
+      "color": "#404040",
+      "depth": 9,
+      "font": "15px 400",
+      "tag": "p",
+      "text": "You can email the site owner to let them know you were blocked. Please include what you were doing when this page came up and the Cloudflare Ray ID found at the bottom of this page."
+    },
+    {
+      "box": {
+        "h": 67,
+        "w": 960,
+        "x": 233,
+        "y": 913
+      },
+      "color": "#404040",
+      "depth": 7,
+      "display": "block",
+      "font": "15px 400",
+      "tag": "footer"
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 960,
+        "x": 233,
+        "y": 954
+      },
+      "color": "#404040",
+      "depth": 8,
+      "font": "13px 400",
+      "tag": "p",
+      "text": "Cloudflare Ray ID: a6d967a2cfc8392c • Your IP: Click to reveal • Performance & security by Cloudflare"
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 87,
+        "x": 691,
+        "y": 954
+      },
+      "color": "#0051c3",
+      "depth": 10,
+      "font": "13px 400",
+      "tag": "button",
+      "text": "Click to reveal"
+    },
+    {
+      "box": {
+        "h": 47,
+        "w": 59,
+        "x": 945,
+        "y": 943
+      },
+      "color": "#0051c3",
+      "depth": 10,
+      "font": "13px 400",
+      "href": "https://www.cloudflare.com/5xx-error-landing",
+      "tag": "a",
+      "text": "Cloudflare"
+    }
+  ],
+  "own_browser": false,
+  "page": {
+    "h": 1021,
+    "w": 1425
+  },
+  "sign_in_page": false,
+  "signed_in": false,
+  "signed_in_site": null,
+  "text": "Sorry, you have been blocked You are unable to access gartic.io Why have I been blocked? This website is using a security service to protect itself from online attacks. The action you just performed triggered the security solution. There are several actions that could trigger this block including submitting a certain word or phrase, a SQL command or malformed data. What can I do to resolve this? You can email the site owner to let them know you were blocked. Please include what you were doing when this page came up and the Cloudflare Ray ID found at the bottom of this page. Cloudflare Ray ID: a6d967a2cfc8392c • Your IP: Click to reveal • Performance & security by Cloudflare",
+  "title": "Attention Required! | Cloudflare",
+  "url": "http://127.0.0.1:57753/",
+  "viewport": {
+    "h": 900,
+    "w": 1440
+  }
+}

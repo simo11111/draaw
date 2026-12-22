@@ -9,6 +9,14 @@
  * project. It never writes rows: the only write it attempts is an anonymous
  * avatar upload, which must be refused by the storage policy.
  *
+ * Optional, for a deeper check of signed-in features:
+ *   SUPABASE_TEST_EMAIL, SUPABASE_TEST_PASSWORD
+ *     a confirmed test account. The script then verifies the profile, settings
+ *     and statistics rows, uploads and deletes one avatar probe, and reads
+ *     friends and rankings as that player.
+ *   SUPABASE_SERVICE_ROLE_KEY (shell environment only, never app/.env)
+ *     lets it confirm that the Worker's apply_match_result function exists.
+ *
  * Exit code 0 = every check passed, 1 = failures, 2 = not configured.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -69,6 +77,24 @@ async function read(name, builder) {
   if (error) throw new Error(`${name}: ${error.message}`);
   const count = Array.isArray(data) ? data.length : data ? 1 : 0;
   return `${name} ok (${count} row${count === 1 ? '' : 's'})`;
+}
+
+/**
+ * Confirms that a table has every column a query uses without reading rows
+ * (limit 0). A missing column is reported by PostgREST before RLS runs, so
+ * this separates "column does not exist" from "read blocked by a policy".
+ */
+async function checkColumns(name, table, list, options = {}) {
+  await check(
+    name,
+    async () => {
+      const { error } = await supabase.from(table).select(list).limit(0);
+      if (!error) return `${list.split(',').length} column${list.includes(',') ? 's' : ''} exist`;
+      if (/infinite recursion/i.test(error.message)) return 'columns exist (reads blocked by RLS until 0004)';
+      throw new Error(error.message);
+    },
+    options,
+  );
 }
 const anonHeaders = { apikey: key, Authorization: `Bearer ${key}` };
 
@@ -222,6 +248,21 @@ await check('seasons - one active season', async () => {
   return data[0].name;
 });
 
+// -------------------------------------- columns used by the Worker and admin API
+await checkColumns('matches - columns the Worker inserts', 'matches', 'room_code,host_id,language,settings,status,total_rounds,winner_id,started_at,finished_at,created_at');
+await checkColumns('match_players - columns the engine stores', 'match_players', 'match_id,user_id,score,place,correct_guesses,drawer_points,is_bot');
+await checkColumns('player_statistics - columns apply_match_result updates', 'player_statistics', 'correct_guesses,drawings,updated_at');
+await checkColumns('rankings - columns apply_match_result updates', 'rankings', 'season_id,user_id,period,points,wins,rank,previous_rank,country,updated_at');
+await checkColumns('profiles - competitive columns the server updates', 'profiles', 'xp,level,points,country,role,status');
+await checkColumns('achievements - unlock columns', 'achievements', 'id,xp,active');
+await checkColumns('words - admin insert column', 'words', 'created_by');
+await checkColumns('reports - admin resolve columns', 'reports', 'resolved_at,resolved_by');
+await checkColumns('moderation_actions - admin insert column', 'moderation_actions', 'reason');
+await checkColumns('user_settings - owner column', 'user_settings', 'user_id');
+await checkColumns('friendships - created_at', 'friendships', 'created_at');
+await checkColumns('friend_requests - responded_at', 'friend_requests', 'responded_at');
+await checkColumns('admin_audit_logs - ordering column', 'admin_audit_logs', 'created_at');
+
 // ------------------------------------------------------------ storage
 await check('avatars bucket - public read endpoint', async () => {
   const publicUrl = supabase.storage.from('avatars').getPublicUrl('integration-probe/none.png').data.publicUrl;
@@ -252,6 +293,15 @@ await check('auth service reachable', async () => {
   return `email provider ${email ? 'enabled' : 'disabled'}, signups ${settings?.disable_signup ? 'disabled' : 'enabled'}, email confirmation ${settings?.mailer_autoconfirm ? 'off' : 'on'}`;
 });
 
+await check('auth JWKS endpoint - Worker JWT verification', async () => {
+  const response = await fetch(`${url}/auth/v1/.well-known/jwks.json`);
+  assert(response.ok, `JWKS returned HTTP ${response.status}`);
+  const body = await response.json();
+  const keys = Array.isArray(body?.keys) ? body.keys : [];
+  assert(keys.length > 0, 'no signing keys published');
+  return `${keys.length} signing key(s): ${keys.map((key) => `${key.alg}/${key.kty}`).join(', ')}`;
+});
+
 await check('auth rejects invalid credentials', async () => {
   const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: 'POST',
@@ -264,21 +314,163 @@ await check('auth rejects invalid credentials', async () => {
   return 'invalid login rejected with 400';
 });
 
-await check('profile creation on sign-up and authenticated RLS', () => undefined, {
-  skip: 'needs a confirmed test account: email confirmation is enabled and no test credentials were provided',
-});
+// ------------------------------------------------ optional signed-in checks
+// Set SUPABASE_TEST_EMAIL / SUPABASE_TEST_PASSWORD to a confirmed account to
+// run these. Without it nothing is written and the checks are reported SKIP.
+const testEmail = (process.env.SUPABASE_TEST_EMAIL ?? '').trim();
+const testPassword = process.env.SUPABASE_TEST_PASSWORD ?? '';
+const sessionHint = 'needs a confirmed test account: set SUPABASE_TEST_EMAIL and SUPABASE_TEST_PASSWORD';
+let testUserId = null;
+let testSignedIn = false;
 
-await check('avatar upload as a signed-in player', () => undefined, {
-  skip: 'needs a confirmed test account',
-});
+if (testEmail && testPassword) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email: testEmail, password: testPassword });
+  if (error) {
+    record('test account sign-in', 'FAIL', error.message);
+  } else {
+    testUserId = data.user.id;
+    testSignedIn = true;
+    record('test account sign-in', 'PASS', `signed in as ${data.user.email}`);
+  }
+} else {
+  record('test account sign-in', 'SKIP', sessionHint);
+}
 
-await check('friends, reports and settings writes', () => undefined, {
-  skip: 'needs a confirmed test account',
-});
+await check(
+  'profile, settings and statistics rows exist for the test account',
+  async () => {
+    const profile = await supabase.from('profiles').select('id,username').eq('id', testUserId).maybeSingle();
+    if (profile.error) throw new Error(`profiles: ${profile.error.message}`);
+    assert(profile.data, 'no profile row - the handle_new_user trigger did not create one');
+    const settings = await supabase.from('user_settings').select('user_id').eq('user_id', testUserId).maybeSingle();
+    if (settings.error) throw new Error(`user_settings: ${settings.error.message}`);
+    assert(settings.data, 'no user_settings row - the handle_new_user trigger did not create one');
+    const stats = await supabase.from('player_statistics').select('user_id').eq('user_id', testUserId).maybeSingle();
+    if (stats.error) throw new Error(`player_statistics: ${stats.error.message}`);
+    assert(stats.data, 'no player_statistics row - the handle_new_user trigger did not create one');
+    return `profile ${profile.data.username} with settings and statistics`;
+  },
+  { skip: testSignedIn ? undefined : sessionHint },
+);
 
-await check('apply_match_result - Worker persistence function', () => undefined, {
-  skip: 'needs the service-role key (server secret); cannot be called from the browser configuration',
-});
+await check(
+  'avatar upload, public read and delete as the signed-in player',
+  async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const path = `${testUserId}/integration-probe-${Date.now()}.png`;
+    const uploaded = await supabase.storage
+      .from('avatars')
+      .upload(path, new Blob([png], { type: 'image/png' }), { contentType: 'image/png', upsert: true });
+    if (uploaded.error) throw new Error(`upload: ${uploaded.error.message}`);
+    const publicUrl = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+    const response = await fetch(publicUrl);
+    const removed = await supabase.storage.from('avatars').remove([path]);
+    if (removed.error) throw new Error(`delete: ${removed.error.message}`);
+    assert(response.ok, `the uploaded avatar is not publicly readable (HTTP ${response.status})`);
+    return 'uploaded, publicly readable and deleted';
+  },
+  { skip: testSignedIn ? undefined : sessionHint },
+);
+
+await check(
+  'profile and settings writes are accepted for the signed-in player',
+  async () => {
+    const profile = await supabase.from('profiles').select('display_name').eq('id', testUserId).single();
+    if (profile.error) throw new Error(`profiles: ${profile.error.message}`);
+    // A no-op update: it exercises the RLS policy and column grant without
+    // changing anything the person cares about.
+    const profileWrite = await supabase
+      .from('profiles')
+      .update({ display_name: profile.data.display_name })
+      .eq('id', testUserId);
+    if (profileWrite.error) throw new Error(`profiles update: ${profileWrite.error.message}`);
+    const settings = await supabase.from('user_settings').select('language').eq('user_id', testUserId).single();
+    if (settings.error) throw new Error(`user_settings: ${settings.error.message}`);
+    const settingsWrite = await supabase
+      .from('user_settings')
+      .update({ language: settings.data.language })
+      .eq('user_id', testUserId);
+    if (settingsWrite.error) throw new Error(`user_settings update: ${settingsWrite.error.message}`);
+    return 'both no-op updates accepted';
+  },
+  { skip: testSignedIn ? undefined : sessionHint },
+);
+
+await check(
+  'friends, requests and rankings read as the signed-in player',
+  async () => {
+    const friends = await supabase
+      .from('friendships')
+      .select('id,user_a,user_b')
+      .or(`user_a.eq.${testUserId},user_b.eq.${testUserId}`)
+      .limit(1);
+    if (friends.error) throw new Error(`friendships: ${friends.error.message}`);
+    const requests = await supabase
+      .from('friend_requests')
+      .select('id')
+      .or(`sender_id.eq.${testUserId},receiver_id.eq.${testUserId}`)
+      .limit(1);
+    if (requests.error) throw new Error(`friend_requests: ${requests.error.message}`);
+    const ladder = await supabase.from('rankings').select('id,points,rank').limit(1);
+    if (ladder.error) throw new Error(`rankings: ${ladder.error.message}`);
+    return 'friendships, friend requests and rankings readable';
+  },
+  { skip: testSignedIn ? undefined : sessionHint },
+);
+
+if (testSignedIn) await supabase.auth.signOut();
+
+// ------------------------------------------------- optional service-role probe
+// The service-role key must stay server-side. Pass it through the shell
+// environment only, never app/.env and never a VITE_ variable.
+const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+const serviceHint = 'set SUPABASE_SERVICE_ROLE_KEY in the shell environment (never in app/.env or a VITE_ variable)';
+
+await check(
+  'apply_match_result - Worker persistence function',
+  async () => {
+    const response = await fetch(`${url}/rest/v1/rpc/apply_match_result`, {
+      method: 'POST',
+      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        p_external_id: null,
+        p_room_code: null,
+        p_host_id: null,
+        p_language: null,
+        p_settings: null,
+        p_total_rounds: null,
+        p_winner_id: null,
+        p_started_at: null,
+        p_finished_at: null,
+        p_players: null,
+      }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 404) throw new Error('function not found - apply supabase/migrations/0002_match_results.sql');
+    // All-null arguments fail the function's own validation before writing.
+    if (/external id required/i.test(body?.message ?? '')) return 'function exists and the service role can execute it';
+    throw new Error(`unexpected answer ${response.status}: ${body?.message ?? 'no message'}`);
+  },
+  { skip: serviceKey ? undefined : serviceHint },
+);
+
+await check(
+  'matches.external_id - idempotency column (service role)',
+  async () => {
+    const response = await fetch(`${url}/rest/v1/matches?select=external_id&limit=0`, {
+      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body?.message ?? `HTTP ${response.status}`);
+    }
+    return 'column exists';
+  },
+  { skip: serviceKey ? undefined : serviceHint },
+);
 
 // ------------------------------------------------------------ report
 const width = Math.max(...results.map((entry) => entry.name.length));

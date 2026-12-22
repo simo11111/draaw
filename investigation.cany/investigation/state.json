@@ -1,5 +1,5 @@
 {
-  "revision": 11,
+  "revision": 14,
   "brief": {
     "question": "Connect MIMO DRAW to the dedicated Supabase project and verify the live schema, auth, storage, friends, statistics and rankings against the queries the app and Worker make.",
     "purpose": "Deliver a complete, playable, deployable original game platform for a non-coding user.",
@@ -19,38 +19,28 @@
   },
   "plan": [
     {
-      "title": "Connect the app to the Supabase project",
+      "title": "Extend the live Supabase check to cover every table and column the app and Worker use",
       "status": "done",
-      "why": "The person supplied the project URL and publishable key."
+      "why": "36 live checks pass; only the two known migration gaps fail"
     },
     {
-      "title": "Verify the live database schema against every app query",
+      "title": "Add optional signed-in checks (profile, settings, statistics, avatar upload) and a service-role probe for the match function",
       "status": "done",
-      "why": "Found the matches RLS recursion and the missing 0002 migration."
+      "why": "implemented; they run as soon as test credentials are provided"
     },
     {
-      "title": "Add a migration that fixes the matches RLS recursion",
+      "title": "Update the environment template and connection documentation with the real project values",
       "status": "done",
-      "why": "The live policy breaks match history reads; 0004 is written and awaits the owner applying it."
+      "why": ".env.example, SUPABASE_CONNECTION.md, TODO and PROJECT_PROGRESS now carry the verified state"
     },
     {
-      "title": "Add an automated live integration check",
+      "title": "Run the build, the test suite and the live check, then record the remaining integration errors",
       "status": "done",
-      "why": "npm run check:supabase re-tests the connection any time."
-    },
-    {
-      "title": "Run the build, type check, unit tests and live check",
-      "status": "done",
-      "why": "Build passes, 34 tests pass, live check reports 22 pass / 4 fail / 4 skip."
-    },
-    {
-      "title": "Document the connection status and remaining gaps",
-      "status": "done",
-      "why": "docs/SUPABASE_CONNECTION.md plus progress and TODO updates."
+      "why": "build passes, 34/34 tests pass, live check 36 passed / 4 failed / 7 skipped"
     }
   ],
   "hypotheses": [],
   "findings": [],
-  "handoff": "State: MIMO DRAW in app/ is connected to the dedicated Supabase project (https://iffjfkopavklhjianjkd.supabase.co) with its publishable key in the gitignored app/.env. No service-role/secret key exists in the workspace. The live project has 0001_init.sql applied; 0002, 0003 and the new 0004 are NOT applied.\n\nThis pass: added npm run check:supabase (scripts/supabase-check.mjs) which builds the real browser client and runs the app/admin read queries live without writing rows; added a config guard refusing sb_secret_/service-role keys in the browser (with tests); switched auth to PKCE (the app uses hash routing) and made password-recovery sessions land on #/settings; wrote supabase/migrations/0004_fix_match_rls.sql; fixed a syntax error in 0002 (its Realtime do $$ block was commented out); documented everything in docs/SUPABASE_CONNECTION.md and updated README, DEPLOYMENT, TODO and PROJECT_PROGRESS.\n\nLive findings: 22 pass / 4 fail / 4 skip. Every table, column, embed and FK alias used by the app and admin API validates except matches/match_players, which return 42P17 \"infinite recursion detected in policy\" from the 0001 RLS cycle; matches.external_id is missing (0002 not applied). Auth service reachable (email provider + signups enabled, email confirmation ON), invalid login rejected, avatars bucket exists with public read and anonymous write refused, seeds present (8 categories, 9 achievements, 1 active season). Authenticated flows could not be tested without a confirmed account and were reported as skipped, not verified.\n\nVerified now: npm run build passes; npm test passes 34 tests in 6 files; rebuild_check passes at 95% (1440 99%, 768 98%, 390 89%).\n\nNext: the owner must apply 0002, 0003 and 0004 in the Supabase SQL editor, set the Auth site URL + redirect allow list, create and confirm an account, then re-run the live check with a real session. The Worker + service-role secret are still needed to exercise apply_match_result.\n\nTraps: the / route intentionally renders the reproduced Cloudflare block page (the only observable gartic.io interface) - do not change it without the person's approval, since rebuild_check compares against that capture. The MIMO app lives on #/home. Keep PKCE auth: implicit flow collides with hash routing. On this Windows machine npm must run via `cmd /c \"npm ...\"`. No dev servers may be started in this harness.",
-  "updated": "2026-12-22T04:28:47Z"
+  "handoff": "State: MIMO DRAW in app/ is connected to the dedicated Supabase project (https://iffjfkopavklhjianjkd.supabase.co) with its publishable key in the gitignored app/.env. No service-role/secret key exists in the workspace. Only 0001_init.sql is applied; 0002_match_results.sql, 0003_social_hardening.sql and 0004_fix_match_rls.sql are NOT applied.\n\nThis pass: extended scripts/supabase-check.mjs to verify every column used by the frontend, admin API, Worker and apply_match_result; added JWKS reachability; added optional signed-in checks (SUPABASE_TEST_EMAIL/PASSWORD) and a safe all-null service-role probe for apply_match_result (SUPABASE_SERVICE_ROLE_KEY from the shell only). Filled the real project URL + publishable key into .env.example and documented everything in docs/SUPABASE_CONNECTION.md, TODO and PROJECT_PROGRESS.\n\nVerified now: npm run build passes; npm test passes 34 tests in 6 files; live check = 36 passed / 4 failed / 7 skipped. The 4 failures are all migration gaps: matches and match_players RLS recursion (0004) and missing matches.external_id (0002). JWKS publishes ES256, which server/auth.ts supports. Storage bucket exists with public read and anonymous write refused. Seeds present (8 categories, 9 achievements, 1 active season). rebuild_check still passes at 95%.\n\nNext: the owner applies 0002, 0003, 0004 in the SQL editor; sets Auth site URL/redirects; creates and confirms a test account; then runs the check with SUPABASE_TEST_EMAIL/PASSWORD (and optionally SUPABASE_SERVICE_ROLE_KEY) to verify profile creation, avatar upload, friends, settings, statistics, rankings and match persistence. Worker deployment is still needed for online rooms.\n\nTraps: the / route intentionally reproduces the Cloudflare block page from the capture - do not change it (rebuild_check compares against it); the MIMO app is at #/home. Keep PKCE auth (implicit collides with hash routing). Use npm.cmd or cmd /c on this Windows machine. No dev servers in this harness.",
+  "updated": "2026-12-22T05:15:35Z"
 }

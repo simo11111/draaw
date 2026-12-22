@@ -1,6 +1,6 @@
 {
   "id": "unk_2bdbd22e6498b630",
-  "revision": 1,
+  "revision": 2,
   "question": "Does the Worker’s apply_match_result function persist a finished match correctly on the live project?",
   "severity": "high",
   "domain": "supabase",
@@ -11,5 +11,6 @@
     "Finish one match and inspect matches, match_players, player_statistics, rankings and player_achievements."
   ],
   "evidence_for": [],
-  "evidence_against": []
+  "evidence_against": [],
+  "resolution": "Still unverified: no service-role key is available in this workspace. The live check can probe apply_match_result safely (all-null arguments fail validation before writing) when SUPABASE_SERVICE_ROLE_KEY is set in the shell. Migration 0002, which defines the function, is confirmed not applied: matches.external_id is missing on the live project."
 }

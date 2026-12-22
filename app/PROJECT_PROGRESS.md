@@ -87,6 +87,15 @@ Last updated: 2026-12-22
 - Switched auth to the PKCE flow (compatible with the app's hash routing) and made a password-recovery session land on the settings page.
 - Added a guard that refuses to initialise the browser client with an `sb_secret_` or service-role key, with unit tests.
 
+## Phase 10 - Supabase schema verification pass (this pass)
+
+- Re-ran the full build, test suite and live Supabase check against `iffjfkopavklhjianjkd.supabase.co` with the configured publishable key.
+- Extended `npm run check:supabase` so it also verifies every column the Cloudflare Worker, admin API and `apply_match_result` rely on, not only the frontend queries.
+- Added optional signed-in checks: with `SUPABASE_TEST_EMAIL`/`SUPABASE_TEST_PASSWORD` it verifies the profile, settings and statistics rows, uploads/reads/deletes one avatar probe, accepts no-op profile/settings writes and reads friends and rankings. With a service-role key in the shell only, it probes the Worker's match function and the idempotency column.
+- Live result: **36 passed, 4 failed, 7 skipped**. The four failures are unchanged and all caused by pending migrations: recursive `matches`/`match_players` RLS (needs 0004) and the missing `matches.external_id` (needs 0002).
+- Updated `.env.example` with the connected project URL and publishable key, and documented the optional verification variables.
+- Nothing was written to the database, no credentials were added to the workspace and nothing was deployed.
+
 ## Verification summary
 
 | Check | Result |
@@ -105,7 +114,7 @@ Last updated: 2026-12-22
 | Arabic RTL layout | Verified at 1440 and 390, no overflow |
 | Cloudflare deploy | Not run - needs the user's account |
 | Supabase frontend connection | Connected - live queries answered |
-| Supabase live schema check | 22 passed, 4 failed (need migrations 0002 + 0004), 4 skipped (need a confirmed account / service key) |
+| Supabase live schema check | 36 passed, 4 failed (need migrations 0002 + 0004), 7 skipped (need a confirmed account / service key) |
 | Supabase migrations | 0001 applied by the owner; 0002, 0003 and 0004 pending |
 | Cross-device manual play | Not run in this session |
 

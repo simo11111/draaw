@@ -1977,3 +1977,155 @@
 04:29:01 stage Ready: about 95% like the original, 3 of 3 claims hold. 2 questions about the original are still open.
 04:29:01 stage What a build made of plain files can't carry over, from the capture of 1 page(s): - Seen: no forms, sign-ins, payments or bookings. - Not seen: sign-ins, payments, bookings. The capture looked at 1 page(s) in one state, without using them, so that isn't proof the site has none. - Pictures: none seen in the captured pages.
 04:29:01 stage Ready: about 95% like the original, 3 of 3 claims hold. 2 questions about the original are still open.
+--- Craft Anything 0.7.0: a run started 2026-12-22 05:07:04 UTC ---
+05:07:04 stage Getting the builder ready…
+05:07:04 stage Improving the build…
+05:07:04 note  Asking OpenCode…
+05:07:20 start read: C:\Users\hp\Documents\Craft Anything\gartic-io
+05:07:20 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io: Read directory C:\Users\hp\Documents\Craft Anything\gartic-io, entries 1-12 .git\ .playwright-mcp\ app\ capture\ checks\ inbox\ investigation.cany\ reference\ build-activity.log craft.json feed.json u
+05:07:20 start shell
+05:07:20 done  shell: Name Mode Length ---- ---- ------ .git d--h-- .playwright-mcp d----- app d----- capture d-----
+05:07:26 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\capture\README.md
+05:07:26 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\capture\README.md: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\capture\README.md, lines 1-47 1: # Capture of https://gartic.io/ 2: 3: - Title: Attention Required! | Cloudflare 4: - Page size at the first w
+05:07:27 start shell
+05:07:27 done  shell: Name Mode Length ---- ---- ------ dist d----- docs d----- node_modules
+05:07:36 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md
+05:07:36 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md, lines 1-120 1: # MIMO DRAW - Project progress 2: 3: Last updated: 2026-12-22 4: 5: **Overall status:** playable MVP
+05:07:36 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\TODO.md
+05:07:36 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\TODO.md: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\TODO.md, lines 1-33 1: # MIMO DRAW - TODO 2: 3: ## Needs your action (connect later) 4: 5: - [x] Create `app/.env` with the Supabase URL
+05:07:36 start shell
+05:07:36 done  shell: FullName Length --------
+05:07:46 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\src\config.ts
+05:07:46 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\src\config.ts: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\src\config.ts, lines 1-81 1: /** 2: * Central runtime configuration. 3: * 4: * Nothing here fakes a connection: when a value is missing
+05:07:46 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\src\lib\supabase.ts
+05:07:46 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\src\lib\supabase.ts: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\src\lib\supabase.ts, lines 1-454 1: import { createClient, type SupabaseClient } from '@supabase/supabase-js'; 2: import { config, isSupaba
+05:07:47 start shell
+05:07:47 done  shell: # Local environment - gitignored, never commit this file. # Supabase project: MIMO DRAW (connected 2026-12-22) VITE_SUPABASE_URL=https://iffjfkopavklhjianjkd.supabase.co VITE_SUPABASE_PUBLISHABLE_K
+05:07:57 said  The workspace already contains a full MIMO DRAW build from earlier passes, connected to the same Supabase project. I'll verify the current state, run the real checks, and fix integration gaps.
+05:07:57 start shell
+05:07:57 done  shell: npm : Impossible de charger le fichier C:\Program Files\nodejs\npm.ps1, car l'ex�cution de scripts est d�sactiv�e sur ce syst�me. Pour plus d'informations, consultez about_Execution_Policies � l'adr
+05:07:57 start shell
+05:07:57 done  shell: npm : Impossible de charger le fichier C:\Program Files\nodejs\npm.ps1, car l'ex�cution de scripts est d�sactiv�e sur ce syst�me. Pour plus d'informations, consultez about_Execution_Policies � l'adr
+05:08:20 start shell
+05:08:20 done  shell: > mimo-draw@1.0.0 test > vitest run RUN v3.2.7 C:/Users/hp/Documents/Craft Anything/gartic-io/app ✓ src/config.test.ts (3 tests) 10ms ✓ server/lobby.test.ts (3 tests) 13ms ✓ src/game
+05:08:22 start shell
+05:08:22 done  shell: > mimo-draw@1.0.0 build > tsc -b && vite build vite v6.4.6 building for production... transforming... ✓ 102 modules transformed. rendering chunks... computing gzip size... dist/index.html
+05:08:26 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs
+05:08:26 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs, lines 1-291 1: #!/usr/bin/env node 2: /** 3: * Live Supabase integration check for MIMO DRAW. 4: * 5: * np
+05:08:33 start shell
+05:08:33 done  shell: > mimo-draw@1.0.0 check:supabase > node scripts/supabase-check.mjs MIMO DRAW - Supabase integration check Project: iffjfkopavklhjianjkd.supabase.co PASS profiles - identity columns
+05:08:48 said  Build and all 34 unit/integration tests pass. The live Supabase check reproduces the documented state: 22 passed, 4 failed, 4 skipped. Now I'll verify the actual live schema table by table and compare it with the migrations.
+05:08:48 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0002_match_results.sql
+05:08:48 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0002_match_results.sql: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0002_match_results.sql, lines 1-237 1: -- ============================================================================
+05:08:49 start shell
+05:08:49 done  shell: Invoke-RestMethod : {"message":"Secret API key required","hint":"Only secret API keys can be used for this endpoint."} Au caract�re Ligne:1 : 107 + ... $key"}; $r=Invoke-RestMethod -Uri 'https://if
+05:09:09 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0003_social_hardening.sql
+05:09:09 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0003_social_hardening.sql: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0003_social_hardening.sql, lines 1-64 1: -- ===========================================================================
+05:09:09 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0004_fix_match_rls.sql
+05:09:09 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0004_fix_match_rls.sql: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0004_fix_match_rls.sql, lines 1-71 1: -- ============================================================================ 2
+05:09:10 start shell
+05:09:10 done  shell: rg: regex parse error: (?:\.from\(['\]|\.rpc\(['\]|storage\.from\(['\]) ^ error: unclosed character class
+05:09:16 start shell
+05:09:16 done  shell: 19: create type public.user_role as enum ('player', 'moderator', 'admin'); 23: create type public.account_status as enum ('active', 'suspended', 'banned'); 27: create type public.request_status as
+05:09:16 start shell
+05:09:16 done  shell: app\src\lib\supabase.ts:64: .from('profiles') app\src\lib\supabase.ts:77: .from('profiles') app\src\lib\supabase.ts:103: const { error } = await supabase.from('profiles').update(clean).eq('id
+05:09:21 start shell
+05:09:21 done  shell: app\src\lib\supabase.ts:7: 'Replace VITE_SUPABASE_PUBLISHABLE_KEY with the project publishable key.', app\scripts\supabase-check.mjs:33:const url = (process.env.VITE_SUPABASE_URL ?? '').trim();
+05:09:26 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\admin.ts
+05:09:26 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\admin.ts: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\admin.ts, lines 1-355 1: /** 2: * Admin API Worker routes. 3: * 4: * Every request is authorised on the server before touching da
+05:09:51 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0001_init.sql
+05:09:51 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0001_init.sql: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0001_init.sql, lines 90-399 90: 91: -- ---------------------------------------------------------------- profiles 92: c
+05:10:06 start execute
+05:10:06 done  execute: tools["craft-anything"].assets_image_generate :: Make a picture with fal.ai (Nano Banana Pro) and save it as a PNG inside app/: a texture, a sky or background, an icon, a title screen or concept art.
+05:10:41 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0001_init.sql
+05:10:41 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0001_init.sql: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\supabase\migrations\0001_init.sql, lines 399-631 399: -- profiles 400: drop policy if exists "profiles readable" on public.profiles; 401: c
+05:11:02 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\room.ts
+05:11:02 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\room.ts: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\room.ts, lines 280-409 280: if (this.attachment(ws)?.joined) this.send(ws, { t: 'roundEnd', result: event.result }); 281
+05:11:17 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\README.md
+05:11:17 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\README.md: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\README.md, lines 1-134 1: # MIMO DRAW 2: 3: A multilingual multiplayer drawing and guessing game - draw a secret word, watch the guesses f
+05:11:17 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md
+05:11:17 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md, lines 1-61 1: # Supabase connection - MIMO DRAW 2: 3: The MIMO DRAW frontend is connected to the dedicated Su
+05:11:55 said  I have the full picture now. The app is already pointed at the given Supabase project; the remaining gaps are unapplied migrations and untestable signed-in flows. I'll extend the live check to cover every column the app and the Cloudflare Worker use, plus optional signed-in and service-role verification, then update the docs.
+05:11:55 start execute
+05:11:55 done  execute: Error: Invalid arguments for tool "craft-anything_core_plan_update": - steps[0].title: Missing key - steps[1].title: Missing key - steps[2].title: Missing key - steps[3].title: Missing key Expected i
+05:11:58 start execute
+05:11:58 done  execute: {"result":{"brief":{"constraints":["Clean room: the reference capture only contains a Cloudflare block page; no gartic.io code or assets may be read.","Original MIMO DRAW identity, no copied branding
+05:12:05 said  The project memory confirms the root route intentionally reproduces the only captured page (a Cloudflare block screen), while the real MIMO app lives at `#/home` — so I'll leave the root page alone. Now extending the live check.
+05:12:05 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs
+05:12:05 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs: Edited app/scripts/supabase-check.mjs (1 replacement)
+05:12:26 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs
+05:12:26 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs: Edited app/scripts/supabase-check.mjs (1 replacement)
+05:12:31 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs
+05:12:31 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs: Edited app/scripts/supabase-check.mjs (1 replacement)
+05:12:44 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs
+05:12:44 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs: Edited app/scripts/supabase-check.mjs (1 replacement)
+05:12:49 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\.env.example
+05:12:49 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\.env.example: Edited app/.env.example (1 replacement)
+05:12:55 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\.env.example
+05:12:55 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\.env.example: Edited app/.env.example (1 replacement)
+05:13:05 start shell
+05:13:05 done  shell: > mimo-draw@1.0.0 check:supabase > node scripts/supabase-check.mjs MIMO DRAW - Supabase integration check Project: iffjfkopavklhjianjkd.supabase.co PASS profiles - identity columns
+05:13:12 start shell
+05:13:12 done  shell: SUPABASE_SERVICE_ROLE_KEY is not set no dev.vars no test email
+05:13:22 said  The extended live check now covers every column the app, admin API and Worker use: 35 passed, 4 failed, 7 skipped. The 4 failures are exactly the unapplied-migration issues. Updating the docs with these results and the turnkey verification steps.
+05:13:22 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md
+05:13:22 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md: Edited app/docs/SUPABASE_CONNECTION.md (1 replacement)
+05:13:27 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md
+05:13:27 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md: Edited app/docs/SUPABASE_CONNECTION.md (1 replacement)
+05:13:33 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md
+05:13:33 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md: Edited app/PROJECT_PROGRESS.md (1 replacement)
+05:13:37 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md
+05:13:37 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md: Edited app/PROJECT_PROGRESS.md (1 replacement)
+05:13:42 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\TODO.md
+05:13:42 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\TODO.md: Edited app/TODO.md (1 replacement)
+05:13:48 start shell
+05:13:48 done  shell: syntax ok PROJECT_PROGRESS.md:81:- Added `npm run check:supabase` (`scripts/supabase-check.mjs`): it builds the real browser client and runs the app's read queries against the live project without wr
+05:14:10 start shell
+05:14:10 done  shell: > mimo-draw@1.0.0 test > vitest run RUN v3.2.7 C:/Users/hp/Documents/Craft Anything/gartic-io/app ✓ server/lobby.test.ts (3 tests) 11ms ✓ src/config.test.ts (3 tests) 10ms ✓ src/game
+05:14:14 start shell
+05:14:14 done  shell: > mimo-draw@1.0.0 build > tsc -b && vite build vite v6.4.6 building for production... transforming... ✓ 102 modules transformed. rendering chunks... computing gzip size... dist/index.html
+05:14:17 stage The builder is checking its work against the original…
+05:14:17 stage Checking its work (1 of 1): web-visual…
+05:14:17 note  Preview at http://127.0.0.1:57618/
+05:14:17 start web site open
+05:14:20 done  web site open (2 s)
+05:14:20 start web site capture
+05:14:24 done  web site capture (4 s)
+05:14:24 start web pixels compare
+05:14:24 done  web pixels compare
+05:14:24 start web pixels compare
+05:14:24 done  web pixels compare
+05:14:24 start web pixels compare
+05:14:24 done  web pixels compare
+05:14:24 stage The builder checked its work: about 95% like the original, 3 of 3 claims hold.
+05:14:25 start execute
+05:14:25 done  execute: {"result":{"project":"C:\\Users\\hp\\Documents\\Craft Anything\\gartic-io","report":"web-visual: passed, 95% alike (needs 90%) — 1440 px: 99% alike (layout 100%, detail 97%; page height 1021 vs 1021 p
+05:14:30 start execute
+05:14:30 done  execute: {"result":{"items":[{"domain":"supabase","evidence_against":[],"evidence_for":[],"id":"unk_2bdbd22e6498b630","probes":["Apply migration 0002.","Deploy the Worker with the service-role secret (or call
+05:14:39 start execute
+05:14:39 done  execute: Error: Invalid arguments for tool "craft-anything_core_unknown_edit": - unknown_id: Missing key Expected input: { based_on_revision: number; evidence_against?: Array<string> | null; evidence_for?: Ar
+05:14:43 start execute
+05:14:43 done  execute: {"a":{"domain":"supabase","evidence_against":[],"evidence_for":[],"id":"unk_9a5b25d7b82c6e7a","probes":["Apply migrations 0002, 0003 and 0004 in the Supabase SQL editor.","Create and confirm a test ac
+05:14:53 start shell
+05:14:53 done  shell: JWKS keys: ES256/EC
+05:14:58 start read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\auth.ts
+05:14:58 done  read: C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\auth.ts: Read file C:\Users\hp\Documents\Craft Anything\gartic-io\app\server\auth.ts, lines 160-238 160: const payload = decodeJson<JwtPayload>(parts[1]); 161: if (!header?.alg || !payload) { 162: retu
+05:14:59 start shell
+05:14:59 done  shell: no-header JWKS ok: ES256
+05:15:05 said  The Worker verifies Supabase sign-in tokens through the project's JWKS endpoint; that endpoint answers with an ES256 key, which the Worker supports. I'll add that to the live check too.
+05:15:05 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs
+05:15:05 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\scripts\supabase-check.mjs: Edited app/scripts/supabase-check.mjs (1 replacement)
+05:15:15 start shell
+05:15:15 done  shell: PASS auth JWKS endpoint - Worker JWT verification 1 signing key(s): ES256/EC 36 passed, 4 failed, 7 skipped.
+05:15:20 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md
+05:15:20 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md: Edited app/PROJECT_PROGRESS.md (1 replacement)
+05:15:20 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md
+05:15:20 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md: Edited app/docs/SUPABASE_CONNECTION.md (1 replacement)
+05:15:20 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md
+05:15:20 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\docs\SUPABASE_CONNECTION.md: Edited app/docs/SUPABASE_CONNECTION.md (1 replacement)
+05:15:20 start edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md
+05:15:20 done  edit: C:\Users\hp\Documents\Craft Anything\gartic-io\app\PROJECT_PROGRESS.md: Edited app/PROJECT_PROGRESS.md (1 replacement)
+05:15:29 start execute
+05:15:29 done  execute: Error: Invalid arguments for tool "craft-anything_core_handoff_write": - text: Missing key Expected input: { text: string } Arguments provided: { "note": "State: MIMO DRAW in app/ is connected to
+05:15:36 start execute
+05:15:36 done  execute: {"result":{"revision":14}}

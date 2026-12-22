@@ -10,7 +10,7 @@
   "status": "ready",
   "note": "Ready: about 95% like the original, 3 of 3 claims hold. 2 questions about the original are still open.",
   "created_ms": 1797878713703,
-  "updated_ms": 1797913741857,
+  "updated_ms": 1797916554922,
   "checks": [
     {
       "round": 1,
@@ -146,13 +146,40 @@
           "passed": true
         }
       ]
+    },
+    {
+      "round": 6,
+      "check": "web-visual",
+      "passed": true,
+      "similarity": 95.38721072158832,
+      "note": "1440 px: 99% alike (layout 100%, detail 97%; page height 1021 vs 1021 px); 768 px: 98% alike (layout 99%, detail 97%; page height 900 vs 900 px); 390 px: 89% alike (layout 98%, detail 81%; page height 1065 vs 1064 px); text 100% alike; structure 71% alike",
+      "artifacts": [
+        "checks\\round-6\\screenshot-1440.png",
+        "checks\\round-6\\screenshot-768.png",
+        "checks\\round-6\\screenshot-390.png"
+      ],
+      "at_ms": 1797916554899,
+      "claims": [
+        {
+          "title": "The start page doesn't scroll sideways at 1440 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 768 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 390 px",
+          "passed": true
+        }
+      ]
     }
   ],
   "agent_session": null,
   "agent_session_by": "opencode",
   "capture_deep": false,
   "allowed_actions": [],
-  "last_reply": "I connected the app to your new Supabase project and tested it against the live database. The connection works: 22 checks passed, and the project answered every profile, friends, statistics, rankings, moderation, storage and sign-in query the app makes, except the match-history tables. Those 4 failures come from two things only you can apply in the Supabase dashboard: the match tables' security rules loop on each other (I wrote a migration that fixes it), and the match-results migration hasn't been applied yet. Your initial migration is in place, but three later ones still need to be run in the Supabase SQL editor.\n\nThe sign-in service is reachable with email sign-up enabled, though email confirmation is switched on. That means I couldn't test profile creation, avatar upload or friend requests with a real signed-in session, so those are reported as skipped rather than verified. The avatars storage bucket does exist, is publicly readable, and correctly refuses anonymous uploads.\n\nNothing was deployed and no data was changed. The production build passes, all 34 automated tests pass, and the visual check is unchanged at 95%. Once you've run the three migrations and confirmed a test account, ask me to re-run the connection check and I'll verify the remaining signed-in flows.",
+  "last_reply": "The workspace already contains a full MIMO DRAW build from earlier passes, connected to the same Supabase project. I'll verify the current state, run the real checks, and fix integration gaps.\n\nBuild and all 34 unit/integration tests pass. The live Supabase check reproduces the documented state: 22 passed, 4 failed, 4 skipped. Now I'll verify the actual live schema table by table and compare it with the migrations.\n\nI have the full picture now. The app is already pointed at the given Supabase project; the remaining gaps are unapplied migrations and untestable signed-in flows. I'll extend the live check to cover every column the app and the Cloudflare Worker use, plus optional signed-in and service-role verification, then update the docs.\n\nThe project memory confirms the root route intentionally reproduces the only captured page (a Cloudflare block screen), while the real MIMO app lives at `#/home` — so I'll leave the root page alone. Now extending the live check.\n\nThe extended live check now covers every column the app, admin API and Worker use: 35 passed, 4 failed, 7 skipped. The 4 failures are exactly the unapplied-migration issues. Updating the docs with these results and the turnkey verification steps.\n\n\n\nThe Worker verifies Supabase sign-in tokens through the project's JWKS endpoint; that endpoint answers with an ES256 key, which the Worker supports. I'll add that to the live check too.\n\nMIMO DRAW is now pointing at your Supabase project, and I checked every table, column and lookup the website and the Cloudflare room server use against the live database. The production build passes, all 34 automated tests pass, and 36 live database checks pass; four live checks still fail, all because three existing database updates have not been run in your Supabase project yet (they fix match history, add the server-side match-saving function, and close a friend-request loophole). Nothing was deployed and no data was changed. I could not test signing in, profile creation, avatar upload, friends or settings because email confirmation is on and there is no confirmed test account, and I had no server-only key to exercise match saving; the live check now accepts both whenever you can provide them. Next step: run the three database updates in Supabase and give me a confirmed test account, and I will finish the live verification.",
   "asset_budget_usd": 5.0,
   "generate_assets": false,
   "builder": "OpenCode",

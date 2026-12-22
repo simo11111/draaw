@@ -1,6 +1,6 @@
 {
   "id": "unk_9a5b25d7b82c6e7a",
-  "revision": 1,
+  "revision": 2,
   "question": "Do the authenticated Supabase flows (profile creation on sign-up, avatar upload, friends, settings, reports) work against the live project?",
   "severity": "high",
   "domain": "supabase",
@@ -11,5 +11,6 @@
     "Run the app signed in, or extend npm run check:supabase with TEST_EMAIL/TEST_PASSWORD."
   ],
   "evidence_for": [],
-  "evidence_against": []
+  "evidence_against": [],
+  "resolution": "Still unverified: email confirmation is ON and no confirmed test account exists. The live check now supports SUPABASE_TEST_EMAIL / SUPABASE_TEST_PASSWORD and will verify profile, settings and statistics rows, avatar upload, no-op writes, friends and rankings once they are provided. Migrations 0002-0004 are also still pending, and 0003 is needed before friendship writes are fully safe."
 }

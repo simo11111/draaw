@@ -5,7 +5,7 @@
 - [x] Create `app/.env` with the Supabase URL + publishable key (done 2026-12-22; the Worker URLs are still empty).
 - [ ] Run `supabase/migrations/0002_match_results.sql`, `0003_social_hardening.sql` and `0004_fix_match_rls.sql` in your Supabase project (`0001_init.sql` is already applied).
 - [ ] In Supabase Authentication -> URL configuration, set the site URL and redirect allow list.
-- [ ] Create an account in the app, confirm the email, then re-run `npm run check:supabase` to verify profile creation, avatar upload, friends and settings against a real session.
+- [ ] Create an account in the app, confirm the email, set `SUPABASE_TEST_EMAIL`/`SUPABASE_TEST_PASSWORD` in your shell, then re-run `npm run check:supabase` to verify profile creation, avatar upload, friends and settings against a real session. Add `SUPABASE_SERVICE_ROLE_KEY` for one command to verify the Worker's match function.
 - [ ] Deploy the Worker/Durable Objects: `npm run worker:deploy`.
 - [ ] Set Worker secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`).
 - [ ] Deploy the frontend to Cloudflare Pages.

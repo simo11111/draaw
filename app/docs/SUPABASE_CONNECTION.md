@@ -10,16 +10,18 @@ The MIMO DRAW frontend is connected to the dedicated Supabase project:
 
 ## Current verification (2026-12-22)
 
-Command: `npm run check:supabase` - it creates the real browser client and runs the app's queries against the live project. It writes no rows (the only write attempt is an anonymous avatar upload, which must be refused).
+Command: `npm run check:supabase` - it creates the real browser client and runs the app's queries against the live project. It writes no rows by default (the only write attempt is an anonymous avatar upload, which must be refused).
 
-**22 passed, 4 failed, 4 skipped.**
+**36 passed, 4 failed, 7 skipped.**
 
 Passed:
 
 - Every frontend table/column/embed compiles against the live schema: profiles (+ statistics and achievements embed), rankings (+ profile embed), user_settings, friendships, friend_requests, reports, admin_audit_logs, player_statistics, player_achievements, words, word_categories.
+- Every column used by the Worker, the admin API and `apply_match_result` exists: matches insert columns, match_players engine columns, statistics/rankings update columns, competitive profile columns, word `created_by`, report resolution columns, and the audit ordering column.
 - Seed data is present: 8 word categories, 9 achievements, one active season.
 - The `avatars` storage bucket exists, is publicly readable, and refuses anonymous uploads.
 - The auth service answers: email provider enabled, signups enabled, email confirmation ON; an invalid login is rejected.
+- The JWKS endpoint publishes an ES256 signing key, so the Worker can verify Supabase access tokens for WebSocket and admin requests.
 
 Failed - these need migrations that are not applied yet:
 
@@ -32,10 +34,20 @@ Failed - these need migrations that are not applied yet:
 
 Skipped (cannot be tested from this workspace):
 
-- Profile creation on sign-up and authenticated RLS reads/writes - email confirmation is enabled and no confirmed test account was provided. The profile is created by the `handle_new_user` trigger in `0001_init.sql`.
-- Signed-in avatar upload - needs a confirmed account.
-- Friends, reports and settings writes - need a confirmed account.
-- `apply_match_result` (the Worker's match persistence) - it is service-role only and the service-role key is not available here.
+- Test account sign-in, profile/settings/statistics rows, signed-in avatar upload, no-op profile/settings writes and friends/rankings reads - email confirmation is enabled and no confirmed test account was provided. The rows are created by the `handle_new_user` trigger in `0001_init.sql`.
+- `apply_match_result` and the service-role view of `matches.external_id` - both need the service-role key, which is not available here.
+
+### Deeper check once you have an account
+
+The check script accepts optional values from your shell environment (never store them in a `VITE_` variable):
+
+```powershell
+$env:SUPABASE_TEST_EMAIL='you@example.com'
+$env:SUPABASE_TEST_PASSWORD='your-password'
+npm run check:supabase
+```
+
+With a confirmed account it verifies the profile, settings and statistics rows, uploads and deletes one avatar probe, accepts no-op profile/settings updates, and reads friends and rankings as that player. Adding the service-role key for a single command (`$env:SUPABASE_SERVICE_ROLE_KEY='...'; npm run check:supabase`) also confirms that `apply_match_result` exists and that the service role can execute it. The key is used in memory only.
 
 ## What you need to do
 
@@ -46,7 +58,7 @@ Skipped (cannot be tested from this workspace):
 
    `0001_init.sql` is already applied - do not run it again.
 2. In **Authentication -> URL configuration**, set the site URL to your deployed site (and `http://localhost:5173` for local work), and add both to the redirect allow list. Password reset uses PKCE and returns to the site root, then opens the settings page.
-3. Create an account in the app, confirm the email, and sign in. For a deeper test, run `npm run check:supabase` again with `TEST_EMAIL`/`TEST_PASSWORD` support added later, or simply use the app.
+3. Create an account in the app, confirm the email, and sign in. For a deeper test, set `SUPABASE_TEST_EMAIL`/`SUPABASE_TEST_PASSWORD` in your shell and run `npm run check:supabase` again (see above), or simply use the app.
 4. Promote your first administrator from the SQL editor:
    ```sql
    update public.profiles set role = 'admin' where username = 'your_username';

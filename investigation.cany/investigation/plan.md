@@ -1,8 +1,6 @@
 # Plan
 
-1. [done] Connect the app to the Supabase project — The person supplied the project URL and publishable key.
-2. [done] Verify the live database schema against every app query — Found the matches RLS recursion and the missing 0002 migration.
-3. [done] Add a migration that fixes the matches RLS recursion — The live policy breaks match history reads; 0004 is written and awaits the owner applying it.
-4. [done] Add an automated live integration check — npm run check:supabase re-tests the connection any time.
-5. [done] Run the build, type check, unit tests and live check — Build passes, 34 tests pass, live check reports 22 pass / 4 fail / 4 skip.
-6. [done] Document the connection status and remaining gaps — docs/SUPABASE_CONNECTION.md plus progress and TODO updates.
+1. [done] Extend the live Supabase check to cover every table and column the app and Worker use — 36 live checks pass; only the two known migration gaps fail
+2. [done] Add optional signed-in checks (profile, settings, statistics, avatar upload) and a service-role probe for the match function — implemented; they run as soon as test credentials are provided
+3. [done] Update the environment template and connection documentation with the real project values — .env.example, SUPABASE_CONNECTION.md, TODO and PROJECT_PROGRESS now carry the verified state
+4. [done] Run the build, the test suite and the live check, then record the remaining integration errors — build passes, 34/34 tests pass, live check 36 passed / 4 failed / 7 skipped
