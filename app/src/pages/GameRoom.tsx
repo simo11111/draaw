@@ -595,7 +595,7 @@ export function GameRoom({ code }: { code: string }) {
   if (room.phase === 'lobby') {
     return (
       <div>
-        <RoomTopBar room={room} session={session} onShare={share} />
+        <RoomTopBar room={room} onShare={share} />
         <RoomLobby room={room} session={session} />
       </div>
     );
@@ -770,7 +770,7 @@ export function GameRoom({ code }: { code: string }) {
   );
 }
 
-function RoomTopBar({ room, session, onShare }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onShare: () => void }) {
+function RoomTopBar({ room, onShare }: { room: RoomView; onShare: () => void }) {
   const { tr } = useApp();
   return (
     <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
