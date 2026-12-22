@@ -134,7 +134,7 @@ function ChatPanel({ room, mode, myId, onGuess, onChat, onReaction }: {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> chat</span>
-        <span className="text-[9px] text-muted/60">{mode === 'practice' ? 'practice' : 'live'}</span>
+        <span className="text-[9px] text-muted/60">{'live'}</span>
       </div>
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
         {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? 'Chat with your guessers while you draw.' : 'Be the first to guess!') : 'Say hi to the room.'}</p>}
@@ -321,12 +321,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
               )}
             </div>
             {room.players.length < 2 && <p className="mt-2 text-center text-[10px] text-muted">At least 2 players are needed to start.</p>}
-            {session.mode === 'practice' && (
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-gold/25 bg-gold/5 px-3 py-2 text-[10px] leading-relaxed text-gold/90">
-                <Icon name="bot" size={12} className="mt-0.5 shrink-0" />
-                Practice room: the other players are MIMO computer bots. Connect a room server for real multiplayer.
-              </div>
-            )}
+            
             <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
               {[
                 ['Rounds', room.settings.rounds],
@@ -592,19 +587,18 @@ export function GameRoom({ code }: { code: string }) {
                 <p className="mt-2 text-[11px] text-muted">Close the other tab or window, then try again. Reconnecting with the same saved session is automatic.</p>
               )}
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Button variant="secondary" icon="play" onClick={session.switchToPractice}>Practice instead</Button>
+                
                 <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
               </div>
             </>
           ) : session.status === 'open' || session.status === 'connecting' || session.status === 'reconnecting' ? (
             <>
               <LoadingMark label="Connecting to the room" />
-              <p className="mt-2 max-w-sm text-xs text-muted">Trying {code}. If your room server isn’t running yet, you can practise locally instead.</p>
-              <Button className="mt-4" variant="secondary" icon="play" onClick={session.switchToPractice}>Practice instead</Button>
+              <p className="mt-2 max-w-sm text-xs text-muted">Connecting to the live room. Please wait while the server confirms your player session.</p>
             </>
           ) : (
             <>
-              <EmptyState icon="alert" title="Room not available" text="The connection closed before the room answered. Check the room code or start a practice room." action={<Button icon="play" onClick={session.switchToPractice}>Start practice</Button>} />
+              <EmptyState icon="alert" title="Room unavailable" text="The live server could not confirm this room. Check your connection or return to the lobby and try again." />
               <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
             </>
           )}
@@ -795,8 +789,8 @@ export function GameRoom({ code }: { code: string }) {
 
 function RoomTopBar({ room, session, onShare }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onShare: () => void }) {
   const { tr } = useApp();
-  const statusTone = session.mode === 'practice' ? 'gold' : session.status === 'open' ? 'success' : session.status === 'reconnecting' ? 'danger' : 'neutral';
-  const statusLabel = session.mode === 'practice' ? 'Practice' : session.status === 'open' ? 'Live' : session.status === 'reconnecting' ? 'Reconnecting' : session.status === 'connecting' ? 'Connecting' : 'Offline';
+  const statusTone = session.status === 'open' ? 'success' : session.status === 'reconnecting' || session.status === 'error' ? 'danger' : 'neutral';
+  const statusLabel = session.status === 'open' ? 'Live' : session.status === 'reconnecting' ? 'Reconnecting' : session.status === 'connecting' ? 'Connecting' : 'Offline';
   return (
     <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-3 px-3 sm:px-4">
