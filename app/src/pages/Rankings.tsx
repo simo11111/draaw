@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, RankEmblem, Select } from '../components/ui';
-import { LADDER, type LadderPlayer } from '../data/demo';
+import type { LadderPlayer } from '../data/demo';
 import { flagEmoji } from '../lib/format';
 import { isSupabaseConfigured } from '../config';
 import { fetchLeaderboard, type LadderRow } from '../lib/supabase';
