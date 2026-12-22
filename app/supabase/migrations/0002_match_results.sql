@@ -136,7 +136,7 @@ begin
 
     select country into v_country from public.profiles where id = v_user;
 
-    foreach v_period in array['global', 'weekly', 'monthly', 'season']
+    for v_period in select unnest(array['global', 'weekly', 'monthly', 'season'])
     loop
       insert into public.rankings (season_id, user_id, period, points, wins, country, updated_at)
       values (v_season, v_user, v_period, v_score, case when v_win then 1 else 0 end, v_country, now())
@@ -186,7 +186,7 @@ begin
   end loop;
 
   -- Recompute ladder positions after this match.
-  foreach v_period in array['global', 'weekly', 'monthly', 'season']
+  for v_period in select unnest(array['global', 'weekly', 'monthly', 'season'])
   loop
     update public.rankings r
     set previous_rank = r.rank,
