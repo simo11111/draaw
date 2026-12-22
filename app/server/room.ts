@@ -616,6 +616,11 @@ export class RoomDO {
       }
       const engine = this.engine;
       if (!engine) return;
+      const connectedPlayers = [...engine.players.values()].filter((player) => player.connected).length;
+      if (connectedPlayers === 0) {
+        await this.syncLobby(true);
+        return;
+      }
       const host = engine.players.get(engine.hostId);
       await stub.fetch('https://lobby/register', {
         method: 'POST',
@@ -626,7 +631,7 @@ export class RoomDO {
           host: host?.name ?? 'Host',
           hostAvatar: host?.avatar ?? 'fox',
           language: engine.settings.language,
-          players: engine.players.size,
+          players: connectedPlayers,
           maxPlayers: engine.settings.maxPlayers,
           rounds: engine.settings.rounds,
           roundSeconds: engine.settings.roundSeconds,
