@@ -739,7 +739,7 @@ export function GameRoom({ code }: { code: string }) {
 
         <aside className="hidden min-h-0 flex-col gap-3 lg:flex">
           <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />
+            <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />
           </Card>
           <Card className="flex max-h-[42vh] min-h-0 flex-col overflow-hidden">
             {playersPanel}
