@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Select, Toggle } from '../components/ui';
+import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Progress, Segmented, Select, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
 import { isSupabaseConfigured } from '../config';
 import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset, signOutCloud } from '../lib/supabase';
@@ -44,7 +44,7 @@ function AccountConnection() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { profile, tr, cloudUser, updateProfile, toast } = useApp();
+  const { profile, cloudUser, updateProfile, toast } = useApp();
   const [username, setUsername] = useState(profile.username);
 
   if (!supabase) {
