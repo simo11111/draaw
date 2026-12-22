@@ -45,6 +45,14 @@ export default {
       return withCors(await handleAdmin(request, env));
     }
 
+    if (url.pathname === '/lobby/ws') {
+      if (!env.LOBBY) {
+        return withCors(new Response(JSON.stringify({ error: 'lobby_unavailable' }), { status: 503, headers: { 'content-type': 'application/json' } }));
+      }
+      const stub = env.LOBBY.get(env.LOBBY.idFromName('global'));
+      return stub.fetch(request);
+    }
+
     if (url.pathname === '/lobby/rooms' || url.pathname === '/lobby/rooms/') {
       if (request.method !== 'GET') {
         return withCors(new Response(JSON.stringify({ error: 'method_not_allowed' }), { status: 405, headers: { 'content-type': 'application/json' } }));

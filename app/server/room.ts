@@ -466,6 +466,9 @@ export class RoomDO {
       case 'choose':
         events = engine.chooseWord(att.playerId, String(message.word ?? '').slice(0, 40));
         break;
+      case 'skip':
+        events = engine.skipTurn(att.playerId);
+        break;
       case 'guess':
         events = engine.guess(att.playerId, String(message.text ?? '').slice(0, 120));
         break;

@@ -352,6 +352,18 @@ export class RoomEngine {
     return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }, ...this.state()];
   }
 
+  /**
+   * The drawer gives up during the drawing phase. The turn ends cleanly for
+   * everybody with a system message, exactly like running out of time, but
+   * without a drawer bonus.
+   */
+  skipTurn(playerId: string, now = Date.now()): EngineEvent[] {
+    if (this.phase !== 'drawing' || playerId !== this.drawerId) return [];
+    const drawer = this.players.get(playerId);
+    this.system(`${drawer?.name ?? 'The drawer'} skipped the turn`, 'system');
+    return this.endRound(now, 'skipped');
+  }
+
   private timeRatio(now: number): number {
     if (!this.deadline) return 0;
     return Math.max(0, Math.min(1, (this.deadline - now) / (this.settings.roundSeconds * 1000)));
@@ -367,11 +379,10 @@ export class RoomEngine {
     const answer = normalizeAnswer(this.word);
     const attempt = normalizeAnswer(clean);
     if (attempt === answer) {
-      const ratio = this.timeRatio(now);
-      const base = Math.round(60 + 140 * ratio);
-      const orderBonus = Math.max(0, 30 - this.guessOrder * 8);
-      const points = base + orderBonus;
+      // Order-based scoring: the first correct guesser gets 10, the next 9,
+      // down to 1 for the tenth, and everyone after that still gets 1.
       this.guessOrder++;
+      const points = Math.max(1, 11 - this.guessOrder);
       player.guessed = true;
       player.score += points;
       player.roundPoints += points;
@@ -433,7 +444,9 @@ export class RoomEngine {
       .filter((p) => p.guessed && p.roundPoints > 0)
       .sort((a, b) => b.roundPoints - a.roundPoints)
       .map((p, index) => ({ playerId: p.id, name: p.name, points: p.roundPoints, order: index + 1 }));
-    const drawerPoints = guesses.length * 25 + (reason === 'all-guessed' ? 20 : 0);
+    // A skipped turn earns the drawer nothing; otherwise the drawer is paid
+    // for every successful guess plus a small bonus for a fully solved round.
+    const drawerPoints = reason === 'skipped' ? 0 : guesses.length * 25 + (reason === 'all-guessed' ? 20 : 0);
     if (drawer) {
       drawer.score += drawerPoints;
       drawer.roundPoints = drawerPoints;
@@ -527,8 +540,11 @@ export class RoomEngine {
       if (left !== this.timeLeft) {
         this.timeLeft = left;
         if (left <= 0) {
-          const auto = this.wordChoices[0];
-          if (auto) return this.chooseWord(this.drawerId ?? '', auto, now);
+          // Nobody is forced to draw: a drawer who does not pick a word in
+          // time is skipped and the turn passes to the next player.
+          const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
+          this.system(`${drawer?.name ?? 'The drawer'} did not choose a word in time`, 'system');
+          return this.nextTurn(now);
         }
         return this.state();
       }

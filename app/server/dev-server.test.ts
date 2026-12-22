@@ -152,7 +152,7 @@ describe('multiplayer room over WebSockets', () => {
     const a = await TestClient.connect(server.port, 'FULL01');
     const b = await TestClient.connect(server.port, 'FULL01');
 
-    a.send({ t: 'join', code: 'FULL01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Full match', pointsGoal: 200, roundSeconds: 30, language: 'en', maxPlayers: 8 } });
+    a.send({ t: 'join', code: 'FULL01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Full match', pointsGoal: 50, roundSeconds: 30, language: 'en', maxPlayers: 8 } });
     await a.waitFor((m) => m.t === 'welcome');
     b.send({ t: 'join', code: 'FULL01', playerId: 'player_B', name: 'Bob', avatar: 'owl' });
     await b.waitFor((m) => m.t === 'welcome');
@@ -250,6 +250,74 @@ describe('multiplayer room over WebSockets', () => {
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     expect(server.roomCodes()).not.toContain(code);
+  }, 10_000);
+
+  it('lets the drawer skip a turn for everyone', async () => {
+    const code = 'SKIP01';
+    const a = await TestClient.connect(server.port, code);
+    const b = await TestClient.connect(server.port, code);
+    a.send({ t: 'join', code, playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Skip room', pointsGoal: 300, roundSeconds: 60, language: 'en', maxPlayers: 8 } });
+    await a.waitFor((m) => m.t === 'welcome');
+    b.send({ t: 'join', code, playerId: 'player_B', name: 'Bob', avatar: 'owl' });
+    await b.waitFor((m) => m.t === 'welcome');
+
+    a.send({ t: 'start' });
+    const choosingA = await a.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing');
+    const choosingB = await b.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing');
+    if (choosingA.t !== 'state' || choosingB.t !== 'state') throw new Error('expected choosing state');
+    const drawerIsA = choosingA.room.drawerId === 'player_A';
+    const drawer = drawerIsA ? a : b;
+    const word = (drawerIsA ? choosingA : choosingB).room.wordChoices?.[0];
+    drawer.send({ t: 'choose', word });
+    await drawer.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing');
+
+    drawer.send({ t: 'skip' });
+    const endedA = await a.waitFor((m) => m.t === 'roundEnd');
+    const endedB = await b.waitFor((m) => m.t === 'roundEnd');
+    if (endedA.t !== 'roundEnd' || endedB.t !== 'roundEnd') throw new Error('expected roundEnd');
+    expect(endedA.result.reason).toBe('skipped');
+    expect(endedB.result.reason).toBe('skipped');
+
+    a.close();
+    b.close();
+  }, 15_000);
+
+  it('removes a closed room from every lobby viewer immediately', async () => {
+    interface LobbyFrame { t?: string; rooms?: { code: string }[] }
+    const frames: LobbyFrame[] = [];
+    const lobby = new WebSocket(`ws://127.0.0.1:${server.port}/lobby/ws`);
+    lobby.on('message', (data) => {
+      try {
+        frames.push(JSON.parse(data.toString()) as LobbyFrame);
+      } catch {
+        /* ignore */
+      }
+    });
+    await new Promise<void>((resolve, reject) => {
+      lobby.once('open', () => resolve());
+      lobby.once('error', reject);
+    });
+
+    const code = 'LOBBY1';
+    const a = await TestClient.connect(server.port, code);
+    a.send({ t: 'join', code, playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Lobby room', maxPlayers: 8 } });
+    await a.waitFor((m) => m.t === 'welcome');
+
+    const waitForRoom = async (present: boolean) => {
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline) {
+        const latest = frames[frames.length - 1];
+        const has = Boolean(latest?.rooms?.some((room) => room.code === code));
+        if (has === present) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error(`room never ${present ? 'appeared in' : 'disappeared from'} the lobby feed`);
+    };
+
+    await waitForRoom(true);
+    a.send({ t: 'leave' });
+    await waitForRoom(false);
+    lobby.close();
   }, 10_000);
 
   it('keeps a password room closed to the wrong password', async () => {

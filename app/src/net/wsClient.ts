@@ -177,6 +177,7 @@ export class RoomSocket {
   start(): void { this.raw({ t: 'start' }); }
   again(): void { this.raw({ t: 'again' }); }
   choose(word: string): void { this.raw({ t: 'choose', word }); }
+  skip(): void { this.raw({ t: 'skip' }); }
   sendStroke(event: StrokeEvent): void { this.raw({ t: 'stroke', event }); }
   guess(text: string): void { this.raw({ t: 'guess', text }); }
   chat(text: string): void { this.raw({ t: 'chat', text }); }

@@ -67,6 +67,37 @@ function send(ws: WebSocket, message: ServerMessage): void {
 export async function startRoomServer(port = 8787): Promise<RoomServer> {
   const wss = new WebSocketServer({ port });
   const rooms = new Map<string, Room>();
+  const lobbyClients = new Set<WebSocket>();
+
+  const roomSummaries = () =>
+    [...rooms.values()]
+      .filter((room) => room.engine && [...room.engine.players.values()].some((player) => player.connected))
+      .map((room) => {
+        const engine = room.engine;
+        const host = engine.players.get(engine.hostId);
+        return {
+          code: room.code,
+          name: engine.settings.name,
+          host: host?.name ?? 'Host',
+          hostAvatar: host?.avatar ?? 'fox',
+          language: engine.settings.language,
+          players: [...engine.players.values()].filter((player) => player.connected).length,
+          maxPlayers: engine.settings.maxPlayers,
+          pointsGoal: engine.settings.pointsGoal,
+          roundSeconds: engine.settings.roundSeconds,
+          tags: engine.settings.categories,
+          hasPassword: Boolean(engine.settings.password),
+          phase: engine.phase,
+        };
+      });
+
+  /** Pushes the current directory to every lobby viewer (same shape as the Worker). */
+  const broadcastLobby = () => {
+    const payload = JSON.stringify({ t: 'rooms', rooms: roomSummaries() });
+    for (const client of lobbyClients) {
+      if (client.readyState === WebSocket.OPEN) client.send(payload);
+    }
+  };
 
   const broadcastState = (room: Room) => {
     for (const peer of room.peers) {
@@ -107,6 +138,15 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
 
   wss.on('connection', (ws, request) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
+    if (url.pathname === '/lobby/ws') {
+      lobbyClients.add(ws);
+      ws.send(JSON.stringify({ t: 'rooms', rooms: roomSummaries() }));
+      ws.on('close', () => lobbyClients.delete(ws));
+      ws.on('message', (data) => {
+        if (data.toString() === 'ping' && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'pong' }));
+      });
+      return;
+    }
     const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{3,12})\/?$/);
     if (!match) {
       ws.close(1008, 'room code required');
@@ -190,6 +230,7 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         send(ws, { t: 'welcome', playerId, reconnectToken: newToken, room: engine.snapshot(playerId), sync: true });
         broadcastState(room);
         ensureTimer(room);
+        broadcastLobby();
         return;
       }
 
@@ -208,6 +249,7 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         case 'start': events = engine.startGame(peer.playerId); break;
         case 'again': events = engine.playAgain(peer.playerId); break;
         case 'choose': events = engine.chooseWord(peer.playerId, String(message.word ?? '')); break;
+        case 'skip': events = engine.skipTurn(peer.playerId); break;
         case 'guess': events = engine.guess(peer.playerId, String(message.text ?? '')); break;
         case 'chat': events = engine.chat(peer.playerId, String(message.text ?? '')); break;
         case 'reaction': events = engine.reaction(peer.playerId, String(message.emoji ?? '')); break;
@@ -235,6 +277,7 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         default: break;
       }
       dispatch(room, events);
+      if (events.length) broadcastLobby();
     });
 
     ws.on('close', () => {
@@ -246,7 +289,10 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
       if (room.peers.size === 0) {
         stopTimer(room);
         const drop = () => {
-          if (room.peers.size === 0) rooms.delete(code);
+          if (room.peers.size === 0) {
+            rooms.delete(code);
+            broadcastLobby();
+          }
         };
         if (!room.engine || room.engine.players.size === 0) {
           drop();
@@ -257,6 +303,7 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
           room.cleanup.unref?.();
         }
       }
+      broadcastLobby();
     });
   });
 

@@ -91,7 +91,7 @@ export interface RoundResult {
   drawerName: string;
   drawerPoints: number;
   guesses: GuessResult[];
-  reason: 'all-guessed' | 'time' | 'drawer-left';
+  reason: 'all-guessed' | 'time' | 'drawer-left' | 'skipped';
 }
 
 export interface PlayerView {
@@ -151,6 +151,7 @@ export type ClientMessage =
   | { t: 'start'; msgId: string }
   | { t: 'again'; msgId: string }
   | { t: 'choose'; word: string; msgId: string }
+  | { t: 'skip'; msgId: string }
   | { t: 'stroke'; event: StrokeEvent; msgId: string }
   | { t: 'guess'; text: string; msgId: string }
   | { t: 'chat'; text: string; msgId: string }

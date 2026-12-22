@@ -56,6 +56,15 @@ With a confirmed account it verifies the profile, settings and statistics rows, 
 
 SQL migrations `0001`-`0004` are applied to the live project - do not re-run them. `0005_room_invites.sql` still needs to be applied once in the SQL editor; it is safe to run on its own (it creates one table and its policies).
 
+After running `0005`, verify the policies and the Realtime publication in the SQL editor:
+
+```sql
+select policyname, cmd from pg_policies where schemaname = 'public' and tablename = 'room_invites';
+select * from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'room_invites';
+```
+
+The first query should list four policies (select, insert, update, delete) and the second one row. `npm run check:supabase` then reports `room_invites` as passing instead of the only failure.
+
 ## Notes
 
 - `0002` also adds `friend_requests` and `friendships` to the Realtime publication, so friend updates only arrive live after it is applied. `0005` adds `room_invites` for live invitations.

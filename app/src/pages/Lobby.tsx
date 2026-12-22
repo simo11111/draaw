@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Icon, LevelBadge, Progress } from '../components/ui';
@@ -32,6 +32,22 @@ const LANG_FILTERS = [
 
 const THEME_FILTERS = ['all', 'animals', 'food', 'culture', 'places', 'sports', 'objects', 'nature'];
 
+function toDemoRoom(room: LiveRoom): DemoRoom {
+  return {
+    code: room.code,
+    name: room.name,
+    host: room.host,
+    hostAvatar: room.hostAvatar,
+    language: room.language,
+    players: room.players,
+    maxPlayers: room.maxPlayers,
+    pointsGoal: room.pointsGoal,
+    roundSeconds: room.roundSeconds,
+    tags: room.tags ?? [],
+    private: room.hasPassword,
+  };
+}
+
 export function Lobby() {
   const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
   const [langFilter, setLangFilter] = useState('all');
@@ -41,31 +57,67 @@ export function Lobby() {
   const [liveRooms, setLiveRooms] = useState<DemoRoom[] | null>(null);
   const [topPlayers, setTopPlayers] = useState(() => (isSupabaseConfigured ? [] : LADDER.slice(0, 3)));
 
+  // The room directory is pushed over a WebSocket, so a room that closes
+  // disappears from every browser immediately instead of after a poll.
+  const lobbyLiveRef = useRef(false);
+  useEffect(() => {
+    const base = config.websocketUrl?.replace(/\/+$/, '');
+    if (!base) return;
+    let closed = false;
+    let socket: WebSocket | null = null;
+    let retry: number | null = null;
+    const ping = window.setInterval(() => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send('ping');
+    }, 25_000);
+    const connect = () => {
+      if (closed) return;
+      try {
+        socket = new WebSocket(`${base}/lobby/ws`);
+      } catch {
+        return;
+      }
+      socket.onopen = () => {
+        lobbyLiveRef.current = true;
+      };
+      socket.onmessage = (event) => {
+        try {
+          const body = JSON.parse(String(event.data)) as { t?: string; rooms?: LiveRoom[] };
+          if (body.t === 'rooms' && Array.isArray(body.rooms)) {
+            setLiveRooms(body.rooms.filter((room) => room.players > 0).map(toDemoRoom));
+          }
+        } catch {
+          /* ignore malformed frames */
+        }
+      };
+      socket.onclose = () => {
+        lobbyLiveRef.current = false;
+        if (!closed) retry = window.setTimeout(connect, 3000);
+      };
+      socket.onerror = () => socket?.close();
+    };
+    connect();
+    return () => {
+      closed = true;
+      lobbyLiveRef.current = false;
+      window.clearInterval(ping);
+      if (retry) window.clearTimeout(retry);
+      socket?.close();
+    };
+  }, []);
+
+  // Polling stays as a fallback for deployments without a WebSocket URL.
   useEffect(() => {
     const base = config.apiBaseUrl?.replace(/\/+$/, '');
     if (!base) return;
     let cancelled = false;
     const load = async () => {
+      if (lobbyLiveRef.current) return;
       try {
         const response = await fetch(`${base}/lobby/rooms`, { headers: { accept: 'application/json' } });
         if (!response.ok) return;
         const body = (await response.json()) as { rooms?: LiveRoom[] };
         if (!cancelled && Array.isArray(body.rooms)) {
-          setLiveRooms(
-            body.rooms.filter((room) => room.players > 0).map((room) => ({
-              code: room.code,
-              name: room.name,
-              host: room.host,
-              hostAvatar: room.hostAvatar,
-              language: room.language,
-              players: room.players,
-              maxPlayers: room.maxPlayers,
-              pointsGoal: room.pointsGoal,
-              roundSeconds: room.roundSeconds,
-              tags: room.tags,
-              private: room.hasPassword,
-            })),
-          );
+          setLiveRooms(body.rooms.filter((room) => room.players > 0).map(toDemoRoom));
         }
       } catch {
         /* keep the demo rooms until the server answers */

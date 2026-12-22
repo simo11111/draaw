@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../store';
 import { Button, Card, Icon, Input, Logo, LogoMark } from '../components/ui';
 import { DoodleScene } from '../components/Art';
-import { requestPasswordReset, signInWithEmail, signUpWithEmail } from '../lib/supabase';
+import { requestPasswordReset, signInWithEmail, signInWithOAuth, signUpWithEmail } from '../lib/supabase';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
 
 type Mode = 'signin' | 'signup' | 'reset';
@@ -44,6 +44,16 @@ export function Auth() {
     setMode(next);
     setMessage(null);
     setError(null);
+  };
+
+  const oauth = async (provider: 'google' | 'facebook') => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    const result = await signInWithOAuth(provider);
+    setBusy(false);
+    if (result.error) setError(friendlyAuthError(result.error));
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -212,6 +222,34 @@ export function Auth() {
                 )}
               </div>
             </form>
+
+            <div className="border-t border-line/60 px-5 py-4">
+              <div className="mb-3 flex items-center gap-2 text-[9px] uppercase tracking-[0.16em] text-muted">
+                <span className="h-px flex-1 bg-line" />
+                {tr('or continue with', 'ou continuer avec', 'أو تابع باستخدام')}
+                <span className="h-px flex-1 bg-line" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => void oauth('google')}
+                  disabled={busy}
+                  className="flex h-10 items-center justify-center gap-2 rounded-xl border border-line bg-ink-2/50 text-xs font-semibold text-cream transition hover:border-accent/40 hover:bg-ink-2 disabled:opacity-50"
+                >
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[11px] font-black text-[#4285F4]">G</span>
+                  Google
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void oauth('facebook')}
+                  disabled={busy}
+                  className="flex h-10 items-center justify-center gap-2 rounded-xl border border-line bg-ink-2/50 text-xs font-semibold text-cream transition hover:border-accent/40 hover:bg-ink-2 disabled:opacity-50"
+                >
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1877F2] text-[12px] font-black text-white">f</span>
+                  Facebook
+                </button>
+              </div>
+            </div>
 
             <div className="border-t border-line/60 px-5 py-4">
               <button

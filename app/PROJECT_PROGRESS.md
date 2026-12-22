@@ -118,15 +118,30 @@ Last updated: 2026-12-22
 - **Two independent browser clients** (isolated contexts) joined the same live room through the local WebSocket server: drawing synchronised to the watcher, a correct guess scored, the turn rotated, and the drawer reclaimed the same seat after a reload.
 - **Not verified**: applying `0005` to the live project and inviting between two real accounts needs the owner's Supabase credentials/two confirmed accounts. No Cloudflare deployment was possible here.
 
+## Phase 13 - Fixes and features round (this pass)
+
+- **Scoring**: a correct guess now scores by order - 10, 9, 8 ... 1 - and every guesser after the tenth gets 1 point (`max(1, 11 - order)`). The drawer bonus is unchanged. Engine tests cover the full 12-guesser sequence.
+- **Eraser**: eraser strokes are composited with `destination-out`, so they remove only the pixels under their own path. They never clear the canvas and never delete another player's stroke from the authoritative list; fills see the erased area as paper.
+- **Drawer toolbar**: a new turn (new drawer or new turn counter) resets the tool to the pen, the default colour and the default brush. Pen, bucket and eraser are explicit buttons with a strong active state, and picking a colour no longer silently switches away from the bucket.
+- **Word choice timeout**: if the drawer does not pick a word within the 12-second window, the turn is skipped to the next player with a system message instead of auto-picking a word.
+- **Skip**: the drawer can skip during the drawing phase (toolbar button). The turn ends cleanly for everyone with a system message, a `skipped` round result and no drawer bonus. Wired through the engine, both room servers, the socket client and the practice room.
+- **Country**: the profile picker now lists every ISO-3166 alpha-2 country and saves only valid uppercase codes. Invalid values are refused with a friendly message, an empty pick clears the field to `NULL`, and a database `profiles_country_check` error is translated instead of shown raw.
+- **Friends**: search results for an existing friend now offer Invite and Remove instead of a disabled "Add".
+- **Invites**: incoming invitations appear as a side notification everywhere in the app with Accept and Reject, on top of the Friends page card. A missing `room_invites` table now produces a clear "database update pending" message rather than a raw PostgREST error.
+- **Player actions**: clicking any other player opens their actions - Add friend / Invite / Remove friend once known, Report, and Kick for the room host.
+- **Login**: "Continue with Google" and "Continue with Facebook" buttons start a Supabase OAuth sign-in next to email/password (the providers must be enabled in the Supabase dashboard).
+- **Audio**: synthesized Web Audio effects for join, correct guess, wrong guess, round end, game end and the countdown warning, with a mute button in the room bar that uses the existing sound setting.
+- **Live room browser**: the lobby directory now has a WebSocket (`/lobby/ws`) in both the `LobbyDO` (hibernation API) and the local room server. It pushes the whole list on every register, update or unregister, so a closed room disappears from every client immediately; polling remains only as a fallback.
+
 ## Verification summary
 
 | Check | Result |
 | --- | --- |
 | TypeScript (frontend + server) | Pass |
 | Production build | Pass |
-| Test suite total (`npm test`) | 50/50 in 8 files |
-| Engine unit tests (including fill validation and persistence) | 18/18 |
-| WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match, empty-room cleanup) | 5/5 |
+| Test suite total (`npm test`) | 58/58 in 9 files |
+| Engine unit tests (including fill validation, persistence, order scoring, word-choice timeout and skip) | 21/21 |
+| WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match, skip, live lobby directory, empty-room cleanup) | 7/7 |
 | Room state / canvas clearing rules | 6/6 |
 | JWT verification tests | 7/7 |
 | Lobby directory tests | 3/3 |

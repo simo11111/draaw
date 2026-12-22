@@ -47,15 +47,19 @@ function makeStrokeId(): string {
   return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function strokeColor(stroke: Stroke): string {
-  return stroke.tool === 'eraser' ? '#ffffff' : stroke.color;
-}
-
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
   return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
 }
 
+/**
+ * `eraserMode` decides how an eraser stroke is painted:
+ * - `erase` (the visible canvas): destination-out, so only the pixels under
+ *   this stroke's own path are removed - never the whole canvas, and the
+ *   stroke list itself (other players' strokes included) stays untouched.
+ * - `paper` (the hidden raster used to compute fills): paint the paper white,
+ *   which is what an eraser reveals.
+ */
 function drawSegment(
   ctx: CanvasRenderingContext2D,
   stroke: Stroke,
@@ -63,12 +67,16 @@ function drawSegment(
   scale: number,
   width: number,
   height: number,
+  eraserMode: 'erase' | 'paper' = 'erase',
 ) {
   const pts = stroke.points;
   const count = Math.floor(pts.length / 2);
   if (count < 1) return;
-  ctx.strokeStyle = strokeColor(stroke);
-  ctx.fillStyle = strokeColor(stroke);
+  const erasing = stroke.tool === 'eraser' && eraserMode === 'erase';
+  const paint = stroke.tool === 'eraser' ? (eraserMode === 'paper' ? '#ffffff' : '#000000') : stroke.color;
+  if (erasing) ctx.globalCompositeOperation = 'destination-out';
+  ctx.strokeStyle = paint;
+  ctx.fillStyle = paint;
   ctx.lineWidth = Math.max(0.7, stroke.width * scale);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -77,6 +85,7 @@ function drawSegment(
     ctx.beginPath();
     ctx.arc(pts[0] * width, pts[1] * height, ctx.lineWidth / 2, 0, Math.PI * 2);
     ctx.fill();
+    if (erasing) ctx.globalCompositeOperation = 'source-over';
     return;
   }
   ctx.beginPath();
@@ -101,6 +110,7 @@ function drawSegment(
   const lastY = pts[(count - 1) * 2 + 1] * height;
   ctx.lineTo(lastX, lastY);
   ctx.stroke();
+  if (erasing) ctx.globalCompositeOperation = 'source-over';
 }
 
 /**
@@ -199,7 +209,7 @@ function renderScene(
       return;
     }
     drawSegment(ctx, stroke, 0, scale, width, height);
-    if (rasterCtx) drawSegment(rasterCtx, stroke, 0, rasterScale, RASTER_W, RASTER_H);
+    if (rasterCtx) drawSegment(rasterCtx, stroke, 0, rasterScale, RASTER_W, RASTER_H, 'paper');
   });
 }
 

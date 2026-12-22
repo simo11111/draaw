@@ -26,6 +26,27 @@
 - [ ] Add a privacy-respecting analytics choice (none is included today).
 - [ ] Season rollover: reset or archive weekly/monthly ranking rows on a schedule.
 
+## Done in the fixes round (2026-12-22)
+
+- [x] Order-based guess scoring (10, 9, 8 ... 1, then 1) with updated engine tests.
+- [x] Eraser only erases along its own path (`destination-out`); fills treat erased areas as paper.
+- [x] Toolbar resets to the default pen/colour/brush on every new turn.
+- [x] Explicit pen / bucket / eraser buttons with a clear active state; colour choice keeps the selected tool.
+- [x] Word-choice timeout skips the drawer to the next player.
+- [x] Drawer Skip button (engine, both room servers, socket client, practice) with a `skipped` round result.
+- [x] Country picker: full ISO list, uppercase code validation, friendly errors, empty clears to NULL.
+- [x] Friend search shows Invite/Remove for existing friends.
+- [x] Global invite side notification with Accept / Reject, plus a clear message when the invites table is missing.
+- [x] Player action sheet on click (Add friend, Invite/Remove friend, Report, Kick for host).
+- [x] Google and Facebook OAuth buttons on the login screen.
+- [x] Synthesized game sounds with a mute toggle tied to the sound setting.
+- [x] Live lobby WebSocket so closed rooms disappear immediately (Durable Object hibernation API + local server).
+
+## Still blocked on credentials
+
+- [ ] Apply `0005_room_invites.sql` to the live Supabase project. It could not be applied from this workspace: there is no database password, service-role key or Supabase CLI session here, and the publishable key cannot run DDL. Run it once in the Supabase SQL editor (it is idempotent).
+- [ ] Enable Google and Facebook providers in the Supabase dashboard before the OAuth buttons can complete a sign-in.
+
 ## Done in this pass (2026-12-22)
 
 - [x] Login-first gate with real Supabase email/password auth, sign-up, reset, confirmation page and a labelled guest seat; signing out returns to it.

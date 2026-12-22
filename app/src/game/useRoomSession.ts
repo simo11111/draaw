@@ -59,6 +59,7 @@ export interface RoomSession {
   start: () => void;
   playAgain: () => void;
   chooseWord: (word: string) => void;
+  skipTurn: () => void;
   guess: (text: string) => void;
   chat: (text: string) => void;
   reaction: (emoji: string) => void;
@@ -305,6 +306,15 @@ export function useRoomSession(code: string): RoomSession {
     }
   }, [isPractice, applyPracticeEvents, myId]);
 
+  const skipTurn = useCallback(() => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.skipTurn(myId));
+    } else {
+      socketRef.current?.skip();
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
   const guess = useCallback((text: string) => {
     if (isPractice) {
       const practice = practiceRef.current;
@@ -422,6 +432,7 @@ export function useRoomSession(code: string): RoomSession {
     start,
     playAgain,
     chooseWord,
+    skipTurn,
     guess,
     chat,
     reaction,

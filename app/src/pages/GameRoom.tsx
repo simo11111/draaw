@@ -9,6 +9,7 @@ import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomView, WordCategory } from '../game/types';
 import { submitReport } from '../lib/supabase';
+import { playSound } from '../lib/audio';
 
 const COLORS = [
   '#000000', '#211219', '#404040', '#808080', '#C0C0C0', '#FFFFFF',
@@ -18,6 +19,8 @@ const COLORS = [
   '#FF66C4', '#A0522D', '#D2A679', '#FFD1DC',
 ];
 const BRUSHES = [4, 10, 20, 34];
+const DEFAULT_COLOR = COLORS[1];
+const DEFAULT_WIDTH = BRUSHES[1];
 type DrawTool = 'pen' | 'eraser' | 'fill';
 
 function roomInvite(code: string): string {
@@ -35,20 +38,23 @@ async function copyText(text: string): Promise<boolean> {
 
 // ------------------------------------------------------------------ pieces
 
-function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, onReport, canReport, compact = false }: {
+function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact = false }: {
   player: PlayerView;
   drawerId: string | null;
   hostId: string;
   guessed: boolean;
-  onKick?: () => void;
-  canKick?: boolean;
-  onReport?: () => void;
-  canReport?: boolean;
+  onOpenActions?: () => void;
   compact?: boolean;
 }) {
   const isDrawer = player.id === drawerId;
   return (
-    <div className={`group flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition hover:bg-white/[0.03] ${!player.connected ? 'opacity-45' : ''}`}>
+    <button
+      type="button"
+      onClick={onOpenActions}
+      disabled={!onOpenActions}
+      className={`group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start transition enabled:hover:bg-white/[0.06] disabled:cursor-default ${!player.connected ? 'opacity-45' : ''}`}
+      aria-label={onOpenActions ? `Player actions for ${player.name}` : undefined}
+    >
       <div className="relative shrink-0">
         <Avatar seed={player.avatar} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
         {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white"><Icon name="pencil" size={9} /></span>}
@@ -64,17 +70,8 @@ function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, onRepor
         {!compact && <div className="text-[10px] text-muted">{isDrawer ? 'drawing now' : guessed ? 'guessed it' : player.connected ? 'ready' : 'disconnected'}</div>}
       </div>
       <span className="font-display text-xs font-bold text-cream">{player.score}</span>
-      {canReport && onReport && (
-        <button onClick={onReport} className="grid h-6 w-6 place-items-center rounded-md text-muted opacity-100 transition hover:bg-gold/15 hover:text-gold sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Report ${player.name}`}>
-          <Icon name="flag" size={12} />
-        </button>
-      )}
-      {canKick && onKick && player.id !== hostId && (
-        <button onClick={onKick} className="grid h-6 w-6 place-items-center rounded-md text-muted opacity-100 transition hover:bg-danger/15 hover:text-danger sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Remove ${player.name}`}>
-          <Icon name="x" size={12} />
-        </button>
-      )}
-    </div>
+      {onOpenActions && <Icon name="chevronRight" size={12} className="shrink-0 text-muted/50 transition group-hover:text-cream rtl:rotate-180" />}
+    </button>
   );
 }
 
@@ -158,7 +155,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
   );
 }
 
-function PlayersPanel({ room, myId, onKick, onReport }: { room: RoomView; myId: string; onKick: (id: string) => void; onReport: (player: PlayerView) => void }) {
+function PlayersPanel({ room, myId, onOpenActions }: { room: RoomView; myId: string; onOpenActions: (player: PlayerView) => void }) {
   const sorted = room.phase === 'lobby' ? room.players : room.ranking;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -174,10 +171,7 @@ function PlayersPanel({ room, myId, onKick, onReport }: { room: RoomView; myId: 
             drawerId={room.drawerId}
             hostId={room.hostId}
             guessed={player.guessed}
-            canKick={room.hostId === myId && player.id !== myId}
-            onKick={() => onKick(player.id)}
-            canReport={player.id !== myId && !player.isBot}
-            onReport={() => onReport(player)}
+            onOpenActions={player.id === myId ? undefined : () => onOpenActions(player)}
           />
         ))}
       </div>
@@ -222,7 +216,7 @@ function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) 
 
 // ------------------------------------------------------------------ lobby
 
-function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
+function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onOpenPlayer: (player: PlayerView) => void }) {
   const { profile, toast, friends, sendRoomInvite, go } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seconds, setSeconds] = useState(room.settings.roundSeconds);
@@ -292,7 +286,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
             </div>
             <div className="space-y-1">
               {room.players.map((player) => (
-                <PlayerRow key={player.id} player={player} drawerId={room.drawerId} hostId={room.hostId} guessed={player.guessed} canKick={session.isHost} onKick={() => session.kick(player.id)} />
+                <PlayerRow key={player.id} player={player} drawerId={room.drawerId} hostId={room.hostId} guessed={player.guessed} onOpenActions={player.id === session.myId ? undefined : () => onOpenPlayer(player)} />
               ))}
             </div>
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5 text-[11px] text-muted">
@@ -400,7 +394,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
 
 // ------------------------------------------------------------------ game
 
-function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, onClear }: {
+function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, onClear, onSkip }: {
   tool: DrawTool;
   setTool: (tool: DrawTool) => void;
   color: string;
@@ -409,14 +403,17 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
   setWidth: (width: number) => void;
   onUndo: () => void;
   onClear: () => void;
+  onSkip: () => void;
 }) {
+  const toolClass = (active: boolean) =>
+    `grid h-8 w-8 place-items-center rounded-lg border transition ${active ? 'border-accent/60 bg-accent/20 text-accent shadow-[inset_0_0_0_1px_rgba(229,72,88,0.25)]' : 'border-transparent text-muted hover:bg-white/5 hover:text-cream'}`;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-line/60 bg-card/60 px-2 py-2 sm:px-2.5">
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
         {COLORS.map((swatch) => (
           <button
             key={swatch}
-            onClick={() => { setColor(swatch); setTool('pen'); }}
+            onClick={() => setColor(swatch)}
             className={`h-6 w-6 rounded-full border transition hover:scale-110 sm:h-7 sm:w-7 ${tool === 'pen' && color === swatch ? 'border-cream ring-2 ring-accent/50' : 'border-white/20'}`}
             style={{ background: swatch }}
             aria-label={`Colour ${swatch}`}
@@ -431,7 +428,7 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
           <input
             type="color"
             value={color}
-            onChange={(event) => { setColor(event.target.value); setTool('pen'); }}
+            onChange={(event) => setColor(event.target.value)}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           />
         </label>
@@ -446,10 +443,14 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
       </div>
       <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
       <div className="ms-auto flex items-center gap-1">
-        <button onClick={() => setTool('fill')} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === 'fill' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-muted hover:bg-white/5'}`} aria-label="Fill bucket" title="Fill bucket"><Icon name="bucket" size={15} /></button>
-        <button onClick={() => setTool('eraser')} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === 'eraser' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-muted hover:bg-white/5'}`} aria-label="Eraser"><Icon name="eraser" size={15} /></button>
+        <button onClick={() => setTool('pen')} className={toolClass(tool === 'pen')} aria-label="Pen" aria-pressed={tool === 'pen'} title="Pen"><Icon name="pencil" size={15} /></button>
+        <button onClick={() => setTool('fill')} className={toolClass(tool === 'fill')} aria-label="Fill bucket" aria-pressed={tool === 'fill'} title="Fill bucket"><Icon name="bucket" size={15} /></button>
+        <button onClick={() => setTool('eraser')} className={toolClass(tool === 'eraser')} aria-label="Eraser" aria-pressed={tool === 'eraser'} title="Eraser"><Icon name="eraser" size={15} /></button>
         <button onClick={onUndo} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
         <button onClick={onClear} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger" aria-label="Clear canvas"><Icon name="trash" size={15} /></button>
+        <button onClick={onSkip} className="ms-1 inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-ink-2/70 px-2.5 text-[10px] font-semibold text-muted transition hover:border-danger/40 hover:text-danger" aria-label="Skip this turn" title="Skip this turn">
+          <Icon name="door" size={12} /> Skip
+        </button>
       </div>
     </div>
   );
@@ -528,20 +529,73 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
 // ------------------------------------------------------------------ page
 
 export function GameRoom({ code }: { code: string }) {
-  const { toast, go } = useApp();
+  const { toast, go, settings, updateSettings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend } = useApp();
   const session = useRoomSession(code);
   const { room } = session;
   const [tool, setTool] = useState<DrawTool>('pen');
-  const [color, setColor] = useState(COLORS[1]);
-  const [width, setWidth] = useState(BRUSHES[1]);
+  const [color, setColor] = useState(DEFAULT_COLOR);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [mobileTab, setMobileTab] = useState<'chat' | 'players'>('chat');
   const [joinPassword, setJoinPassword] = useState('');
+  const [actionTarget, setActionTarget] = useState<PlayerView | null>(null);
   const [reportTarget, setReportTarget] = useState<PlayerView | null>(null);
   const [reportReason, setReportReason] = useState('Harassment in chat');
   const [reportDetails, setReportDetails] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
 
   const isDrawer = room?.drawerId === session.myId;
+
+  // A new turn always begins with the default pen and colour: a drawer must
+  // never inherit the previous drawer's last tool.
+  useEffect(() => {
+    setTool('pen');
+    setColor(DEFAULT_COLOR);
+    setWidth(DEFAULT_WIDTH);
+  }, [room?.drawerId, room?.turnsPlayed]);
+
+  // ------------------------------------------------------------ sound effects
+  const audioReadyRef = useRef(false);
+  const lastMessageRef = useRef<string | null>(null);
+  useEffect(() => {
+    const messages = room?.messages;
+    if (!messages) return;
+    const last = messages[messages.length - 1];
+    if (!audioReadyRef.current) {
+      audioReadyRef.current = true;
+      lastMessageRef.current = last?.id ?? null;
+      return;
+    }
+    if (!last || last.id === lastMessageRef.current) return;
+    lastMessageRef.current = last.id;
+    if (last.kind === 'join') playSound('join', settings.sound);
+    else if (last.kind === 'correct') playSound('correct', settings.sound);
+    else if (
+      last.kind === 'chat' &&
+      last.playerId === session.myId &&
+      room?.phase === 'drawing' &&
+      !room.players.find((player) => player.id === session.myId)?.guessed
+    ) {
+      playSound('wrong', settings.sound);
+    }
+  }, [room?.messages, room?.phase, session.myId, settings.sound]);
+
+  const lastPhaseRef = useRef<string | null>(null);
+  useEffect(() => {
+    const phase = room?.phase;
+    if (!phase) return;
+    const previous = lastPhaseRef.current;
+    lastPhaseRef.current = phase;
+    if (!previous || previous === phase) return;
+    if (phase === 'roundEnd') playSound('roundEnd', settings.sound);
+    else if (phase === 'gameEnd') playSound('gameEnd', settings.sound);
+  }, [room?.phase, settings.sound]);
+
+  const timeLeft = room?.timeLeft ?? 0;
+  const phase = room?.phase;
+  useEffect(() => {
+    if (phase !== 'drawing') return;
+    if (timeLeft > 0 && timeLeft <= 10) playSound('warning', settings.sound);
+  }, [timeLeft, phase, settings.sound]);
 
   const invite = room ? roomInvite(room.code) : '';
   const share = async () => {
@@ -576,6 +630,67 @@ export function GameRoom({ code }: { code: string }) {
     setReportTarget(null);
     setReportDetails('');
   };
+
+  const friendFor = (player: PlayerView) =>
+    friends.find((friend) =>
+      friend.userId ? player.id === `u_${friend.userId}` : friend.displayName === player.name,
+    );
+  const friend = actionTarget ? friendFor(actionTarget) : undefined;
+  const addFriend = (player: PlayerView) => {
+    if (!player.id.startsWith('u_')) {
+      toast('Guest players cannot receive friend requests.', 'error');
+      return;
+    }
+    sendFriendRequestToId(player.id.slice(2));
+    setActionTarget(null);
+  };
+
+  const actionModal = (
+    <Modal
+      open={Boolean(actionTarget)}
+      onClose={() => setActionTarget(null)}
+      title={actionTarget ? `Player actions: ${actionTarget.name}` : 'Player actions'}
+      footer={<Button variant="ghost" onClick={() => setActionTarget(null)}>Close</Button>}
+    >
+      {actionTarget && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-ink-2/50 p-3">
+            <Avatar seed={actionTarget.avatar} name={actionTarget.name} size={44} />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-cream">{actionTarget.name}</div>
+              <div className="text-[10px] text-muted">
+                {actionTarget.isBot ? 'MIMO bot' : actionTarget.id === room?.hostId ? 'Room host' : actionTarget.connected ? 'Online player' : 'Disconnected'}
+              </div>
+            </div>
+          </div>
+          {friend ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" icon="play" onClick={() => { if (room) sendRoomInvite(friend, room.code, room.settings.name); setActionTarget(null); }}>Invite to room</Button>
+              <Button variant="ghost" icon="trash" onClick={() => { removeFriend(friend.id); setActionTarget(null); }}>Remove friend</Button>
+            </div>
+          ) : (
+            <Button
+              className="w-full"
+              variant="secondary"
+              icon="plus"
+              disabled={actionTarget.isBot || !actionTarget.id.startsWith('u_')}
+              onClick={() => addFriend(actionTarget)}
+            >
+              Add friend
+            </Button>
+          )}
+          <Button className="w-full" variant="secondary" icon="flag" disabled={actionTarget.isBot} onClick={() => { setReportTarget(actionTarget); setActionTarget(null); }}>
+            Report player
+          </Button>
+          {session.isHost && actionTarget.id !== session.myId && (
+            <Button className="w-full" variant="danger" icon="x" onClick={() => { session.kick(actionTarget.id); setActionTarget(null); }}>
+              Kick from room
+            </Button>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
 
   if (!room) {
     const joinError = session.joinError;
@@ -648,18 +763,19 @@ export function GameRoom({ code }: { code: string }) {
   if (room.phase === 'lobby') {
     return (
       <div>
-        <RoomTopBar room={room} onShare={share} />
-        <RoomLobby room={room} session={session} />
+        <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} />
+        <RoomLobby room={room} session={session} onOpenPlayer={setActionTarget} />
+        {actionModal}
       </div>
     );
   }
 
-  const playersPanel = <PlayersPanel room={room} myId={session.myId} onKick={session.kick} onReport={setReportTarget} />;
+  const playersPanel = <PlayersPanel room={room} myId={session.myId} onOpenActions={setActionTarget} />;
   const chatPanel = <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />;
 
   return (
     <div className="flex min-h-screen flex-col">
-      <RoomTopBar room={room} onShare={share} />
+      <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} />
 
       <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
         <div className="flex min-w-0 flex-col gap-3">
@@ -743,10 +859,14 @@ export function GameRoom({ code }: { code: string }) {
                         </div>
                       ))}
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[11px]">
-                      <span className="text-muted">Drawer bonus</span>
-                      <span className="font-bold text-gold">+{room.lastRound.drawerPoints}</span>
-                    </div>
+                    {room.lastRound.reason === 'skipped' ? (
+                      <div className="mt-3 border-t border-line/60 pt-2 text-[11px] text-muted">The drawer skipped this turn - no drawer bonus.</div>
+                    ) : (
+                      <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[11px]">
+                        <span className="text-muted">Drawer bonus</span>
+                        <span className="font-bold text-gold">+{room.lastRound.drawerPoints}</span>
+                      </div>
+                    )}
                     <div className="mt-2 text-[10px] text-muted">Next turn in {room.timeLeft}s…</div>
                   </div>
                 </div>
@@ -763,12 +883,13 @@ export function GameRoom({ code }: { code: string }) {
                 setWidth={setWidth}
                 onUndo={session.undo}
                 onClear={session.clear}
+                onSkip={session.skipTurn}
               />
             )}
             {!isDrawer && room.phase === 'drawing' && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
                 <span className="inline-flex items-center gap-1"><Icon name="eye" size={11} /> Watch the lines - then type your guess.</span>
-                <span className="inline-flex items-center gap-1"><Icon name="clock" size={11} /> Faster guesses score more.</span>
+                <span className="inline-flex items-center gap-1"><Icon name="clock" size={11} /> The first correct guess scores most.</span>
               </div>
             )}
           </div>
@@ -798,6 +919,8 @@ export function GameRoom({ code }: { code: string }) {
         </aside>
       </div>
 
+      {actionModal}
+
       <Modal
         open={Boolean(reportTarget)}
         onClose={() => setReportTarget(null)}
@@ -825,7 +948,7 @@ export function GameRoom({ code }: { code: string }) {
   );
 }
 
-function RoomTopBar({ room, onShare }: { room: RoomView; onShare: () => void }) {
+function RoomTopBar({ room, onShare, soundOn, onToggleSound }: { room: RoomView; onShare: () => void; soundOn: boolean; onToggleSound: () => void }) {
   const { tr, toast } = useApp();
   const copyCode = async () => {
     if (await copyText(room.code)) toast('Room code copied', 'success');
@@ -847,6 +970,7 @@ function RoomTopBar({ room, onShare }: { room: RoomView; onShare: () => void }) 
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <IconButton name={soundOn ? 'volume' : 'volumeOff'} label={soundOn ? 'Mute game sounds' : 'Unmute game sounds'} onClick={onToggleSound} />
           <IconButton name="link" label="Copy invite link" onClick={onShare} />
           <div className="hidden sm:block">
             <Button variant="secondary" size="sm" icon="door" onClick={() => navigate('/lobby')}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>

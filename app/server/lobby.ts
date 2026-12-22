@@ -83,6 +83,18 @@ export class LobbyDO {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+
+    // Live room browser: every connected client gets the whole directory
+    // pushed whenever a room registers, changes or disappears.
+    if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server);
+      const rooms = await this.rooms();
+      server.send(JSON.stringify({ t: 'rooms', rooms: liveRooms(rooms) }));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
     const rooms = await this.rooms();
 
     if (request.method === 'GET' && url.pathname === '/rooms') {
@@ -106,6 +118,7 @@ export class LobbyDO {
         if (Date.now() - room.updatedAt >= ROOM_STALE_MS * 5) delete rooms[code];
       }
       await this.ctx.storage.put('rooms', rooms);
+      this.broadcast(rooms);
       return json({ ok: true });
     }
 
@@ -120,10 +133,48 @@ export class LobbyDO {
       if (rooms[code]) {
         delete rooms[code];
         await this.ctx.storage.put('rooms', rooms);
+        this.broadcast(rooms);
       }
       return json({ ok: true });
     }
 
     return json({ error: 'not_found' }, 404);
+  }
+
+  private broadcast(rooms: Record<string, RoomSummary>): void {
+    const payload = JSON.stringify({ t: 'rooms', rooms: liveRooms(rooms) });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(payload);
+      } catch {
+        /* a dead socket is cleaned up by the runtime */
+      }
+    }
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (message === 'ping') {
+      try {
+        ws.send(JSON.stringify({ t: 'pong' }));
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    try {
+      ws.close();
+    } catch {
+      /* already gone */
+    }
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    try {
+      ws.close();
+    } catch {
+      /* already gone */
+    }
   }
 }

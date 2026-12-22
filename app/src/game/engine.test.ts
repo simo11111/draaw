@@ -89,8 +89,50 @@ describe('authoritative game flow', () => {
     expect(engine.phase).toBe('drawing');
 
     engine.guess(guesser, word.toUpperCase());
-    expect(engine.players.get(guesser)?.score).toBeGreaterThanOrEqual(60);
+    expect(engine.players.get(guesser)?.score).toBe(10);
     expect(engine.players.get(guesser)?.guessed).toBe(true);
+  });
+
+  it('scores correct guesses by order: 10, 9, 8 ... and 1 from the eleventh on', () => {
+    const engine = new RoomEngine('ORDER1', { ...DEFAULT_SETTINGS, roundSeconds: 60, language: 'en', categories: ['animals'] }, () => 0.42);
+    engine.addPlayer('p1', 'P1', 'fox', { isHost: true });
+    for (let index = 2; index <= 13; index++) engine.addPlayer(`p${index}`, `P${index}`, 'owl');
+    const now = Date.now();
+    engine.startGame('p1', now);
+    const drawer = engine.drawerId as string;
+    engine.chooseWord(drawer, engine.wordChoices[0], now + 100);
+    const word = engine.word;
+    const guessers = [...engine.players.keys()].filter((id) => id !== drawer);
+    const scored: number[] = [];
+    for (const id of guessers) {
+      engine.guess(id, word, now + 1000);
+      scored.push(engine.players.get(id)?.roundPoints ?? 0);
+    }
+    expect(scored).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1]);
+  });
+
+  it('skips a drawer who does not choose a word in time', () => {
+    const engine = makeEngine();
+    const now = Date.now();
+    engine.startGame('a', now);
+    const firstDrawer = engine.drawerId;
+    engine.tick(now + 13_000);
+    expect(engine.phase).toBe('choosing');
+    expect(engine.drawerId).not.toBe(firstDrawer);
+    expect(engine.word).toBe('');
+  });
+
+  it('lets the drawer skip a turn with a system message and no drawer bonus', () => {
+    const engine = makeEngine();
+    const { drawer, now } = startTurn(engine);
+    const other = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+    expect(engine.skipTurn(other, now)).toHaveLength(0);
+    const events = engine.skipTurn(drawer, now + 2000);
+    expect(engine.phase).toBe('roundEnd');
+    expect(engine.lastRound?.reason).toBe('skipped');
+    expect(engine.lastRound?.drawerPoints).toBe(0);
+    expect(events.some((event) => event.type === 'roundEnd')).toBe(true);
+    expect(engine.messages.some((message) => message.text.includes('skipped the turn'))).toBe(true);
   });
 
   it('ends the turn when every guesser has guessed and awards the drawer', () => {

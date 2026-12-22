@@ -276,6 +276,17 @@ export async function signUpWithEmail(email: string, password: string, username:
   return { error: error?.message ?? null };
 }
 
+/**
+ * Starts a social sign-in. The provider must be enabled in the Supabase
+ * dashboard (Authentication -> Providers); otherwise the error is shown.
+ */
+export async function signInWithOAuth(provider: 'google' | 'facebook') {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
+  return { error: error?.message ?? null };
+}
+
 export async function requestPasswordReset(email: string) {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
   // No hash here: the PKCE code must land in the query string. Once the
@@ -418,6 +429,19 @@ export async function sendCloudFriendRequest(username: string): Promise<{ error:
   return { error: error?.message ?? null };
 }
 
+/** Sends a friend request when only the target account id is known (e.g. from a room). */
+export async function sendCloudFriendRequestById(targetId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { error: 'Sign in to add friends.' };
+  if (targetId === userData.user.id) return { error: 'That is your own profile.' };
+  const { error } = await supabase
+    .from('friend_requests')
+    .insert({ sender_id: userData.user.id, receiver_id: targetId, status: 'pending' });
+  if (error?.code === '23505') return { error: 'A request is already pending.' };
+  return { error: error?.message ?? null };
+}
+
 export async function respondCloudRequest(
   requestId: string,
   senderId: string,
@@ -508,6 +532,9 @@ export async function sendCloudRoomInvite(friendId: string, roomCode: string, ro
   });
   if (error?.code === '23505') return { error: 'You already invited this friend to that room.' };
   if (error?.code === '42501') return { error: 'You can only invite friends.' };
+  if (error?.code === 'PGRST205' || /could not find the table/i.test(error?.message ?? '')) {
+    return { error: 'Room invitations are not enabled on the server yet (database update pending).' };
+  }
   return { error: error?.message ?? null };
 }
 

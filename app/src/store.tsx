@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { dirFor, t as translate, tri, type CommonKey, type UiLanguage } from './i18n';
 import { navigate } from './router';
+import { normalizeCountryCode } from './lib/countries';
 import {
   cancelCloudRequest,
   deleteCloudRoomInvite,
@@ -15,6 +16,7 @@ import {
   saveCloudProfile,
   saveCloudSettings,
   sendCloudFriendRequest,
+  sendCloudFriendRequestById,
   sendCloudRoomInvite,
   subscribeToSocial,
   supabase,
@@ -370,6 +372,8 @@ interface AppStore {
   recordMatch: (record: Omit<MatchRecord, 'id' | 'date'>, extras?: { perfect?: boolean; fast?: boolean; drawerPoints?: number }) => void;
   unlockAchievement: (id: string) => void;
   sendFriendRequest: (username: string) => void;
+  /** Sends a request straight to a known account id (for example from a game room). */
+  sendFriendRequestToId: (userId: string) => void;
   acceptRequest: (id: string) => void;
   rejectRequest: (id: string) => void;
   removeFriend: (id: string) => void;
@@ -633,19 +637,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateProfile = useCallback((patch: Partial<PlayerProfile>) => {
-    setData((prev) => ({ ...prev, profile: { ...prev.profile, ...patch } }));
+    // The database requires an uppercase ISO-3166 alpha-2 code. Validate here
+    // so a bad picker value can never reach it, and normalize what it accepts.
+    let normalized = patch;
+    if (patch.country !== undefined) {
+      const code = normalizeCountryCode(patch.country);
+      if (patch.country.trim() && !code) {
+        toast('That country is not valid. Pick one from the list.', 'error');
+        return;
+      }
+      normalized = { ...patch, country: code ?? '' };
+    }
+    setData((prev) => ({ ...prev, profile: { ...prev.profile, ...normalized } }));
     if (!supabase || !cloudUser) return;
     const cloud: CloudProfilePatch = {};
-    if (patch.displayName !== undefined) cloud.display_name = patch.displayName;
-    if (patch.avatar !== undefined) cloud.avatar_seed = patch.avatar;
-    if (patch.avatarUrl !== undefined) cloud.avatar_url = patch.avatarUrl;
-    if (patch.avatarFrame !== undefined) cloud.avatar_frame = patch.avatarFrame;
-    if (patch.country !== undefined) cloud.country = patch.country;
-    if (patch.bio !== undefined) cloud.bio = patch.bio;
-    if (patch.privacy !== undefined) cloud.privacy = patch.privacy;
+    if (normalized.displayName !== undefined) cloud.display_name = normalized.displayName;
+    if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
+    if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
+    if (normalized.avatarFrame !== undefined) cloud.avatar_frame = normalized.avatarFrame;
+    if (normalized.country !== undefined) cloud.country = normalized.country || null;
+    if (normalized.bio !== undefined) cloud.bio = normalized.bio;
+    if (normalized.privacy !== undefined) cloud.privacy = normalized.privacy;
     if (Object.keys(cloud).length) {
       void saveCloudProfile(cloud).then(({ error }) => {
-        if (error) toast(error, 'error');
+        if (!error) return;
+        toast(
+          error.includes('profiles_country_check')
+            ? 'That country code is not accepted. Pick a country from the list.'
+            : error,
+          'error',
+        );
       });
     }
   }, [cloudUser, toast]);
@@ -690,6 +711,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast('Friend request sent', 'success');
     }
   }, [toast, cloudUser]);
+
+  const sendFriendRequestToId = useCallback((userId: string) => {
+    if (!supabase || !cloudUser) {
+      toast('Sign in to add friends.', 'error');
+      return;
+    }
+    if (userId === cloudUser.id) {
+      toast('That is your own profile.', 'error');
+      return;
+    }
+    if (data.friends.some((friend) => friend.userId === userId)) {
+      toast('You are already friends.', 'info');
+      return;
+    }
+    void sendCloudFriendRequestById(userId).then(({ error }) => {
+      toast(error ?? 'Friend request sent', error ? 'error' : 'success');
+    });
+  }, [cloudUser, data.friends, toast]);
 
   const acceptRequest = useCallback((id: string) => {
     const request = data.requests.find((item) => item.id === id);
@@ -832,6 +871,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     recordMatch,
     unlockAchievement,
     sendFriendRequest,
+    sendFriendRequestToId,
     acceptRequest,
     rejectRequest,
     removeFriend,
@@ -844,7 +884,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, authReady, isGuest, continueAsGuest, lang, dir, toasts, toast, updateProfile, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, sendRoomInvite, dismissInvite, joinInvite, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, isGuest, continueAsGuest, lang, dir, toasts, toast, updateProfile, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, sendRoomInvite, dismissInvite, joinInvite, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

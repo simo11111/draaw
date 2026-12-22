@@ -8,14 +8,15 @@ Date: 2026-12-22
 | --- | --- | --- |
 | TypeScript project check (frontend + server) | `npm run typecheck` (part of build) | Pass - no errors |
 | Production build | `npm run build` | Pass - `dist/` generated |
-| Unit tests - game engine | `npm test` | 18 / 18 pass |
-| Integration tests - two independent WebSocket clients + room lifecycle | `npm test` | 5 / 5 pass |
+| Unit tests - game engine (including order scoring, word-choice timeout, drawer skip) | `npm test` | 21 / 21 pass |
+| Integration tests - two independent WebSocket clients, skip, live room directory + room lifecycle | `npm test` | 7 / 7 pass |
 | Security tests - Supabase JWT verification | `npm test` | 7 / 7 pass |
 | Unit tests - public room directory | `npm test` | 3 / 3 pass |
 | Unit tests - cloud profile and settings mapping | `npm test` | 4 / 4 pass |
 | Unit tests - canvas state / fill helpers | `npm test` | 10 / 10 pass |
+| Unit tests - country code validation | `npm test` | 3 / 3 pass |
 
-The final test run: **50 tests passed, 0 failed** (`8` test files).
+The final test run: **58 tests passed, 0 failed** (`9` test files).
 
 ## Engine tests
 

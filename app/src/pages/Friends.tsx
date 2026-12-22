@@ -75,6 +75,11 @@ export function Friends() {
     }
     sendRoomInvite(friend, recentRoomCodes[0]);
   };
+  const inviteByUsername = (username: string) => {
+    const friend = friends.find((item) => item.username === username);
+    if (friend) invite(friend);
+    else toast('That player is not in your friends list yet.', 'error');
+  };
 
   return (
     <PageShell className="max-w-6xl">
@@ -123,15 +128,32 @@ export function Friends() {
                       <div className="flex items-center gap-1.5"><span className="truncate text-xs font-semibold">{player.displayName}</span><LevelBadge level={player.level} size="sm" /></div>
                       <div className="text-[10px] text-muted">@{player.username} · {player.country}</div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant={isFriend || (isPending && !incoming) ? 'ghost' : 'primary'}
-                      icon={isFriend ? 'check' : incoming ? 'check' : isPending ? 'clock' : 'plus'}
-                      disabled={isFriend || (isPending && !incoming)}
-                      onClick={() => (incoming ? acceptRequest(incoming.id) : sendFriendRequest(player.username))}
-                    >
-                      {isFriend ? 'Friend' : incoming ? 'Accept' : isPending ? 'Pending' : 'Add'}
-                    </Button>
+                    {isFriend ? (
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" variant="secondary" icon="play" onClick={() => inviteByUsername(player.username)}>Invite</Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Remove ${player.displayName} from friends`}
+                          onClick={() => {
+                            const friend = friends.find((item) => item.username === player.username);
+                            if (friend) setRemoveTarget({ id: friend.id, name: friend.displayName });
+                          }}
+                        >
+                          <Icon name="trash" size={14} />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant={isPending && !incoming ? 'ghost' : 'primary'}
+                        icon={incoming ? 'check' : isPending ? 'clock' : 'plus'}
+                        disabled={isPending && !incoming}
+                        onClick={() => (incoming ? acceptRequest(incoming.id) : sendFriendRequest(player.username))}
+                      >
+                        {incoming ? 'Accept' : isPending ? 'Pending' : 'Add'}
+                      </Button>
+                    )}
                   </div>
                 );
               })}

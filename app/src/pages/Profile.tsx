@@ -4,6 +4,7 @@ import { PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input } from '../components/ui';
 import { ACHIEVEMENTS, LADDER } from '../data/demo';
 import { flagEmoji, prettyDate } from '../lib/format';
+import { countryOptions, normalizeCountryCode } from '../lib/countries';
 import { CATEGORY_META } from '../game/words';
 import type { WordCategory } from '../game/types';
 import { isSupabaseConfigured } from '../config';
@@ -147,11 +148,18 @@ export function Profile({ username }: { username?: string }) {
   };
 
   const saveProfile = () => {
+    // The database only accepts an uppercase ISO-3166 alpha-2 code, so an
+    // invalid or empty value is caught here with a readable message.
+    const country = normalizeCountryCode(draft.country);
+    if (draft.country.trim() && !country) {
+      toast('Pick a valid country from the list (for example MA, FR or US).', 'error');
+      return;
+    }
     updateProfile({
       displayName: draft.displayName.trim() || profile.displayName,
       ...(cloudUser ? {} : { username: draft.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || profile.username }),
       bio: draft.bio.slice(0, 180),
-      country: draft.country,
+      country: country ?? '',
       avatar: draft.avatar,
       avatarFrame: draft.avatarFrame,
       privacy: draft.privacy,
@@ -373,7 +381,8 @@ export function Profile({ username }: { username?: string }) {
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <Select label="Country" value={draft.country} onChange={(e) => setDraft({ ...draft, country: e.target.value })}>
-              {['MA', 'FR', 'AE', 'TN', 'JP', 'BR', 'NG', 'US', 'GB', 'DE'].map((code) => <option key={code} value={code}>{flagEmoji(code)} {code}</option>)}
+              <option value="">Not set</option>
+              {countryOptions(lang).map(({ code, name }) => <option key={code} value={code}>{flagEmoji(code)} {name}</option>)}
             </Select>
             <div>
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Privacy</span>
