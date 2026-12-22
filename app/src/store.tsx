@@ -261,10 +261,6 @@ const SETTINGS_SEED: UserSettings = {
   theme: 'crimson',
 };
 
-const FRIENDS_SEED: Friend[] = [];
-const REQUESTS_SEED: FriendRequest[] = [];
-const HISTORY_SEED: MatchRecord[] = [];
-
 const STORAGE_KEY = 'mimo-draw:v2';
 
 function seed(): Persisted {
