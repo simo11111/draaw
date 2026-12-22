@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   categories: [],
 };
 
-export const MIN_PLAYERS = 1;
+export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 50;
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -259,7 +259,7 @@ export class RoomEngine {
   startGame(byId: string, now = Date.now()): EngineEvent[] {
     if (byId !== this.hostId || this.phase !== 'lobby') return [];
     const pool = this.drawPool();
-    if (!pool.length) return [];
+    if (pool.length < MIN_PLAYERS) return [];
     this.phase = 'choosing';
     this.round = 1;
     this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
@@ -448,6 +448,8 @@ export class RoomEngine {
 
   private nextTurn(now: number): EngineEvent[] {
     if (this.phase === 'gameEnd') return [];
+    const leader = this.ranking()[0];
+    if (this.settings.pointsGoal > 0 && leader && leader.score >= this.settings.pointsGoal) return this.endGame();
     const pool = this.drawPool();
     if (!pool.length) return this.endGame();
     let guard = 0;
@@ -457,8 +459,7 @@ export class RoomEngine {
         this.turnIndex = 0;
         this.round++;
         this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
-        const leader = this.ranking()[0];
-        if (this.round > this.settings.rounds || (this.settings.pointsGoal > 0 && leader && leader.score >= this.settings.pointsGoal)) {
+        if (this.round > this.settings.rounds) {
           return this.endGame();
         }
       }
