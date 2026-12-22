@@ -31,3 +31,10 @@
 - The Supabase frontend connection is live, but match history fails until migration 0004 (RLS recursion) is applied, and `0002` is needed for the Worker's match persistence and Realtime friends. Authenticated flows are untested until a confirmed account exists.
 - The Cloudflare Worker/Durable Objects are not deployed (no account access in this workspace).
 - The admin achievements and game-config tabs still use local demo state until their Worker endpoints are wired in the UI.
+
+
+## Realtime Worker deployment
+- Cloudflare Worker `mimo-draw-api-production` deployed with `RoomDO` and `LobbyDO` Durable Object classes.
+- Supabase service-role key is installed as a Worker-only secret.
+- Cloudflare Pages preview and production build variables now include `VITE_API_BASE_URL` and `VITE_WEBSOCKET_URL`; a new Pages build is required to bake them into the browser bundle.
+- Verify `/health` and test two authenticated clients in the same room before declaring live multiplayer production-ready.
