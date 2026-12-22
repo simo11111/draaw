@@ -458,7 +458,12 @@ export class RoomEngine {
       if (this.turnIndex >= this.turnOrder.length) {
         this.turnIndex = 0;
         this.round++;
+        const previousDrawer = this.drawerId;
         this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
+        if (this.turnOrder.length > 1 && this.turnOrder[0] === previousDrawer) {
+          const nextFirst = this.turnOrder.findIndex((id) => id !== previousDrawer);
+          if (nextFirst > 0) this.turnOrder = [...this.turnOrder.slice(nextFirst), ...this.turnOrder.slice(0, nextFirst)];
+        }
         if (this.round > this.settings.rounds) {
           return this.endGame();
         }
