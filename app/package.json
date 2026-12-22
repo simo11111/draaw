@@ -14,7 +14,8 @@
     "check:supabase": "node scripts/supabase-check.mjs",
     "server": "tsx server/dev-server.ts",
     "worker:dev": "wrangler dev --config server/wrangler.jsonc",
-    "worker:deploy": "wrangler deploy --config server/wrangler.jsonc"
+    "worker:deploy": "wrangler deploy --config server/wrangler.jsonc",
+    "worker:bundle": "vite build --ssr server/worker.ts --outDir dist-worker --emptyOutDir"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.50.0",
