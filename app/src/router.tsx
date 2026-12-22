@@ -27,7 +27,7 @@ export function useNavigate() {
 
 export function matchRoute(path: string): { page: string; param?: string } {
   const clean = path.split('?')[0].replace(/^\/+|\/+$/g, '');
-  if (!clean) return { page: 'blocked' };
+  if (!clean) return { page: 'home' };
   const [first, second] = clean.split('/');
   const known = ['home', 'lobby', 'create', 'room', 'profile', 'rankings', 'achievements', 'friends', 'settings', 'admin', 'how-to-play', 'legal', 'support'];
   if (!known.includes(first)) return { page: 'notfound' };
