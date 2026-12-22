@@ -2,6 +2,12 @@ name: Deploy MIMO DRAW realtime server
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/server/**'
+      - 'app/src/game/**'
+      - '.github/workflows/deploy-mimo-draw-worker.yml'
 
 permissions:
   contents: read
