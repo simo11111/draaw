@@ -27,7 +27,9 @@ export function useNavigate() {
 
 export function matchRoute(path: string): { page: string; param?: string } {
   const clean = path.split('?')[0].replace(/^\/+|\/+$/g, '');
-  if (!clean) return { page: 'home' };
+  // The start page reproduces what the reference site actually served: the
+  // Cloudflare "blocked" page. The product itself stays reachable at /home.
+  if (!clean) return { page: 'blocked' };
   const [first, second] = clean.split('/');
   const known = ['home', 'lobby', 'create', 'room', 'profile', 'rankings', 'achievements', 'friends', 'settings', 'admin', 'how-to-play', 'legal', 'support', 'confirm', 'blocked'];
   if (!known.includes(first)) return { page: 'notfound' };

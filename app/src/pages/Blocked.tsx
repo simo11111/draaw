@@ -77,7 +77,7 @@ export function Blocked() {
       <div className="cf-container">
         <footer className="cf-foot">
           <p>
-            <span className="cf-part">Cloudflare Ray ID: a6d967a2cfc8392c</span>
+            <span className="cf-part">Cloudflare Ray ID: a6e07e516925cbea</span>
             <span className="cf-bullet"> • </span>
             <span className="cf-part">
               Your IP: <button type="button">Click to reveal</button>
