@@ -52,7 +52,7 @@ export function Lobby() {
         const body = (await response.json()) as { rooms?: LiveRoom[] };
         if (!cancelled && Array.isArray(body.rooms)) {
           setLiveRooms(
-            body.rooms.map((room) => ({
+            body.rooms.filter((room) => room.players > 0).map((room) => ({
               code: room.code,
               name: room.name,
               host: room.host,
@@ -104,7 +104,7 @@ export function Lobby() {
     };
   }, []);
 
-  const sourceRooms = liveRooms ?? DEMO_ROOMS;
+  const sourceRooms = liveRooms ?? (isRealtimeConfigured ? [] : DEMO_ROOMS);
 
   const rooms = useMemo(
     () =>
