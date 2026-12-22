@@ -129,7 +129,7 @@ export function useRoomSession(code: string): RoomSession {
     const practice = new PracticeRoom({
       playerId: initialProfile.id,
       playerName: initialProfile.displayName,
-      avatar: initialProfile.avatar,
+      avatar: initialProfile.avatarUrl ?? initialProfile.avatar,
       rounds: initialPending?.rounds ?? 3,
       roundSeconds: initialPending?.roundSeconds ?? 80,
       language: (initialPending?.language ?? 'en') as Language,
