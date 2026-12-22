@@ -83,7 +83,8 @@ export function Rankings() {
 
   const list = useMemo(() => {
     if (isSupabaseConfigured) return liveList;
-    let base = [...LADDER, you];
+    // Never present seeded/demo accounts as real competitors on the live board.
+    let base = [you];
     if (scope === 'friends') {
       const names = new Set([...friends.map((f) => f.username), profile.username]);
       base = base.filter((player) => names.has(player.username));
