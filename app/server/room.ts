@@ -132,7 +132,13 @@ export class RoomDO {
       return;
     }
     const engine = await this.loadEngine();
-    if (engine && engine.players.get(att.playerId)?.connected) {
+    // A reconnect from another tab closes this socket after the new one has
+    // already joined. Only mark the player away when no other live socket
+    // represents them, otherwise the fresh connection looks offline.
+    const superseded = this.ctx
+      .getWebSockets()
+      .some((other) => other !== ws && this.attachment(other)?.playerId === att.playerId && this.attachment(other)?.joined);
+    if (!superseded && engine && engine.players.get(att.playerId)?.connected) {
       engine.removePlayer(att.playerId);
       await this.persist();
       this.broadcastState();

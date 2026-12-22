@@ -174,6 +174,46 @@ describe('multiplayer room over WebSockets', () => {
     b.close();
   }, 30_000);
 
+  it('restores the in-progress drawing when the drawer reconnects', async () => {
+    const code = 'RECON1';
+    const a = await TestClient.connect(server.port, code);
+    const b = await TestClient.connect(server.port, code);
+
+    a.send({ t: 'join', code, playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Reconnect room', rounds: 2, roundSeconds: 60, language: 'en', maxPlayers: 8 } });
+    const welcomeA = await a.waitFor((m) => m.t === 'welcome');
+    b.send({ t: 'join', code, playerId: 'player_B', name: 'Bob', avatar: 'owl' });
+    const welcomeB = await b.waitFor((m) => m.t === 'welcome');
+
+    a.send({ t: 'start' });
+    const choosingA = await a.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing');
+    const choosingB = await b.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing');
+    if (choosingA.t !== 'state' || choosingB.t !== 'state') throw new Error('expected choosing state');
+    const drawerIsA = choosingA.room.drawerId === 'player_A';
+    const drawer = drawerIsA ? a : b;
+    const drawerWelcome = drawerIsA ? welcomeA : welcomeB;
+    if (drawerWelcome.t !== 'welcome') throw new Error('expected welcome');
+    const word = (drawerIsA ? choosingA : choosingB).room.wordChoices?.[0];
+    drawer.send({ t: 'choose', word });
+    await drawer.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing');
+
+    drawer.send({ t: 'stroke', event: { op: 'start', stroke: { id: 'stroke_recon1', playerId: 'ignored', tool: 'pen', color: '#E54858', width: 8, points: [0.2, 0.2] } } });
+    drawer.send({ t: 'stroke', event: { op: 'points', strokeId: 'stroke_recon1', points: [0.3, 0.3, 0.4, 0.4] } });
+    const other = drawerIsA ? b : a;
+    await other.waitFor((m) => m.t === 'stroke' && m.event.op === 'points');
+
+    drawer.close();
+    const again = await TestClient.connect(server.port, code);
+    again.send({ t: 'join', code, playerId: drawerIsA ? 'player_A' : 'player_B', name: 'Alice', avatar: 'fox', reconnectToken: drawerWelcome.reconnectToken });
+    const welcomeAgain = await again.waitFor((m) => m.t === 'welcome');
+    if (welcomeAgain.t !== 'welcome') throw new Error('expected welcome after reconnect');
+    expect(welcomeAgain.room.strokes).toHaveLength(1);
+    expect(welcomeAgain.room.strokes[0].id).toBe('stroke_recon1');
+    expect(welcomeAgain.room.strokes[0].points).toEqual([0.2, 0.2, 0.3, 0.3, 0.4, 0.4]);
+
+    again.close();
+    other.close();
+  }, 20_000);
+
   it('keeps a password room closed to the wrong password', async () => {
     const host = await TestClient.connect(server.port, 'LOCKED');
     host.send({ t: 'join', code: 'LOCKED', playerId: 'player_host', name: 'Host', avatar: 'cat', settings: { name: 'Secret room', password: 'crimson42', maxPlayers: 8 } });
