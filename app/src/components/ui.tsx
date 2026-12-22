@@ -189,6 +189,7 @@ export function Avatar({ seed, name, size = 44, frame = 'none', className = '' }
       aria-label={name}
       title={name}
     >
+      {seed.startsWith("http://") || seed.startsWith("https://") ? <img src={seed} alt={name ?? "Player avatar"} className="h-full w-full object-cover" /> : (
       <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
         <defs>
           <linearGradient id={`av-${uid}`} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
@@ -201,6 +202,7 @@ export function Avatar({ seed, name, size = 44, frame = 'none', className = '' }
         <circle cx="12" cy="54" r="16" fill="rgba(16,9,12,0.14)" />
         <Mascot variant={mascot} />
       </svg>
+      )}
     </span>
   );
 }
