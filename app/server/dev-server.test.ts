@@ -101,6 +101,9 @@ describe('multiplayer room over WebSockets', () => {
     if (drawingState.t !== 'state') throw new Error('expected state');
     expect(drawingState.room.word).toBe(word);
     await guesserClient.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing');
+    // Consume the empty reset sent when the word was chosen so later waits
+    // cannot match it by accident.
+    await guesserClient.waitFor((m) => m.t === 'stroke' && m.event.op === 'reset');
 
     drawerClient.send({ t: 'stroke', event: { op: 'start', stroke: { id: 'stroke_abcdef', playerId: 'ignored', tool: 'pen', color: '#E54858', width: 8, points: [0.2, 0.2] } } });
     const strokeStart = await guesserClient.waitFor((m) => m.t === 'stroke' && m.event.op === 'start');
@@ -111,6 +114,24 @@ describe('multiplayer room over WebSockets', () => {
     const strokePoints = await guesserClient.waitFor((m) => m.t === 'stroke' && m.event.op === 'points');
     if (strokePoints.t !== 'stroke' || strokePoints.event.op !== 'points') throw new Error('expected points');
     expect(strokePoints.event.points).toEqual([0.3, 0.3, 0.45, 0.4]);
+
+    drawerClient.send({ t: 'stroke', event: { op: 'start', stroke: { id: 'fill_abcdef', playerId: 'ignored', tool: 'fill', color: '#2B5FD9', width: 0, points: [0.5, 0.5] } } });
+    const fillStart = await guesserClient.waitFor((m) => m.t === 'stroke' && m.event.op === 'start' && m.event.stroke.tool === 'fill');
+    if (fillStart.t !== 'stroke' || fillStart.event.op !== 'start') throw new Error('expected fill');
+    expect(fillStart.event.stroke.color).toBe('#2B5FD9');
+
+    drawerClient.send({ t: 'stroke', event: { op: 'undo' } });
+    // Match the undo reset (it still holds the pen stroke), not the earlier
+    // empty reset sent when the word was chosen.
+    const undone = await guesserClient.waitFor((m) => m.t === 'stroke' && m.event.op === 'reset' && m.event.strokes.some((stroke) => stroke.id === 'stroke_abcdef'));
+    if (undone.t !== 'stroke' || undone.event.op !== 'reset') throw new Error('expected reset');
+    expect(undone.event.strokes.some((stroke) => stroke.tool === 'fill')).toBe(false);
+    expect(undone.event.strokes).toHaveLength(1);
+
+    drawerClient.send({ t: 'stroke', event: { op: 'clear' } });
+    const cleared = await guesserClient.waitFor((m) => m.t === 'stroke' && m.event.op === 'reset' && m.event.strokes.length === 0);
+    if (cleared.t !== 'stroke' || cleared.event.op !== 'reset') throw new Error('expected clear reset');
+    expect(cleared.event.strokes).toEqual([]);
 
     guesserClient.send({ t: 'guess', text: String(word) });
     const correct = await guesserClient.waitFor((m) => m.t === 'chat' && m.message.kind === 'correct');
@@ -198,17 +219,19 @@ describe('multiplayer room over WebSockets', () => {
 
     drawer.send({ t: 'stroke', event: { op: 'start', stroke: { id: 'stroke_recon1', playerId: 'ignored', tool: 'pen', color: '#E54858', width: 8, points: [0.2, 0.2] } } });
     drawer.send({ t: 'stroke', event: { op: 'points', strokeId: 'stroke_recon1', points: [0.3, 0.3, 0.4, 0.4] } });
+    drawer.send({ t: 'stroke', event: { op: 'start', stroke: { id: 'fill_recon1', playerId: 'ignored', tool: 'fill', color: '#4FD1A1', width: 0, points: [0.6, 0.6] } } });
     const other = drawerIsA ? b : a;
-    await other.waitFor((m) => m.t === 'stroke' && m.event.op === 'points');
+    await other.waitFor((m) => m.t === 'stroke' && m.event.op === 'start' && m.event.stroke.tool === 'fill');
 
     drawer.close();
     const again = await TestClient.connect(server.port, code);
     again.send({ t: 'join', code, playerId: drawerIsA ? 'player_A' : 'player_B', name: 'Alice', avatar: 'fox', reconnectToken: drawerWelcome.reconnectToken });
     const welcomeAgain = await again.waitFor((m) => m.t === 'welcome');
     if (welcomeAgain.t !== 'welcome') throw new Error('expected welcome after reconnect');
-    expect(welcomeAgain.room.strokes).toHaveLength(1);
+    expect(welcomeAgain.room.strokes).toHaveLength(2);
     expect(welcomeAgain.room.strokes[0].id).toBe('stroke_recon1');
     expect(welcomeAgain.room.strokes[0].points).toEqual([0.2, 0.2, 0.3, 0.3, 0.4, 0.4]);
+    expect(welcomeAgain.room.strokes[1]).toMatchObject({ id: 'fill_recon1', tool: 'fill', color: '#4FD1A1', points: [0.6, 0.6] });
 
     again.close();
     other.close();

@@ -168,6 +168,32 @@ describe('authoritative game flow', () => {
     expect(engine.strokes).toHaveLength(0);
   });
 
+  it('accepts a validated fill only from the drawer, and undo/clear remove it', () => {
+    const engine = makeEngine();
+    const { drawer } = startTurn(engine);
+    const other = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+    const fill = { id: 'fill_abc123', tool: 'fill' as const, color: '#2B5FD9', width: 0, point: [0.5, 0.4] as [number, number] };
+
+    expect(engine.beginStroke(other, fill)).toHaveLength(0);
+    expect(engine.beginStroke(drawer, { ...fill, id: 'fill_badcol', color: 'blue' })).toHaveLength(0);
+    expect(engine.beginStroke(drawer, { ...fill, id: 'x' })).toHaveLength(0);
+    expect(engine.beginStroke(drawer, fill)).toHaveLength(1);
+    expect(engine.strokes[0].tool).toBe('fill');
+    expect(engine.strokes[0].width).toBe(0);
+    // A fill is one seed point: no brush points can be appended to it.
+    expect(engine.addStrokePoints(drawer, 'fill_abc123', [0.6, 0.6])).toHaveLength(0);
+    expect(engine.strokes[0].points).toEqual([0.5, 0.4]);
+
+    const restored = RoomEngine.deserialize(engine.serialize());
+    expect(restored.snapshot(drawer).strokes[0]).toMatchObject({ id: 'fill_abc123', tool: 'fill', color: '#2B5FD9' });
+
+    engine.undoStroke(drawer);
+    expect(engine.strokes).toHaveLength(0);
+    engine.beginStroke(drawer, fill);
+    engine.clearCanvas(drawer);
+    expect(engine.strokes).toHaveLength(0);
+  });
+
   it('does not leak the word into public snapshots', () => {
     const engine = makeEngine();
     const { drawer, word } = startTurn(engine);

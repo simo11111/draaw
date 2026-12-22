@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 
-**Overall status:** playable MVP complete and production integrations implemented in code. Frontend, authoritative game engine, room server (Cloudflare Durable Object + local dev server), Supabase schema and Worker APIs are in place. The frontend is now connected to the MIMO DRAW Supabase project with its publishable key (gitignored `app/.env`); the project's initial migration is applied. Migrations 0002-0004, the Cloudflare Worker and the service-role secrets are still pending, and nothing was deployed.
+**Overall status:** playable MVP complete and production integrations implemented in code. Frontend, authoritative game engine, room server (Cloudflare Durable Object + local dev server), Supabase schema and Worker APIs are in place. The frontend is connected to the MIMO DRAW Supabase project with its publishable key (gitignored `app/.env`), all four migrations are applied, and the live schema check passes every anonymous check (40 passed, 0 failed, 7 skipped for lack of a confirmed test account or service-role key). The Cloudflare Worker is not deployed from this workspace (no Cloudflare login session here).
 
 ## Phase 1 - Foundation: complete
 
@@ -96,14 +96,28 @@ Last updated: 2026-12-22
 - Updated `.env.example` with the connected project URL and publishable key, and documented the optional verification variables.
 - Nothing was written to the database, no credentials were added to the workspace and nothing was deployed.
 
+## Phase 11 - Drawing completion and live Supabase re-verification (this pass)
+
+- Root route: `/` now renders the MIMO DRAW landing page (the unreachable Cloudflare-block reproduction was retired); `/#/home` keeps working.
+- Real fill-bucket tool:
+  - Scanline flood fill on a fixed 1024x768 logical raster, independent of screen size and device pixel ratio, with colour tolerance for anti-aliased stroke edges and a bounded visited set so it cannot hang the browser.
+  - Fill masks are cached per prefix of the drawing, so appending brush points or a new stroke does not recompute earlier fills.
+  - The room engine accepts a fill only from the current drawer, rejects malformed ids and colours, clamps the seed to normalized coordinates, stores it as a single-point `fill` stroke and refuses to append brush points to it.
+  - Because it is an ordinary stroke in the authoritative list, it broadcasts to every player, is removed by undo, is wiped by clear and is restored on reconnect with the rest of the drawing.
+- The desktop/mobile canvas keeps its 4:3 / 16:10 responsive frame; the fill raster is always the same logical grid.
+- Live Supabase check re-run against `iffjfkopavklhjianjkd.supabase.co`: **40 passed, 0 failed, 7 skipped**. The previously failing `matches`/`match_players` RLS recursion and the missing `matches.external_id` are resolved (migrations 0002-0004 applied by the owner).
+- Cloudflare Worker bundle and Wrangler configuration validated locally (`worker:bundle` + `deploy --dry-run` for the default and production environments). No deployment or production inspection was possible: this machine has no Cloudflare login session.
+
 ## Verification summary
 
 | Check | Result |
 | --- | --- |
 | TypeScript (frontend + server) | Pass |
 | Production build | Pass |
-| Engine unit tests | 14/14 |
-| WebSocket integration tests (including a full two-client match) | 3/3 |
+| Test suite total (`npm test`) | 45/45 in 7 files |
+| Engine unit tests (including fill validation and persistence) | 18/18 |
+| WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match) | 4/4 |
+| Room state / canvas clearing rules | 6/6 |
 | JWT verification tests | 7/7 |
 | Lobby directory tests | 3/3 |
 | Cloud profile / settings mapping tests | 4/4 |
@@ -114,8 +128,9 @@ Last updated: 2026-12-22
 | Arabic RTL layout | Verified at 1440 and 390, no overflow |
 | Cloudflare deploy | Not run - needs the user's account |
 | Supabase frontend connection | Connected - live queries answered |
-| Supabase live schema check | 36 passed, 4 failed (need migrations 0002 + 0004), 7 skipped (need a confirmed account / service key) |
-| Supabase migrations | 0001 applied by the owner; 0002, 0003 and 0004 pending |
+| Supabase live schema check | 40 passed, 0 failed, 7 skipped (need a confirmed account / service key) |
+| Supabase migrations | 0001-0004 applied (owner ran the pending ones) |
+| Worker bundle + Wrangler config | Validated locally (dry run, staging and production bindings) |
 | Cross-device manual play | Not run in this session |
 
 ## Known limits

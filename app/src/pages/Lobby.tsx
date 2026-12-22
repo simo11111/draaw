@@ -39,7 +39,7 @@ export function Lobby() {
   const [query, setQuery] = useState('');
   const [code, setCode] = useState('');
   const [liveRooms, setLiveRooms] = useState<DemoRoom[] | null>(null);
-  const [topPlayers, setTopPlayers] = useState(LADDER.slice(0, 3));
+  const [topPlayers, setTopPlayers] = useState(() => (isSupabaseConfigured ? [] : LADDER.slice(0, 3)));
 
   useEffect(() => {
     const base = config.apiBaseUrl?.replace(/\/+$/, '');
@@ -83,7 +83,7 @@ export function Lobby() {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
     void fetchLeaderboard('weekly', 3).then((rows) => {
-      if (cancelled || !rows?.length) return;
+      if (cancelled || !rows) return;
       setTopPlayers(
         rows.map((row) => ({
           id: row.user_id,
@@ -394,6 +394,7 @@ export function Lobby() {
                   <span className="font-display text-[10px] font-bold text-muted">{player.points.toLocaleString()}</span>
                 </div>
               ))}
+              {topPlayers.length === 0 && <p className="text-xs text-muted">{tr('No ranked players yet.', 'Aucun joueur classé.', 'لا لاعبين مصنفين بعد.')}</p>}
             </div>
             <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => go('/rankings')}>{t('rankings')}</Button>
           </Card>

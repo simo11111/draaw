@@ -36,6 +36,7 @@ const ICONS = {
   send: <><path d="m22 2-7 20-4-9-9-4z" /><path d="M22 2 11 13" /></>,
   undo: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>,
   eraser: <><path d="m7 21-4-4 11-11a2.8 2.8 0 0 1 4 4L9 19" /><path d="M2 21h19" /><path d="m11 8 5 5" /></>,
+  bucket: <><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0L19 11" /><path d="m5 2 5 5" /><path d="M2 13h15" /><path d="M22 20a2 2 0 0 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z" /></>,
   trash: <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 15h10l1-15" /><path d="M10 11v6M14 11v6" /></>,
   palette: <><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2-1.3 1.3-2.2-.8-1.1 0-2.8 1.7-2.8H18a3 3 0 0 0 3-3c0-5-4-10-9-10z" /><circle cx="7.5" cy="11" r="1" /><circle cx="9.5" cy="7" r="1" /><circle cx="14" cy="6.5" r="1" /><circle cx="17" cy="9.5" r="1" /></>,
   share: <><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4" /></>,

@@ -55,7 +55,12 @@ export type AvatarSeed = string;
 export interface Stroke {
   id: string;
   playerId: string;
-  tool: 'pen' | 'eraser';
+  /**
+   * `fill` is a paint-bucket operation: its two points are the normalized seed
+   * position and the region is recomputed deterministically by every client
+   * from the fixed logical raster (see DrawingCanvas).
+   */
+  tool: 'pen' | 'eraser' | 'fill';
   color: string;
   width: number;
   /** Flat [x0, y0, x1, y1, ...] in normalized 0..1 canvas coordinates. */

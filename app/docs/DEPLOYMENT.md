@@ -27,7 +27,7 @@ Rule of thumb: only `VITE_*` values are visible to visitors. Everything else bel
 
 ## 2. Supabase
 
-> **Current state (2026-12-22):** the frontend is connected to the dedicated MIMO DRAW project and `0001_init.sql` is applied. `0002`, `0003` and the new `0004` are still pending, so match history, Realtime friends and the Worker's match persistence are not active yet. The live check found an RLS recursion bug in `0001` that `0004` fixes. Details: [SUPABASE_CONNECTION.md](SUPABASE_CONNECTION.md).
+> **Current state (2026-12-22):** the frontend is connected to the dedicated MIMO DRAW project and all four migrations (`0001`-`0004`) are applied - the owner ran the pending ones in the SQL editor. The live check now reports 40 passed, 0 failed, 7 skipped; the skips need a confirmed test account or the service-role key. Details: [SUPABASE_CONNECTION.md](SUPABASE_CONNECTION.md).
 
 1. Create a project at [supabase.com](https://supabase.com) (the free tier is enough to start). Note the project URL and the publishable/anon key.
 2. Open **SQL Editor** and run the migrations **in order**:
@@ -213,7 +213,7 @@ The browser never sends scores or match results. Only the Durable Object's final
 
 ## 9. What still needs your credentials or a device
 
-- The Supabase frontend connection exists (`app/.env`), but migrations 0002, 0003 and 0004 must still be run in your project's SQL editor, and email sign-up needs a confirmed account before authenticated flows can be tested.
+- The Supabase frontend connection exists (`app/.env`) and all migrations are applied; email sign-up still needs a confirmed account before authenticated flows can be tested.
 - Nothing was deployed. The Worker and Durable Objects need your Cloudflare account, and the Worker secrets (including the service-role key) are not in this workspace.
 - The full two-device browser scenario in section 6 has not been run here; it needs your deployed URLs.
 - Word-pack management in the admin screen still edits the local list; the Worker endpoints for words exist and are ready to be wired further.

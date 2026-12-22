@@ -583,18 +583,23 @@ export class RoomEngine {
 
   beginStroke(
     playerId: string,
-    data: { id: string; tool: 'pen' | 'eraser'; color: string; width: number; point: [number, number] },
+    data: { id: string; tool: 'pen' | 'eraser' | 'fill'; color: string; width: number; point: [number, number] },
   ): EngineEvent[] {
     if (!this.canDraw(playerId)) return [];
     const id = String(data.id).slice(0, 40);
     if (!/^[a-zA-Z0-9_-]{6,40}$/.test(id) || this.strokes.some((s) => s.id === id)) return [];
-    const color = /^#[0-9a-fA-F]{6}$/.test(data.color) ? data.color : '#F8F2F3';
-    const width = Math.min(40, Math.max(1, Number(data.width) || 6));
+    // Never trust the client: an unknown tool falls back to a pen, and a
+    // malformed colour is rejected rather than silently replaced.
+    const tool: Stroke['tool'] = data.tool === 'eraser' ? 'eraser' : data.tool === 'fill' ? 'fill' : 'pen';
+    const color = String(data.color);
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) return [];
+    // A fill is a single seed point; it has no brush thickness.
+    const width = tool === 'fill' ? 0 : Math.min(40, Math.max(1, Number(data.width) || 6));
     const [x, y] = data.point.map((n) => Math.max(0, Math.min(1, Number(n) || 0)));
     const stroke: Stroke = {
       id,
       playerId,
-      tool: data.tool === 'eraser' ? 'eraser' : 'pen',
+      tool,
       color,
       width,
       points: [x, y],
@@ -606,7 +611,7 @@ export class RoomEngine {
   addStrokePoints(playerId: string, strokeId: string, points: number[]): EngineEvent[] {
     if (!this.canDraw(playerId)) return [];
     const stroke = this.strokes.find((s) => s.id === strokeId && s.playerId === playerId);
-    if (!stroke) return [];
+    if (!stroke || stroke.tool === 'fill') return [];
     const clean: number[] = [];
     for (let i = 0; i + 1 < points.length && i < 128; i += 2) {
       const x = Math.max(0, Math.min(1, Number(points[i]) || 0));

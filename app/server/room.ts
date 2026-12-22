@@ -476,9 +476,9 @@ export class RoomDO {
           if (!stroke || typeof stroke.id !== 'string' || !Array.isArray(stroke.points) || stroke.points.length < 2) break;
           events = engine.beginStroke(att.playerId, {
             id: stroke.id,
-            tool: stroke.tool === 'eraser' ? 'eraser' : 'pen',
+            tool: stroke.tool === 'eraser' ? 'eraser' : stroke.tool === 'fill' ? 'fill' : 'pen',
             color: String(stroke.color ?? '#F8F2F3'),
-            width: Number(stroke.width) || 6,
+            width: Number(stroke.width) || (stroke.tool === 'fill' ? 0 : 6),
             point: [Number(stroke.points[0]) || 0, Number(stroke.points[1]) || 0],
           });
         } else if (event.op === 'points') {

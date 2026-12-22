@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Stroke } from '../game/types';
+import { FILL_RASTER_HEIGHT, FILL_RASTER_WIDTH, floodFillRegion } from '../game/fill';
 import { Icon } from './ui';
 
 export interface StrokeStart {
   id: string;
-  tool: 'pen' | 'eraser';
+  tool: 'pen' | 'eraser' | 'fill';
   color: string;
   width: number;
   point: [number, number];
@@ -13,7 +14,7 @@ export interface StrokeStart {
 interface DrawingCanvasProps {
   strokes: Stroke[];
   canDraw: boolean;
-  tool: 'pen' | 'eraser';
+  tool: 'pen' | 'eraser' | 'fill';
   color: string;
   width: number;
   onBegin: (stroke: StrokeStart) => void;
@@ -29,12 +30,30 @@ interface DrawCache {
   height: number;
 }
 
+/**
+ * Every client renders fills on the same logical raster (see game/fill.ts),
+ * whatever its screen size or device pixel ratio. The canvas bitmap stays
+ * crisp at display resolution, but the flood fill is computed once on the
+ * fixed grid, so a bucket click produces the same region on a phone, a tablet
+ * and a desktop.
+ */
+const RASTER_W = FILL_RASTER_WIDTH;
+const RASTER_H = FILL_RASTER_HEIGHT;
+/** Colour distance that still counts as the same region (anti-aliased edges). */
+const FILL_TOLERANCE = 48;
+const FILL_CACHE_LIMIT = 6;
+
 function makeStrokeId(): string {
   return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`;
 }
 
 function strokeColor(stroke: Stroke): string {
   return stroke.tool === 'eraser' ? '#ffffff' : stroke.color;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
 }
 
 function drawSegment(
@@ -79,11 +98,112 @@ function drawSegment(
   ctx.stroke();
 }
 
+/**
+ * Scanline flood fill on the fixed raster. `base` already contains every
+ * stroke (and every earlier fill) before this one. It returns a transparent
+ * canvas holding only the filled region in the requested colour.
+ */
+function computeFillMask(base: HTMLCanvasElement, stroke: Stroke): HTMLCanvasElement | null {
+  const ctx = base.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const image = ctx.getImageData(0, 0, RASTER_W, RASTER_H);
+  const data = image.data;
+  const seedX = Math.max(0, Math.min(RASTER_W - 1, Math.round((stroke.points[0] ?? 0) * (RASTER_W - 1))));
+  const seedY = Math.max(0, Math.min(RASTER_H - 1, Math.round((stroke.points[1] ?? 0) * (RASTER_H - 1))));
+  const seed = seedY * RASTER_W + seedX;
+  const so = seed * 4;
+  const [fillR, fillG, fillB] = hexToRgb(stroke.color);
+  // Clicking a region that already has this colour changes nothing.
+  if (Math.abs(data[so] - fillR) + Math.abs(data[so + 1] - fillG) + Math.abs(data[so + 2] - fillB) < 12) return null;
+
+  const region = floodFillRegion(data, RASTER_W, RASTER_H, seedX, seedY, FILL_TOLERANCE);
+  if (!region) return null;
+  const mask = document.createElement('canvas');
+  mask.width = RASTER_W;
+  mask.height = RASTER_H;
+  const maskCtx = mask.getContext('2d');
+  if (!maskCtx) return null;
+  const out = maskCtx.createImageData(RASTER_W, RASTER_H);
+  for (let i = 0; i < region.length; i++) {
+    if (!region[i]) continue;
+    const offset = i * 4;
+    out.data[offset] = fillR;
+    out.data[offset + 1] = fillG;
+    out.data[offset + 2] = fillB;
+    out.data[offset + 3] = 255;
+  }
+  maskCtx.putImageData(out, 0, 0);
+  return mask;
+}
+
+/**
+ * Identifies everything a fill depends on: the colour, the seed and the exact
+ * geometry of every earlier stroke. Points only ever grow, so the length of
+ * each stroke's point list is enough to tell two versions apart.
+ */
+function fillCacheKey(strokes: Stroke[], index: number, stroke: Stroke): string {
+  const parts: string[] = [stroke.color, String(stroke.points[0] ?? 0), String(stroke.points[1] ?? 0)];
+  for (let i = 0; i < index; i++) parts.push(`${strokes[i].id}:${strokes[i].tool}:${strokes[i].points.length}`);
+  return parts.join('|');
+}
+
+function renderScene(
+  ctx: CanvasRenderingContext2D,
+  strokes: Stroke[],
+  width: number,
+  height: number,
+  fillCache: Map<string, HTMLCanvasElement>,
+): void {
+  ctx.clearRect(0, 0, width, height);
+  const scale = width / 900;
+  const hasFill = strokes.some((stroke) => stroke.tool === 'fill');
+  let raster: HTMLCanvasElement | null = null;
+  let rasterCtx: CanvasRenderingContext2D | null = null;
+  if (hasFill) {
+    raster = document.createElement('canvas');
+    raster.width = RASTER_W;
+    raster.height = RASTER_H;
+    rasterCtx = raster.getContext('2d', { willReadFrequently: true });
+    if (rasterCtx) {
+      // The paper is white in the UI, so the fill sees the same background.
+      rasterCtx.fillStyle = '#ffffff';
+      rasterCtx.fillRect(0, 0, RASTER_W, RASTER_H);
+    }
+  }
+  const rasterScale = RASTER_W / 900;
+
+  strokes.forEach((stroke, index) => {
+    if (stroke.tool === 'fill') {
+      if (!raster || !rasterCtx) return;
+      const key = fillCacheKey(strokes, index, stroke);
+      let mask = fillCache.get(key);
+      if (!mask) {
+        mask = computeFillMask(raster as HTMLCanvasElement, stroke) ?? undefined;
+        if (mask) {
+          fillCache.set(key, mask);
+          if (fillCache.size > FILL_CACHE_LIMIT) {
+            const oldest = fillCache.keys().next().value;
+            if (oldest !== undefined) fillCache.delete(oldest);
+          }
+        }
+      }
+      if (mask) {
+        ctx.drawImage(mask, 0, 0, width, height);
+        rasterCtx.drawImage(mask, 0, 0);
+      }
+      return;
+    }
+    drawSegment(ctx, stroke, 0, scale, width, height);
+    if (rasterCtx) drawSegment(rasterCtx, stroke, 0, rasterScale, RASTER_W, RASTER_H);
+  });
+}
+
 export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, onPoints, onEnd, className = '' }: DrawingCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const cacheRef = useRef<DrawCache>({ strokes: [], lastLength: 0, width: 0, height: 0 });
+  const fillCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const drawingRef = useRef<{ id: string; pending: number[]; lastSent: number; total: number } | null>(null);
 
   // keep the canvas bitmap in sync with its container
@@ -132,16 +252,16 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
       cache.height === size.h &&
       strokes.length === cache.strokes.length &&
       strokes.length > 0 &&
+      last.tool !== 'fill' &&
       strokes.slice(0, -1).every((s, i) => s.id === cache.strokes[i].id && s.points.length === cache.strokes[i].points.length) &&
       last.id === prevLast?.id &&
       last.points.length >= cache.lastLength;
 
-    const scale = size.w / 900;
     if (sameBase) {
+      const scale = size.w / 900;
       drawSegment(ctx, last, Math.max(0, cache.lastLength / 2 - 1), scale, size.w, size.h);
     } else {
-      ctx.clearRect(0, 0, size.w, size.h);
-      for (const stroke of strokes) drawSegment(ctx, stroke, 0, scale, size.w, size.h);
+      renderScene(ctx, strokes, size.w, size.h, fillCacheRef.current);
     }
     cacheRef.current = {
       strokes: strokes.map((s) => ({ ...s, points: [...s.points] })),
@@ -170,8 +290,15 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!canDraw || drawingRef.current) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
     const point = normalize(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    if (tool === 'fill') {
+      // One seed point; the server validates it and every client recomputes
+      // the same region on the fixed raster.
+      onBegin({ id: makeStrokeId(), tool: 'fill', color, width: 0, point });
+      event.preventDefault();
+      return;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
     const id = makeStrokeId();
     drawingRef.current = { id, pending: [], lastSent: performance.now(), total: 1 };
     onBegin({ id, tool, color, width, point });
@@ -220,7 +347,7 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
           if (drawingRef.current && event.buttons === 0) finish(event);
         }}
         className="block h-full w-full touch-none select-none"
-        style={{ cursor: canDraw ? 'crosshair' : 'default' }}
+        style={{ cursor: canDraw ? (tool === 'fill' ? 'copy' : 'crosshair') : 'default' }}
         aria-label={canDraw ? 'Drawing canvas - draw with mouse, finger or stylus' : 'Drawing canvas'}
         role="img"
       />

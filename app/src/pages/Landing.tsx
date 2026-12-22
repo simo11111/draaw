@@ -43,7 +43,8 @@ export function Landing() {
     };
   }, []);
 
-  const ladder = liveLadder ?? LADDER;
+  // Never present sample names as real competitors once Supabase is connected.
+  const ladder = liveLadder ?? (isSupabaseConfigured ? [] : LADDER);
   const featuredPlayers = ladder.length >= 6 ? ladder.slice(3, 6) : ladder.slice(0, 3);
 
   return (
@@ -231,11 +232,15 @@ export function Landing() {
                 </div>
               ))}
             </div>
-            {!isSupabaseConfigured && (
+            {!isSupabaseConfigured ? (
               <div className="border-t border-line/50 px-4 py-2.5 text-[10px] text-muted">
                 {tr('Preview names. Connect your Supabase project to show real players.', 'Noms d’aperçu. Connectez Supabase pour afficher de vrais joueurs.', 'أسماء معاينة. اربط Supabase لعرض لاعبين حقيقيين.')}
               </div>
-            )}
+            ) : ladder.length === 0 ? (
+              <div className="border-t border-line/50 px-4 py-2.5 text-[10px] text-muted">
+                {tr('No ranked players yet. Finish a match to appear here.', 'Aucun joueur classé. Terminez une partie pour apparaître.', 'لا لاعبين مصنفين بعد. أكمل مباراة لتظهر هنا.')}
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-5">
@@ -256,6 +261,9 @@ export function Landing() {
                     <RankEmblem tier={rankForLevel(player.level)} size={30} />
                   </button>
                 ))}
+                {featuredPlayers.length === 0 && (
+                  <p className="text-xs text-muted">{tr('No featured players yet.', 'Aucun joueur en vedette.', 'لا لاعبون مميزون بعد.')}</p>
+                )}
               </div>
             </div>
 

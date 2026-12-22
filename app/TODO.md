@@ -24,12 +24,18 @@
 - [ ] Add a privacy-respecting analytics choice (none is included today).
 - [ ] Season rollover: reset or archive weekly/monthly ranking rows on a schedule.
 
+## Done in this pass (2026-12-22)
+
+- [x] Root route `/` opens the real MIMO DRAW landing page; `/#/home` still works.
+- [x] Real fill-bucket tool: scanline flood fill with edge tolerance on a fixed 1024x768 logical raster (screen size and DPR independent), server-validated (drawer only, normalized seed, hex colour), synced to every player, removed by undo, cleared by clear, restored on reconnect.
+- [x] Unit tests for fill validation/persistence and for canvas-clearing rules; two-client WebSocket test covers fill sync, undo reset and clear reset.
+
 ## Known limits
 
 - The reference capture of gartic.io was a Cloudflare block page, so no pixel comparison with the real site was possible. MIMO DRAW follows the written specification and is an original design.
 - Practice mode is single player against labelled bots; the human is always the drawer.
-- The Supabase frontend connection is live, but match history fails until migration 0004 (RLS recursion) is applied, and `0002` is needed for the Worker's match persistence and Realtime friends. Authenticated flows are untested until a confirmed account exists.
-- The Cloudflare Worker/Durable Objects are not deployed (no account access in this workspace).
+- The Supabase frontend connection is live and all migrations are applied (live check: 40 passed, 0 failed, 7 skipped). Authenticated flows are still untested until a confirmed account exists; the skips need a test account or the service-role key.
+- The Cloudflare Worker/Durable Objects are not deployed from this workspace: no Cloudflare login session exists here. The Worker config and bundle are validated locally.
 - The admin achievements and game-config tabs still use local demo state until their Worker endpoints are wired in the UI.
 
 

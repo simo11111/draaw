@@ -8,34 +8,29 @@ The MIMO DRAW frontend is connected to the dedicated Supabase project:
 
 `app/.env` is read by Vite at build time and by `npm run check:supabase`. Never commit it and never replace the publishable key with `sb_secret_...` or a service-role JWT - `src/config.ts` refuses such a key.
 
-## Current verification (2026-12-22)
+## Current verification (2026-12-22, latest)
 
 Command: `npm run check:supabase` - it creates the real browser client and runs the app's queries against the live project. It writes no rows by default (the only write attempt is an anonymous avatar upload, which must be refused).
 
-**36 passed, 4 failed, 7 skipped.**
+**40 passed, 0 failed, 7 skipped.**
+
+The migrations are applied now (0001-0004): `matches` and `match_players` are readable without the RLS recursion error, and `matches.external_id` exists. The owner applied 0002, 0003 and 0004 in the Supabase SQL editor on 2026-12-22.
 
 Passed:
 
-- Every frontend table/column/embed compiles against the live schema: profiles (+ statistics and achievements embed), rankings (+ profile embed), user_settings, friendships, friend_requests, reports, admin_audit_logs, player_statistics, player_achievements, words, word_categories.
-- Every column used by the Worker, the admin API and `apply_match_result` exists: matches insert columns, match_players engine columns, statistics/rankings update columns, competitive profile columns, word `created_by`, report resolution columns, and the audit ordering column.
-- Seed data is present: 8 word categories, 9 achievements, one active season.
+- Every frontend table/column/embed compiles against the live schema: profiles (+ statistics and achievements embed), rankings (+ profile embed), user_settings, friendships, friend_requests, matches, match_players (+ match embed), reports, admin_audit_logs, player_statistics, player_achievements, words, word_categories.
+- Every column used by the Worker, the admin API and `apply_match_result` exists: matches insert columns and `external_id`, match_players engine columns, statistics/rankings update columns, competitive profile columns, word `created_by`, report resolution columns, moderation columns, and the audit ordering column.
+- Seed data is present: 8 word categories, 9 achievements, one active season ("Season 4 - Crimson Tide").
 - The `avatars` storage bucket exists, is publicly readable, and refuses anonymous uploads.
 - The auth service answers: email provider enabled, signups enabled, email confirmation ON; an invalid login is rejected.
 - The JWKS endpoint publishes an ES256 signing key, so the Worker can verify Supabase access tokens for WebSocket and admin requests.
 
-Failed - these need migrations that are not applied yet:
+Skipped (cannot be tested without credentials the owner must provide):
 
-| Check | Cause | Fix |
-| --- | --- | --- |
-| `matches` select | `infinite recursion detected in policy for relation "matches"` (RLS cycle between `matches` and `match_players` in 0001) | Run `supabase/migrations/0004_fix_match_rls.sql` |
-| `match_players` + `matches` embed | same recursion | same |
-| admin `matches` list with players | same recursion (raised by `match_players`) | same |
-| `matches.external_id` | column missing: `0002_match_results.sql` was not applied | Run `0002_match_results.sql` |
+- Test account sign-in, profile/settings/statistics rows, signed-in avatar upload, no-op profile/settings writes and friends/rankings reads - email confirmation is enabled and no confirmed test account is available. The rows are created by the `handle_new_user` trigger in `0001_init.sql`.
+- `apply_match_result` and the service-role view of `matches.external_id` - both need the service-role key, which is not in this workspace. The Worker holds it as a server secret.
 
-Skipped (cannot be tested from this workspace):
-
-- Test account sign-in, profile/settings/statistics rows, signed-in avatar upload, no-op profile/settings writes and friends/rankings reads - email confirmation is enabled and no confirmed test account was provided. The rows are created by the `handle_new_user` trigger in `0001_init.sql`.
-- `apply_match_result` and the service-role view of `matches.external_id` - both need the service-role key, which is not available here.
+This means RLS is verified only from the outside (anonymous reads of public data, refused anonymous storage writes). User-to-user isolation, friendship consent and match-result integrity can only be confirmed with a signed-in account; the policies that implement them are in migrations 0001-0004 and the client writes only through them.
 
 ### Deeper check once you have an account
 
@@ -51,19 +46,15 @@ With a confirmed account it verifies the profile, settings and statistics rows, 
 
 ## What you need to do
 
-1. Open your Supabase project -> **SQL Editor** and run, in order:
-   - `supabase/migrations/0002_match_results.sql` (match results function, Realtime for friends, tighter avatar types)
-   - `supabase/migrations/0003_social_hardening.sql` (friend consent and request guards)
-   - `supabase/migrations/0004_fix_match_rls.sql` (fixes the recursion found above)
-
-   `0001_init.sql` is already applied - do not run it again.
-2. In **Authentication -> URL configuration**, set the site URL to your deployed site (and `http://localhost:5173` for local work), and add both to the redirect allow list. Password reset uses PKCE and returns to the site root, then opens the settings page.
-3. Create an account in the app, confirm the email, and sign in. For a deeper test, set `SUPABASE_TEST_EMAIL`/`SUPABASE_TEST_PASSWORD` in your shell and run `npm run check:supabase` again (see above), or simply use the app.
-4. Promote your first administrator from the SQL editor:
+1. In **Authentication -> URL configuration**, set the site URL to your deployed site (and `http://localhost:5173` for local work), and add both to the redirect allow list. Password reset uses PKCE and returns to the site root, then opens the settings page.
+2. Create an account in the app, confirm the email, and sign in. For a deeper test, set `SUPABASE_TEST_EMAIL`/`SUPABASE_TEST_PASSWORD` in your shell and run `npm run check:supabase` again (see above), or simply use the app.
+3. Promote your first administrator from the SQL editor:
    ```sql
    update public.profiles set role = 'admin' where username = 'your_username';
    ```
-5. Worker-only secrets (never in `.env`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`. Set them with Wrangler when you deploy the Worker.
+4. Worker-only secrets (never in `.env`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`. Set them with Wrangler when you deploy the Worker.
+
+All four SQL migrations (`0001`-`0004`) are applied to the live project. Do not re-run them.
 
 ## Notes
 

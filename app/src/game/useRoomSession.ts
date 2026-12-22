@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { PracticeRoom } from './practice';
-import type { EngineEvent, Language, RoomSettings, RoomView, ServerMessage, Stroke, StrokeEvent, WordCategory } from './types';
+import type { EngineEvent, Language, RoomSettings, RoomView, ServerMessage, Stroke, WordCategory } from './types';
+import { applyStroke, shouldClearStrokes } from './roomState';
 import { RoomSocket, type ConnStatus } from '../net/wsClient';
 import { config, isRealtimeConfigured } from '../config';
 import { supabase } from '../lib/supabase';
@@ -12,29 +13,6 @@ export type SessionStatus = ConnStatus | 'local';
 export interface JoinError {
   code: string;
   message: string;
-}
-
-function applyStroke(strokes: Stroke[], event: StrokeEvent): Stroke[] {
-  switch (event.op) {
-    case 'start':
-      // A repeated start (reconnect replay, duplicated event) must not
-      // create a second copy of the same stroke.
-      return strokes.some((stroke) => stroke.id === event.stroke.id) ? strokes : [...strokes, event.stroke];
-    case 'points':
-      return strokes.map((stroke) =>
-        stroke.id === event.strokeId ? { ...stroke, points: [...stroke.points, ...event.points] } : stroke,
-      );
-    case 'end':
-      return strokes;
-    case 'reset':
-      return event.strokes;
-    case 'undo':
-      return strokes.slice(0, -1);
-    case 'clear':
-      return [];
-    default:
-      return strokes;
-  }
 }
 
 function mergeMessages<T extends { id: string; ts: number }>(a: T[], b: T[]): T[] {
@@ -171,12 +149,11 @@ export function useRoomSession(code: string): RoomSession {
           const next = previous
             ? { ...message.room, messages: mergeMessages(previous.messages, message.room.messages) }
             : message.room;
-          const newTurn = Boolean(previous && (previous.round !== next.round || previous.drawerId !== next.drawerId));
           roomRef.current = next;
           setRoomState(next);
           // Room snapshots intentionally omit the large stroke payload. Keep the
           // live canvas on ordinary timer/chat/guess updates, and clear only at a turn boundary.
-          if (newTurn || next.phase === 'lobby' || next.phase === 'gameEnd') setStrokes([]);
+          if (shouldClearStrokes(previous ?? null, next)) setStrokes([]);
         }
 
         break;

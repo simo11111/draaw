@@ -18,6 +18,7 @@ const COLORS = [
   '#FF66C4', '#A0522D', '#D2A679', '#FFD1DC',
 ];
 const BRUSHES = [4, 10, 20, 34];
+type DrawTool = 'pen' | 'eraser' | 'fill';
 
 function roomInvite(code: string): string {
   return `${window.location.origin}${window.location.pathname}#/room/${code}`;
@@ -375,8 +376,8 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
 // ------------------------------------------------------------------ game
 
 function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, onClear }: {
-  tool: 'pen' | 'eraser';
-  setTool: (tool: 'pen' | 'eraser') => void;
+  tool: DrawTool;
+  setTool: (tool: DrawTool) => void;
   color: string;
   setColor: (color: string) => void;
   width: number;
@@ -420,6 +421,7 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
       </div>
       <div className="mx-1 h-6 w-px bg-line" />
       <div className="flex items-center gap-1">
+        <button onClick={() => setTool('fill')} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === 'fill' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-muted hover:bg-white/5'}`} aria-label="Fill bucket" title="Fill bucket"><Icon name="bucket" size={15} /></button>
         <button onClick={() => setTool('eraser')} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === 'eraser' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-muted hover:bg-white/5'}`} aria-label="Eraser"><Icon name="eraser" size={15} /></button>
         <button onClick={onUndo} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
         <button onClick={onClear} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger" aria-label="Clear canvas"><Icon name="trash" size={15} /></button>
@@ -504,7 +506,7 @@ export function GameRoom({ code }: { code: string }) {
   const { toast, go } = useApp();
   const session = useRoomSession(code);
   const { room } = session;
-  const [tool, setTool] = useState<'pen' | 'eraser'>('pen');
+  const [tool, setTool] = useState<DrawTool>('pen');
   const [color, setColor] = useState(COLORS[1]);
   const [width, setWidth] = useState(BRUSHES[1]);
   const [mobileTab, setMobileTab] = useState<'chat' | 'players'>('chat');
