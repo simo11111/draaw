@@ -46,6 +46,8 @@ export interface PlayerState {
   guessed: boolean;
   isBot: boolean;
   joinedAt: number;
+  correctGuesses: number;
+  drawerPoints: number;
 }
 
 export type AvatarSeed = string;
@@ -140,7 +142,7 @@ export type EngineEvent =
 
 /** Messages a browser sends to a room. */
 export type ClientMessage =
-  | { t: 'join'; code: string; playerId: string; name: string; avatar: string; password?: string; reconnectToken?: string; settings?: Partial<RoomSettings>; msgId: string }
+  | { t: 'join'; code: string; playerId: string; name: string; avatar: string; password?: string; reconnectToken?: string; settings?: Partial<RoomSettings>; accessToken?: string; msgId: string }
   | { t: 'start'; msgId: string }
   | { t: 'again'; msgId: string }
   | { t: 'choose'; word: string; msgId: string }

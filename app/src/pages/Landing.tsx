@@ -1,12 +1,50 @@
+import { useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { Avatar, Badge, Button, Chip, Icon, LevelBadge, Progress, RankEmblem, SectionTitle } from '../components/ui';
 import { HeroArt, RoomDoodle } from '../components/Art';
-import { ACHIEVEMENTS, DEMO_ROOMS, GAME_STATS, LADDER } from '../data/demo';
+import { ACHIEVEMENTS, DEMO_ROOMS, LADDER, type LadderPlayer } from '../data/demo';
 import { rankForLevel } from '../store';
+import { isSupabaseConfigured } from '../config';
+import { fetchLeaderboard } from '../lib/supabase';
+
+const HERO_STATS = [
+  { label: 'Word languages', value: '4' },
+  { label: 'Players per room', value: '20' },
+  { label: 'Downloads', value: '0' },
+  { label: 'Price', value: 'Free' },
+];
 
 export function Landing() {
   const { tr, go, profile } = useApp();
-  const featuredPlayers = LADDER.slice(3, 6);
+  const [liveLadder, setLiveLadder] = useState<LadderPlayer[] | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void fetchLeaderboard('global', 8).then((rows) => {
+      if (cancelled || !rows) return;
+      setLiveLadder(
+        rows.map((row) => ({
+          id: row.user_id,
+          username: row.profiles?.username ?? 'player',
+          displayName: row.profiles?.display_name ?? 'Player',
+          avatar: row.profiles?.avatar_seed ?? 'fox',
+          country: row.profiles?.country ?? row.country ?? '',
+          level: row.profiles?.level ?? 1,
+          xp: row.profiles?.xp ?? 0,
+          wins: row.wins,
+          points: row.points,
+          trend: (row.previous_rank ?? row.rank ?? 0) - (row.rank ?? 0),
+        })),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const ladder = liveLadder ?? LADDER;
+  const featuredPlayers = ladder.length >= 6 ? ladder.slice(3, 6) : ladder.slice(0, 3);
 
   return (
     <div className="overflow-x-clip">
@@ -55,9 +93,9 @@ export function Landing() {
               </div>
               <div className="text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-cream">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" /> 9,431
+                  <span className="h-1.5 w-1.5 rounded-full bg-success" /> {tr('Up to 20', 'Jusqu’à 20', 'حتى 20')}
                 </span>{' '}
-                {tr('players online right now', 'joueurs en ligne maintenant', 'لاعبًا متصلين الآن')}
+                {tr('players in one room', 'joueurs dans un salon', 'لاعبًا في الغرفة الواحدة')}
               </div>
             </div>
           </div>
@@ -69,7 +107,7 @@ export function Landing() {
 
         <div className="container-page">
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line/70 sm:grid-cols-4">
-            {GAME_STATS.map((stat) => (
+            {HERO_STATS.map((stat) => (
               <div key={stat.label} className="bg-ink-2/80 px-4 py-4">
                 <div className="font-display text-xl font-bold text-cream sm:text-2xl">{stat.value}</div>
                 <div className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-muted">{stat.label}</div>
@@ -173,7 +211,7 @@ export function Landing() {
               <Button variant="ghost" size="sm" iconRight="arrowRight" onClick={() => go('/rankings')}>{tr('All ranks', 'Tout voir', 'كل الرتب')}</Button>
             </div>
             <div className="divide-y divide-line/50">
-              {LADDER.slice(0, 5).map((player, index) => (
+              {ladder.slice(0, 5).map((player, index) => (
                 <div key={player.id} className="flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.025]">
                   <span className={`w-5 text-center font-display text-sm font-bold ${index === 0 ? 'text-gold' : index === 1 ? 'text-[#c7c9d1]' : index === 2 ? 'text-[#b87b52]' : 'text-muted'}`}>{index + 1}</span>
                   <Avatar seed={player.avatar} name={player.displayName} size={34} frame={index === 0 ? 'gold' : 'none'} />
@@ -193,6 +231,11 @@ export function Landing() {
                 </div>
               ))}
             </div>
+            {!isSupabaseConfigured && (
+              <div className="border-t border-line/50 px-4 py-2.5 text-[10px] text-muted">
+                {tr('Preview names. Connect your Supabase project to show real players.', 'Noms d’aperçu. Connectez Supabase pour afficher de vrais joueurs.', 'أسماء معاينة. اربط Supabase لعرض لاعبين حقيقيين.')}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col gap-5">

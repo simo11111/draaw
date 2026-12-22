@@ -8,9 +8,9 @@
   },
   "stack": "React + TypeScript (Vite)",
   "status": "ready",
-  "note": "Ready: about 95% like the original, 3 of 3 claims hold.",
+  "note": "Ready: about 95% like the original, 3 of 3 claims hold. 2 questions about the original are still open.",
   "created_ms": 1797878713703,
-  "updated_ms": 1797886573791,
+  "updated_ms": 1797913741857,
   "checks": [
     {
       "round": 1,
@@ -65,13 +65,94 @@
           "passed": true
         }
       ]
+    },
+    {
+      "round": 3,
+      "check": "web-visual",
+      "passed": true,
+      "similarity": 95.38721072158832,
+      "note": "1440 px: 99% alike (layout 100%, detail 97%; page height 1021 vs 1021 px); 768 px: 98% alike (layout 99%, detail 97%; page height 900 vs 900 px); 390 px: 89% alike (layout 98%, detail 81%; page height 1065 vs 1064 px); text 100% alike; structure 71% alike",
+      "artifacts": [
+        "checks\\round-3\\screenshot-1440.png",
+        "checks\\round-3\\screenshot-768.png",
+        "checks\\round-3\\screenshot-390.png"
+      ],
+      "at_ms": 1797910255420,
+      "claims": [
+        {
+          "title": "The start page doesn't scroll sideways at 1440 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 768 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 390 px",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "check": "web-visual",
+      "passed": true,
+      "similarity": 95.38721072158832,
+      "note": "1440 px: 99% alike (layout 100%, detail 97%; page height 1021 vs 1021 px); 768 px: 98% alike (layout 99%, detail 97%; page height 900 vs 900 px); 390 px: 89% alike (layout 98%, detail 81%; page height 1065 vs 1064 px); text 100% alike; structure 71% alike",
+      "artifacts": [
+        "checks\\round-0\\screenshot-1440.png",
+        "checks\\round-0\\screenshot-768.png",
+        "checks\\round-0\\screenshot-390.png"
+      ],
+      "at_ms": 1797912468190,
+      "claims": [
+        {
+          "title": "The start page doesn't scroll sideways at 1440 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 768 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 390 px",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "check": "web-visual",
+      "passed": true,
+      "similarity": 95.38721072158832,
+      "note": "1440 px: 99% alike (layout 100%, detail 97%; page height 1021 vs 1021 px); 768 px: 98% alike (layout 99%, detail 97%; page height 900 vs 900 px); 390 px: 89% alike (layout 98%, detail 81%; page height 1065 vs 1064 px); text 100% alike; structure 71% alike",
+      "artifacts": [
+        "checks\\round-5\\screenshot-1440.png",
+        "checks\\round-5\\screenshot-768.png",
+        "checks\\round-5\\screenshot-390.png"
+      ],
+      "at_ms": 1797913741841,
+      "claims": [
+        {
+          "title": "The start page doesn't scroll sideways at 1440 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 768 px",
+          "passed": true
+        },
+        {
+          "title": "The start page doesn't scroll sideways at 390 px",
+          "passed": true
+        }
+      ]
     }
   ],
   "agent_session": null,
   "agent_session_by": "opencode",
   "capture_deep": false,
   "allowed_actions": [],
-  "last_reply": "Now I understand the situation: the original gartic.io capture is the Cloudflare block page, and the build currently shows the MIMO DRAW landing page instead. I'll rebuild the start page to match the original while keeping the rest of the app.\n\nI rebuilt the start page to match the captured original: it is Cloudflare's \"Sorry, you have been blocked\" page for gartic.io (white header, grey browser-illustration band with the red X, two-column copy, 13px footer line, system font), while keeping the MIMO DRAW product reachable at `/#/home` and its other routes.\n\nFinal `rebuild_check`: **95% alike and passing** - 1440 px 99%, 768 px 98%, 390 px 89%, text 100%, structure 71%. The remaining unverified comparison is 390 px detail (81%): the hand-drawn X shape and small text offsets; the real gartic.io drawing interface was never observable in Clean room, only the block page.",
+  "last_reply": "I connected the app to your new Supabase project and tested it against the live database. The connection works: 22 checks passed, and the project answered every profile, friends, statistics, rankings, moderation, storage and sign-in query the app makes, except the match-history tables. Those 4 failures come from two things only you can apply in the Supabase dashboard: the match tables' security rules loop on each other (I wrote a migration that fixes it), and the match-results migration hasn't been applied yet. Your initial migration is in place, but three later ones still need to be run in the Supabase SQL editor.\n\nThe sign-in service is reachable with email sign-up enabled, though email confirmation is switched on. That means I couldn't test profile creation, avatar upload or friend requests with a real signed-in session, so those are reported as skipped rather than verified. The avatars storage bucket does exist, is publicly readable, and correctly refuses anonymous uploads.\n\nNothing was deployed and no data was changed. The production build passes, all 34 automated tests pass, and the visual check is unchanged at 95%. Once you've run the three migrations and confirmed a test account, ask me to re-run the connection check and I'll verify the remaining signed-in flows.",
   "asset_budget_usd": 5.0,
   "generate_assets": false,
   "builder": "OpenCode",

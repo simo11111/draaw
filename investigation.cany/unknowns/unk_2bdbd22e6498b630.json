@@ -1,0 +1,15 @@
+{
+  "id": "unk_2bdbd22e6498b630",
+  "revision": 1,
+  "question": "Does the Worker’s apply_match_result function persist a finished match correctly on the live project?",
+  "severity": "high",
+  "domain": "supabase",
+  "status": "open",
+  "probes": [
+    "Apply migration 0002.",
+    "Deploy the Worker with the service-role secret (or call the RPC from the SQL editor with the service role).",
+    "Finish one match and inspect matches, match_players, player_statistics, rankings and player_achievements."
+  ],
+  "evidence_for": [],
+  "evidence_against": []
+}

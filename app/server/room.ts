@@ -1,12 +1,14 @@
 import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
-import type { ClientMessage, EngineEvent, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
+import type { ClientMessage, EngineEvent, PlayerState, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
+import { verifySupabaseJwt, type AuthEnv } from './auth';
 
-export interface Env {
+export interface Env extends AuthEnv {
   ROOMS: DurableObjectNamespace;
-  SUPABASE_URL?: string;
+  LOBBY?: DurableObjectNamespace;
   SUPABASE_ANON_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   ADMIN_TOKEN?: string;
+  ENVIRONMENT?: string;
 }
 
 interface Attachment {
@@ -15,6 +17,7 @@ interface Attachment {
   token: string;
   joined: boolean;
   seen: string[];
+  authId?: string;
 }
 
 const MAX_FRAME = 32_000;
@@ -66,6 +69,9 @@ export class RoomDO {
   private engine: RoomEngine | null = null;
   private loaded = false;
   private tokens = new Map<string, string>();
+  private identities = new Map<string, string>();
+  private persistedMatches = new Set<string>();
+  private matchStartedAt: number | null = null;
   private code = 'ROOM';
   private queue: Promise<void> = Promise.resolve();
   private rate = new Map<WebSocket, { at: number; kind: string }[]>();
@@ -131,6 +137,11 @@ export class RoomDO {
       await this.persist();
       this.broadcastState();
     }
+    if (this.ctx.getWebSockets().length === 0) {
+      await this.syncLobby(true);
+    } else {
+      await this.syncLobby();
+    }
     await this.scheduleCleanupIfEmpty();
   }
 
@@ -141,16 +152,24 @@ export class RoomDO {
   async alarm(): Promise<void> {
     const sockets = this.ctx.getWebSockets();
     if (sockets.length === 0) {
+      await this.syncLobby(true);
       await this.ctx.storage.deleteAll();
       this.engine = null;
       this.loaded = true;
       this.tokens.clear();
+      this.identities.clear();
+      this.persistedMatches.clear();
+      this.matchStartedAt = null;
       return;
     }
     const engine = await this.loadEngine();
     if (!engine) return;
+    const phaseBefore = engine.phase;
     const events = engine.tick(Date.now());
+    const gameEnded = events.some((event) => event.type === 'gameEnd');
     this.dispatch(events);
+    if (gameEnded) await this.persistMatch(engine);
+    if (events.length && engine.phase !== phaseBefore) await this.syncLobby();
     await this.persist();
     await this.scheduleAlarm();
   }
@@ -170,12 +189,21 @@ export class RoomDO {
     }
     const tokens = await this.ctx.storage.get<Record<string, string>>('tokens');
     if (tokens) this.tokens = new Map(Object.entries(tokens));
+    const identities = await this.ctx.storage.get<Record<string, string>>('identities');
+    if (identities) this.identities = new Map(Object.entries(identities));
+    const persisted = await this.ctx.storage.get<string[]>('persistedMatches');
+    if (persisted) this.persistedMatches = new Set(persisted);
+    const startedAt = await this.ctx.storage.get<number>('matchStartedAt');
+    if (typeof startedAt === 'number') this.matchStartedAt = startedAt;
     return this.engine;
   }
 
   private async persist(): Promise<void> {
     if (this.engine) await this.ctx.storage.put('engine', this.engine.serialize());
     await this.ctx.storage.put('tokens', Object.fromEntries(this.tokens));
+    await this.ctx.storage.put('identities', Object.fromEntries(this.identities));
+    await this.ctx.storage.put('persistedMatches', [...this.persistedMatches]);
+    await this.ctx.storage.put('matchStartedAt', this.matchStartedAt);
   }
 
   private async scheduleAlarm(): Promise<void> {
@@ -264,6 +292,78 @@ export class RoomDO {
     }
   }
 
+  /**
+   * Persists a finished match through the service-role-only SQL function
+   * `apply_match_result`. The Durable Object is the authority for the final
+   * scores, so the browser never submits results. The external id makes the
+   * write idempotent even if a retry happens.
+   */
+  private async persistMatch(engine: RoomEngine): Promise<void> {
+    const url = this.env.SUPABASE_URL?.replace(/\/+$/, '');
+    const key = this.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) return;
+    const startedAt = this.matchStartedAt ?? Date.now();
+    const externalId = `${this.code}:${startedAt}`;
+    if (this.persistedMatches.has(externalId)) return;
+
+    const participants = [...engine.players.values()]
+      .map((player) => ({ player, userId: this.identities.get(player.id) }))
+      .filter((entry): entry is { player: PlayerState; userId: string } => Boolean(entry.userId));
+    if (!participants.length) {
+      this.persistedMatches.add(externalId);
+      await this.persist();
+      return;
+    }
+
+    const ranked = [...participants].sort((a, b) => b.player.score - a.player.score);
+    const payload = {
+      p_external_id: externalId,
+      p_room_code: this.code,
+      p_host_id: this.identities.get(engine.hostId) ?? null,
+      p_language: engine.settings.language,
+      p_settings: {
+        name: engine.settings.name,
+        rounds: engine.settings.rounds,
+        roundSeconds: engine.settings.roundSeconds,
+        pointsGoal: engine.settings.pointsGoal,
+        categories: engine.settings.categories,
+        maxPlayers: engine.settings.maxPlayers,
+      },
+      p_total_rounds: engine.settings.rounds,
+      p_winner_id: ranked[0]?.userId ?? null,
+      p_started_at: new Date(startedAt).toISOString(),
+      p_finished_at: new Date().toISOString(),
+      p_players: ranked.map((entry, index) => ({
+        user_id: entry.userId,
+        name: entry.player.name,
+        score: entry.player.score,
+        place: index + 1,
+        correct_guesses: entry.player.correctGuesses,
+        drawer_points: entry.player.drawerPoints,
+      })),
+    };
+
+    try {
+      const response = await fetch(`${url}/rest/v1/rpc/apply_match_result`, {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          authorization: `Bearer ${key}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        console.error('match persistence failed', response.status, await response.text());
+        return;
+      }
+      this.persistedMatches.add(externalId);
+      await this.persist();
+    } catch (error) {
+      console.error('match persistence failed', error);
+    }
+  }
+
   private allowed(ws: WebSocket, kind: string, limit: number, windowMs: number): boolean {
     const now = Date.now();
     const entries = (this.rate.get(ws) ?? []).filter((entry) => now - entry.at < windowMs);
@@ -332,6 +432,7 @@ export class RoomDO {
     }
 
     let events: EngineEvent[] = [];
+    const phaseBefore = engine.phase;
     switch (message.t) {
       case 'start':
         events = engine.startGame(att.playerId);
@@ -392,8 +493,12 @@ export class RoomDO {
 
     this.dispatch(events);
     if (events.length) {
+      if (phaseBefore === 'lobby' && engine.phase !== 'lobby') this.matchStartedAt = Date.now();
+      if (engine.phase === 'lobby' && phaseBefore !== 'lobby') this.matchStartedAt = null;
+      if (events.some((event) => event.type === 'gameEnd')) await this.persistMatch(engine);
       await this.persist();
       await this.scheduleAlarm();
+      if (message.t !== 'stroke') await this.syncLobby();
     }
   }
 
@@ -411,7 +516,24 @@ export class RoomDO {
       this.send(ws, { t: 'error', code: 'wrong_room', message: 'This room code does not match the connection.' });
       return;
     }
-    const playerId = String(message.playerId ?? '').slice(0, 64);
+    const accessToken = typeof message.accessToken === 'string' ? message.accessToken.slice(0, 4096) : '';
+    let authId: string | undefined;
+    if (accessToken) {
+      const auth = await verifySupabaseJwt(accessToken, this.env);
+      if (!auth.ok) {
+        this.send(ws, { t: 'error', code: auth.code, message: auth.message });
+        return;
+      }
+      authId = auth.user.id;
+    }
+    let playerId = String(message.playerId ?? '').slice(0, 64);
+    if (authId) {
+      // Signed-in identity is assigned by the server, never chosen by the client.
+      playerId = `u_${authId}`;
+    } else if (playerId.startsWith('u_')) {
+      this.send(ws, { t: 'error', code: 'bad_identity', message: 'That player id is reserved for signed-in accounts.' });
+      return;
+    }
     const name = String(message.name ?? '').trim().slice(0, 24);
     const avatar = String(message.avatar ?? 'fox').slice(0, 20);
     if (!/^[a-zA-Z0-9_-]{3,64}$/.test(playerId) || name.length < 1) {
@@ -467,13 +589,54 @@ export class RoomDO {
 
     const freshToken = crypto.randomUUID();
     this.tokens.set(freshToken, playerId);
-    const next: Attachment = { playerId, name, token: freshToken, joined: true, seen: [] };
+    if (authId) this.identities.set(playerId, authId);
+    const next: Attachment = { playerId, name, token: freshToken, joined: true, seen: [], authId };
     ws.serializeAttachment(next);
     const room = engine.snapshot(playerId);
     this.send(ws, { t: 'welcome', playerId, reconnectToken: freshToken, room, sync: true });
     this.broadcastState();
     await this.persist();
     await this.scheduleAlarm();
-    void this.env;
+    await this.syncLobby();
+  }
+
+  /** Publishes a safe room summary to the public directory (never the password or game state). */
+  private async syncLobby(remove = false): Promise<void> {
+    const lobby = this.env.LOBBY;
+    if (!lobby) return;
+    try {
+      const stub = lobby.get(lobby.idFromName('global'));
+      if (remove) {
+        await stub.fetch('https://lobby/unregister', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: this.code }),
+        });
+        return;
+      }
+      const engine = this.engine;
+      if (!engine) return;
+      const host = engine.players.get(engine.hostId);
+      await stub.fetch('https://lobby/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          code: this.code,
+          name: engine.settings.name,
+          host: host?.name ?? 'Host',
+          hostAvatar: host?.avatar ?? 'fox',
+          language: engine.settings.language,
+          players: engine.players.size,
+          maxPlayers: engine.settings.maxPlayers,
+          rounds: engine.settings.rounds,
+          roundSeconds: engine.settings.roundSeconds,
+          tags: engine.settings.categories,
+          hasPassword: Boolean(engine.settings.password),
+          phase: engine.phase,
+        }),
+      });
+    } catch (error) {
+      console.error('lobby sync failed', error);
+    }
   }
 }

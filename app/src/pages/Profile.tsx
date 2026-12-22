@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { levelProgress, rankForLevel, useApp, type PlayerProfile } from '../store';
 import { PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input } from '../components/ui';
@@ -6,40 +6,123 @@ import { ACHIEVEMENTS, LADDER } from '../data/demo';
 import { flagEmoji, prettyDate } from '../lib/format';
 import { CATEGORY_META } from '../game/words';
 import type { WordCategory } from '../game/types';
+import { isSupabaseConfigured } from '../config';
+import { fetchProfileByUsername, type CloudProfile } from '../lib/supabase';
 
 const AVATARS = ['fox', 'cat', 'owl', 'ghost', 'robot', 'blob', 'frog', 'lion'];
 const FRAMES: PlayerProfile['avatarFrame'][] = ['none', 'bronze', 'silver', 'gold', 'crimson'];
 
+function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfile {
+  return {
+    ...base,
+    id: cloud.id,
+    username: cloud.username,
+    displayName: cloud.display_name,
+    avatar: cloud.avatar_seed || base.avatar,
+    avatarUrl: cloud.avatar_url ?? undefined,
+    avatarFrame: FRAMES.includes(cloud.avatar_frame as PlayerProfile['avatarFrame'])
+      ? (cloud.avatar_frame as PlayerProfile['avatarFrame'])
+      : base.avatarFrame,
+    country: cloud.country ?? '',
+    bio: cloud.bio ?? '',
+    joinedAt: cloud.created_at ? cloud.created_at.slice(0, 10) : base.joinedAt,
+    level: cloud.level,
+    xp: cloud.xp,
+    points: cloud.points,
+    matches: cloud.player_statistics?.matches ?? 0,
+    wins: cloud.player_statistics?.wins ?? 0,
+    bestScore: cloud.player_statistics?.best_score ?? 0,
+    streak: cloud.player_statistics?.current_streak ?? 0,
+    bestStreak: cloud.player_statistics?.best_streak ?? 0,
+    achievements: cloud.player_achievements?.map((row) => row.achievement_id) ?? [],
+    privacy: ['public', 'friends', 'private'].includes(cloud.privacy) ? (cloud.privacy as PlayerProfile['privacy']) : 'public',
+    role: cloud.role === 'admin' ? 'admin' : 'player',
+    favoriteCategories: [],
+  };
+}
+
 export function Profile({ username }: { username?: string }) {
-  const { profile, updateProfile, tr, toast, go, history, friends, lang } = useApp();
+  const { profile, updateProfile, tr, toast, go, history, friends, lang, cloudUser, sendFriendRequest } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState(profile);
+  const [cloud, setCloud] = useState<CloudProfile | null>(null);
+  const [cloudState, setCloudState] = useState<'idle' | 'loading' | 'found' | 'missing'>('idle');
 
-  const ladderPlayer = username && username !== profile.username ? LADDER.find((p) => p.username === username) : undefined;
-  const isMe = !ladderPlayer;
+  const requested = username && username !== profile.username ? username : null;
 
-  const subject: PlayerProfile = ladderPlayer
-    ? {
-        ...profile,
-        id: ladderPlayer.id,
-        username: ladderPlayer.username,
-        displayName: ladderPlayer.displayName,
-        avatar: ladderPlayer.avatar,
-        country: ladderPlayer.country,
-        level: ladderPlayer.level,
-        xp: ladderPlayer.xp,
-        points: ladderPlayer.points,
-        wins: ladderPlayer.wins,
-        matches: Math.round(ladderPlayer.wins * 1.9),
-        bestScore: 520,
-        streak: 4,
-        bestStreak: 12,
-        bio: 'Competitive doodler. Mostly here for the impossible words.',
-        achievements: ACHIEVEMENTS.filter((a) => ladderPlayer.level > 10 || a.rarity === 'common').slice(0, 6).map((a) => a.id),
-        privacy: 'public',
-        role: 'player',
+  useEffect(() => {
+    if (!requested || !isSupabaseConfigured) {
+      setCloud(null);
+      setCloudState('idle');
+      return;
+    }
+    let cancelled = false;
+    setCloudState('loading');
+    void fetchProfileByUsername(requested).then((row) => {
+      if (cancelled) return;
+      if (row) {
+        setCloud(row);
+        setCloudState('found');
+      } else {
+        setCloud(null);
+        setCloudState('missing');
       }
-    : profile;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [requested]);
+
+  const isMe = !requested;
+  const demoPlayer = requested && !isSupabaseConfigured ? LADDER.find((p) => p.username === requested) : undefined;
+
+  const subject: PlayerProfile | null = isMe
+    ? profile
+    : cloud
+      ? playerFromCloud(profile, cloud)
+      : demoPlayer
+        ? {
+            ...profile,
+            id: demoPlayer.id,
+            username: demoPlayer.username,
+            displayName: demoPlayer.displayName,
+            avatar: demoPlayer.avatar,
+            country: demoPlayer.country,
+            level: demoPlayer.level,
+            xp: demoPlayer.xp,
+            points: demoPlayer.points,
+            wins: demoPlayer.wins,
+            matches: Math.round(demoPlayer.wins * 1.9),
+            bestScore: 520,
+            streak: 4,
+            bestStreak: 12,
+            bio: 'Competitive doodler. Mostly here for the impossible words.',
+            achievements: ACHIEVEMENTS.filter((a) => demoPlayer.level > 10 || a.rarity === 'common').slice(0, 6).map((a) => a.id),
+            privacy: 'public',
+            role: 'player',
+          }
+        : null;
+
+  if (!subject) {
+    return (
+      <PageShell className="max-w-3xl">
+        <Card className="p-8 text-center">
+          <Icon name={cloudState === 'loading' ? 'refresh' : 'user'} size={30} className={`mx-auto ${cloudState === 'loading' ? 'animate-spin text-accent' : 'text-muted/60'}`} />
+          <h1 className="mt-3 font-display text-xl font-bold">
+            {cloudState === 'loading' ? tr('Loading profile…', 'Chargement du profil…', 'جارٍ تحميل الملف…') : tr('Profile not found', 'Profil introuvable', 'الملف غير موجود')}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {cloudState === 'loading'
+              ? tr('Fetching this player from the server.', 'Récupération du joueur depuis le serveur.', 'جارٍ جلب اللاعب من الخادم.')
+              : tr('There is no public player with that username.', 'Aucun joueur public avec ce nom.', 'لا يوجد لاعب عام بهذا الاسم.')}
+          </p>
+          <Button className="mt-4" variant="secondary" icon="users" onClick={() => go('/friends')}>{tr('Find players', 'Trouver des joueurs', 'ابحث عن لاعبين')}</Button>
+        </Card>
+      </PageShell>
+    );
+  }
+
+  const subjectHistory = isMe ? history : [];
 
   const rank = rankForLevel(subject.level);
   const progress = levelProgress(subject.xp);
@@ -66,7 +149,7 @@ export function Profile({ username }: { username?: string }) {
   const saveProfile = () => {
     updateProfile({
       displayName: draft.displayName.trim() || profile.displayName,
-      username: draft.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || profile.username,
+      ...(cloudUser ? {} : { username: draft.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || profile.username }),
       bio: draft.bio.slice(0, 180),
       country: draft.country,
       avatar: draft.avatar,
@@ -120,8 +203,8 @@ export function Profile({ username }: { username?: string }) {
               </div>
             </div>
             <div className="flex items-center gap-2 pb-1">
-              {!isMe && <Button size="sm" icon="plus" onClick={() => toast('Friend request sent', 'success')}>Add friend</Button>}
-              <Button size="sm" variant="ghost" icon="chat" onClick={() => toast('Direct messages come with Supabase auth')}>Message</Button>
+              {!isMe && <Button size="sm" icon="plus" onClick={() => sendFriendRequest(subject.username)}>{tr('Add friend', 'Ajouter', 'إضافة صديق')}</Button>}
+              <Button size="sm" variant="ghost" icon="chat" onClick={() => toast(tr('Direct messages are not available yet.', 'Les messages privés ne sont pas encore disponibles.', 'الرسائل الخاصة غير متاحة بعد.'))}>{tr('Message', 'Message', 'رسالة')}</Button>
             </div>
           </div>
 
@@ -186,13 +269,13 @@ export function Profile({ username }: { username?: string }) {
           <Card className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-line/70 px-5 py-4">
               <h2 className="flex items-center gap-2 font-display text-base font-bold"><Icon name="list" size={16} className="text-accent" /> {tr('Recent matches', 'Parties récentes', 'المباريات الأخيرة')}</h2>
-              <Badge>{history.length}</Badge>
+              <Badge>{subjectHistory.length}</Badge>
             </div>
-            {history.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No matches yet - play a round!</div>
+            {subjectHistory.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">{isMe ? tr('No matches yet - play a round!', 'Aucune partie - jouez une manche !', 'لا مباريات بعد - العب جولة!') : tr('This player’s match history is private.', 'L’historique de ce joueur est privé.', 'سجل مباريات هذا اللاعب خاص.')}</div>
             ) : (
               <div className="divide-y divide-line/50">
-                {history.slice(0, 6).map((match) => (
+                {subjectHistory.slice(0, 6).map((match) => (
                   <div key={match.id} className="flex items-center gap-3 px-4 py-3">
                     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${match.won ? 'border-gold/40 bg-gold/10 text-gold' : 'border-line bg-card text-muted'}`}>
                       <Icon name={match.won ? 'trophy' : 'pencil'} size={15} />
@@ -202,7 +285,7 @@ export function Profile({ username }: { username?: string }) {
                         <span className="truncate text-xs font-semibold text-cream">{match.room}</span>
                         <Badge tone={match.mode === 'practice' ? 'neutral' : 'accent'}>{match.mode}</Badge>
                       </div>
-                      <div className="text-[10px] text-muted">{prettyDate(match.date, lang)} · {match.players} players · {match.rounds} rounds</div>
+                      <div className="text-[10px] text-muted">{prettyDate(match.date, lang)} · {match.players > 0 ? `${match.players} players · ` : ''}{match.rounds} rounds</div>
                     </div>
                     <div className="text-end">
                       <div className={`font-display text-xs font-bold ${match.place === 1 ? 'text-gold' : 'text-cream'}`}>#{match.place}</div>
@@ -231,27 +314,29 @@ export function Profile({ username }: { username?: string }) {
             <p className="mt-3 text-[10px] leading-relaxed text-muted">Earn XP with every match, correct guess and drawing. The next rank unlocks at level {rank.id === 'bronze' ? 5 : rank.id === 'silver' ? 10 : rank.id === 'gold' ? 15 : rank.id === 'platinum' ? 20 : rank.id === 'diamond' ? 30 : 50}.</p>
           </Card>
 
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold">{tr('Friends', 'Amis', 'الأصدقاء')}</h2>
-              <Button size="sm" variant="ghost" onClick={() => go('/friends')}>Manage</Button>
-            </div>
-            <div className="mt-3 space-y-2">
-              {friends.slice(0, 5).map((friend) => (
-                <div key={friend.id} className="flex items-center gap-2.5">
-                  <div className="relative">
-                    <Avatar seed={friend.avatar} size={28} />
-                    <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
+          {isMe && (
+            <Card className="p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-sm font-bold">{tr('Friends', 'Amis', 'الأصدقاء')}</h2>
+                <Button size="sm" variant="ghost" onClick={() => go('/friends')}>Manage</Button>
+              </div>
+              <div className="mt-3 space-y-2">
+                {friends.slice(0, 5).map((friend) => (
+                  <div key={friend.id} className="flex items-center gap-2.5">
+                    <div className="relative">
+                      <Avatar seed={friend.avatar} size={28} />
+                      <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs text-cream">{friend.displayName}</div>
+                      <div className="truncate text-[9px] text-muted">{friend.online ? friend.status : 'offline'}</div>
+                    </div>
+                    <LevelBadge level={friend.level} size="sm" />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs text-cream">{friend.displayName}</div>
-                    <div className="truncate text-[9px] text-muted">{friend.online ? friend.status : 'offline'}</div>
-                  </div>
-                  <LevelBadge level={friend.level} size="sm" />
-                </div>
-              ))}
-            </div>
-          </Card>
+                ))}
+              </div>
+            </Card>
+          )}
 
           <Card className="p-5">
             <h2 className="font-display text-sm font-bold">{tr('Privacy', 'Confidentialité', 'الخصوصية')}</h2>
@@ -274,7 +359,7 @@ export function Profile({ username }: { username?: string }) {
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Display name" value={draft.displayName} maxLength={28} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
-            <Input label="Username" value={draft.username} maxLength={20} onChange={(e) => setDraft({ ...draft, username: e.target.value })} hint="Letters, numbers and underscore" />
+            <Input label="Username" value={draft.username} maxLength={20} readOnly={Boolean(cloudUser)} onChange={(e) => setDraft({ ...draft, username: e.target.value })} hint={cloudUser ? 'Usernames are permanent for cloud accounts' : 'Letters, numbers and underscore'} />
           </div>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Bio</span>

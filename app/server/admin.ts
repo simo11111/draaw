@@ -1,0 +1,355 @@
+/**
+ * Admin API Worker routes.
+ *
+ * Every request is authorised on the server before touching data:
+ *  1. `Authorization: Bearer <ADMIN_TOKEN>` is accepted only when the
+ *     deployment configured ADMIN_TOKEN (bootstrap / automation).
+ *  2. Otherwise a Supabase access token is verified and the caller's profile
+ *     must have role = 'admin' and status = 'active' in the database. A role
+ *     claim sent by a browser is never trusted.
+ *
+ * All data access uses the service-role key, which never leaves the Worker.
+ */
+import { verifySupabaseJwt, type AuthEnv } from './auth';
+
+export interface AdminEnv extends AuthEnv {
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  ADMIN_TOKEN?: string;
+}
+
+type Actor = { id: string | null; via: 'token' | 'jwt' };
+
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+function requireServiceKey(env: AdminEnv): string {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new HttpError(503, 'The admin API needs SUPABASE_SERVICE_ROLE_KEY as a Worker secret.');
+  return key;
+}
+
+function apiBase(env: AdminEnv): string {
+  const url = env.SUPABASE_URL?.replace(/\/+$/, '');
+  if (!url) throw new HttpError(503, 'The admin API needs SUPABASE_URL as a Worker secret.');
+  return `${url}/rest/v1`;
+}
+
+async function rest<T = unknown>(
+  env: AdminEnv,
+  path: string,
+  init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<T> {
+  const key = requireServiceKey(env);
+  const response = await fetch(`${apiBase(env)}/${path}`, {
+    method: init.method ?? 'GET',
+    headers: {
+      apikey: key,
+      authorization: `Bearer ${key}`,
+      'content-type': 'application/json',
+      ...init.headers,
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+  if (!response.ok) {
+    const detail =
+      data && typeof data === 'object' && 'message' in data
+        ? String((data as { message: unknown }).message)
+        : `Supabase request failed (${response.status})`;
+    throw new HttpError(response.status >= 500 ? 502 : 400, detail);
+  }
+  return data as T;
+}
+
+async function countRows(env: AdminEnv, table: string, filter = ''): Promise<number> {
+  const key = requireServiceKey(env);
+  const response = await fetch(`${apiBase(env)}/${table}?select=id${filter ? `&${filter}` : ''}`, {
+    method: 'HEAD',
+    headers: {
+      apikey: key,
+      authorization: `Bearer ${key}`,
+      prefer: 'count=exact',
+      range: '0-0',
+    },
+  });
+  if (!response.ok) return 0;
+  const range = response.headers.get('content-range') ?? '';
+  const total = Number(range.split('/')[1]);
+  return Number.isFinite(total) ? total : 0;
+}
+
+async function authenticate(request: Request, env: AdminEnv): Promise<Actor> {
+  const header = request.headers.get('authorization') ?? '';
+  const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+  if (!token) throw new HttpError(401, 'Sign in as an administrator first.');
+
+  if (env.ADMIN_TOKEN && token === env.ADMIN_TOKEN) {
+    return { id: null, via: 'token' };
+  }
+
+  const auth = await verifySupabaseJwt(token, env);
+  if (!auth.ok) throw new HttpError(401, auth.message);
+
+  const rows = await rest<Array<{ id: string; role: string; status: string }>>(
+    env,
+    `profiles?id=eq.${encodeURIComponent(auth.user.id)}&select=id,role,status`,
+  );
+  const profile = rows[0];
+  if (!profile || profile.role !== 'admin' || profile.status !== 'active') {
+    throw new HttpError(403, 'This account is not an active administrator.');
+  }
+  return { id: profile.id, via: 'jwt' };
+}
+
+async function audit(env: AdminEnv, actor: Actor, action: string, targetType: string, targetId: string, details: unknown = {}) {
+  await rest(env, 'admin_audit_logs', {
+    method: 'POST',
+    headers: { prefer: 'return=minimal' },
+    body: { actor_id: actor.id, action, target_type: targetType, target_id: targetId, details },
+  });
+}
+
+function stringParam(value: unknown, max = 100): string {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+function intParam(value: unknown, fallback: number, min: number, max: number): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(parsed)));
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+  if (!request.headers.get('content-type')?.includes('application/json')) return {};
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  } catch {
+    throw new HttpError(400, 'The request body is not valid JSON.');
+  }
+}
+
+async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/^\/admin\/?/, '');
+  const parts = path.split('/').filter(Boolean);
+  const method = request.method.toUpperCase();
+  const resource = parts[0] ?? '';
+
+  // ---------------------------------------------------------------- overview
+  if (resource === 'overview' && method === 'GET') {
+    const [users, matches, openReports, words, auditLogs] = await Promise.all([
+      countRows(env, 'profiles'),
+      countRows(env, 'matches', 'status=eq.finished'),
+      countRows(env, 'reports', 'status=eq.open'),
+      countRows(env, 'words', 'active=eq.true'),
+      rest(env, 'admin_audit_logs?select=*&order=created_at.desc&limit=8'),
+    ]);
+    return json({ users, matches, openReports, words, auditLogs });
+  }
+
+  // ---------------------------------------------------------------- users
+  if (resource === 'users' && !parts[1] && method === 'GET') {
+    const search = stringParam(url.searchParams.get('search'), 40).replace(/[%,()*]/g, '');
+    const limit = intParam(url.searchParams.get('limit'), 25, 1, 100);
+    const offset = intParam(url.searchParams.get('offset'), 0, 0, 100_000);
+    const filter = search
+      ? `&or=(username.ilike.*${encodeURIComponent(search)}*,display_name.ilike.*${encodeURIComponent(search)}*)`
+      : '';
+    const users = await rest(
+      env,
+      `profiles?select=id,username,display_name,avatar_url,avatar_seed,avatar_frame,country,role,status,level,xp,points,created_at&order=created_at.desc&limit=${limit}&offset=${offset}${filter}`,
+    );
+    return json({ users, limit, offset });
+  }
+
+  if (resource === 'users' && parts[1] && method === 'PATCH') {
+    const id = parts[1];
+    const body = await readBody(request);
+    const patch: Record<string, unknown> = {};
+    if (typeof body.status === 'string' && ['active', 'suspended', 'banned'].includes(body.status)) {
+      patch.status = body.status;
+    }
+    if (typeof body.role === 'string' && ['player', 'moderator', 'admin'].includes(body.role)) {
+      patch.role = body.role;
+    }
+    if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing allowed to update.');
+    const rows = await rest<Array<{ id: string }>>(env, `profiles?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { prefer: 'return=representation' },
+      body: patch,
+    });
+    if (!rows.length) throw new HttpError(404, 'Player not found.');
+    if (patch.status && patch.status !== 'active') {
+      await rest(env, 'moderation_actions', {
+        method: 'POST',
+        headers: { prefer: 'return=minimal' },
+        body: {
+          target_user_id: id,
+          moderator_id: actor.id,
+          action: patch.status === 'banned' ? 'ban' : 'suspend',
+          reason: stringParam(body.reason, 500) || `Account set to ${String(patch.status)} from the admin panel.`,
+        },
+      });
+    }
+    await audit(env, actor, 'user.update', 'profile', id, patch);
+    return json({ ok: true, id });
+  }
+
+  // ---------------------------------------------------------------- reports
+  if (resource === 'reports' && !parts[1] && method === 'GET') {
+    const status = stringParam(url.searchParams.get('status'), 20);
+    const filter = status ? `&status=eq.${encodeURIComponent(status)}` : '';
+    const reports = await rest(
+      env,
+      `reports?select=*,reporter:profiles!reports_reporter_id_fkey(id,username,display_name),reported:profiles!reports_reported_user_id_fkey(id,username,display_name)&order=created_at.desc&limit=100${filter}`,
+    );
+    return json({ reports });
+  }
+
+  if (resource === 'reports' && parts[1] && method === 'PATCH') {
+    const id = parts[1];
+    const body = await readBody(request);
+    const status = stringParam(body.status, 20);
+    if (!['reviewing', 'resolved', 'dismissed'].includes(status)) {
+      throw new HttpError(400, 'Status must be reviewing, resolved or dismissed.');
+    }
+    const patch: Record<string, unknown> = { status };
+    if (status !== 'reviewing') {
+      patch.resolved_at = new Date().toISOString();
+      patch.resolved_by = actor.id;
+    }
+    await rest(env, `reports?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { prefer: 'return=minimal' },
+      body: patch,
+    });
+    await audit(env, actor, 'report.update', 'report', id, { status });
+    return json({ ok: true, id, status });
+  }
+
+  // ---------------------------------------------------------------- words
+  if (resource === 'words' && !parts[1] && method === 'GET') {
+    const language = stringParam(url.searchParams.get('language'), 4);
+    const filter = language ? `&language=eq.${encodeURIComponent(language)}` : '';
+    const words = await rest(
+      env,
+      `words?select=*,word_categories(slug,name_en,name_fr,name_ar)&order=created_at.desc&limit=200${filter}`,
+    );
+    return json({ words });
+  }
+
+  if (resource === 'words' && !parts[1] && method === 'POST') {
+    const body = await readBody(request);
+    const word = stringParam(body.word, 40).trim();
+    const language = stringParam(body.language, 4);
+    if (!word) throw new HttpError(400, 'The word is required.');
+    if (!['en', 'fr', 'ar', 'ary'].includes(language)) throw new HttpError(400, 'Choose a supported language.');
+    const rows = await rest<Array<{ id: string }>>(env, 'words', {
+      method: 'POST',
+      headers: { prefer: 'return=representation' },
+      body: {
+        word,
+        language,
+        category_id: typeof body.category_id === 'string' ? body.category_id : null,
+        difficulty: ['easy', 'medium', 'hard'].includes(String(body.difficulty)) ? body.difficulty : 'medium',
+        created_by: actor.id,
+      },
+    });
+    await audit(env, actor, 'word.create', 'word', rows[0]?.id ?? word, { word, language });
+    return json({ ok: true, word: rows[0] });
+  }
+
+  if (resource === 'words' && parts[1] && (method === 'PATCH' || method === 'DELETE')) {
+    const id = parts[1];
+    const body = method === 'PATCH' ? await readBody(request) : {};
+    const patch: Record<string, unknown> =
+      method === 'DELETE'
+        ? { active: false }
+        : {
+            ...(typeof body.active === 'boolean' ? { active: body.active } : {}),
+            ...(typeof body.category_id === 'string' ? { category_id: body.category_id } : {}),
+            ...(['easy', 'medium', 'hard'].includes(String(body.difficulty)) ? { difficulty: body.difficulty } : {}),
+          };
+    if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing allowed to update.');
+    await rest(env, `words?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { prefer: 'return=minimal' },
+      body: patch,
+    });
+    await audit(env, actor, method === 'DELETE' ? 'word.disable' : 'word.update', 'word', id, patch);
+    return json({ ok: true, id });
+  }
+
+  // ---------------------------------------------------------------- achievements
+  if (resource === 'achievements' && method === 'GET') {
+    const achievements = await rest(env, 'achievements?select=*&order=created_at.asc');
+    return json({ achievements });
+  }
+
+  if (resource === 'achievements' && parts[1] && method === 'PATCH') {
+    const body = await readBody(request);
+    const patch: Record<string, unknown> = {};
+    for (const field of ['title', 'description', 'rarity', 'color']) {
+      if (typeof body[field] === 'string') patch[field] = stringParam(body[field], 120);
+    }
+    if (typeof body.active === 'boolean') patch.active = body.active;
+    if (typeof body.xp === 'number') patch.xp = intParam(body.xp, 50, 0, 5000);
+    if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing allowed to update.');
+    await rest(env, `achievements?id=eq.${encodeURIComponent(parts[1])}`, {
+      method: 'PATCH',
+      headers: { prefer: 'return=minimal' },
+      body: patch,
+    });
+    await audit(env, actor, 'achievement.update', 'achievement', parts[1], patch);
+    return json({ ok: true, id: parts[1] });
+  }
+
+  // ---------------------------------------------------------------- matches
+  if (resource === 'matches' && method === 'GET') {
+    const matches = await rest(
+      env,
+      'matches?select=*,match_players(user_id,score,place)&order=created_at.desc&limit=50',
+    );
+    return json({ matches });
+  }
+
+  // ---------------------------------------------------------------- audit
+  if (resource === 'audit' && method === 'GET') {
+    const logs = await rest(env, 'admin_audit_logs?select=*&order=created_at.desc&limit=200');
+    return json({ logs });
+  }
+
+  throw new HttpError(404, 'Unknown admin endpoint.');
+}
+
+export async function handleAdmin(request: Request, env: AdminEnv): Promise<Response> {
+  try {
+    const actor = await authenticate(request, env);
+    return await route(request, env, actor);
+  } catch (error) {
+    if (error instanceof HttpError) return json({ error: 'request_failed', message: error.message }, error.status);
+    console.error('admin api failed', error);
+    return json({ error: 'server_error', message: 'Something went wrong.' }, 500);
+  }
+}

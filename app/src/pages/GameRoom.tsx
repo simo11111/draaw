@@ -8,6 +8,7 @@ import { navigate } from '../router';
 import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomView, WordCategory } from '../game/types';
+import { submitReport } from '../lib/supabase';
 
 const COLORS = ['#F8F2F3', '#E54858', '#F5C66B', '#4FD1A1', '#8FC9FF', '#F0A6FF', '#FF9A76', '#211219'];
 const BRUSHES = [4, 10, 20, 34];
@@ -28,13 +29,15 @@ async function copyText(text: string): Promise<boolean> {
 
 // ------------------------------------------------------------------ pieces
 
-function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, compact = false }: {
+function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, onReport, canReport, compact = false }: {
   player: PlayerView;
   drawerId: string | null;
   hostId: string;
   guessed: boolean;
   onKick?: () => void;
   canKick?: boolean;
+  onReport?: () => void;
+  canReport?: boolean;
   compact?: boolean;
 }) {
   const isDrawer = player.id === drawerId;
@@ -55,8 +58,13 @@ function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, compact
         {!compact && <div className="text-[10px] text-muted">{isDrawer ? 'drawing now' : guessed ? 'guessed it' : player.connected ? 'ready' : 'disconnected'}</div>}
       </div>
       <span className="font-display text-xs font-bold text-cream">{player.score}</span>
+      {canReport && onReport && (
+        <button onClick={onReport} className="grid h-6 w-6 place-items-center rounded-md text-muted opacity-100 transition hover:bg-gold/15 hover:text-gold sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Report ${player.name}`}>
+          <Icon name="flag" size={12} />
+        </button>
+      )}
       {canKick && onKick && player.id !== hostId && (
-        <button onClick={onKick} className="grid h-6 w-6 place-items-center rounded-md text-muted opacity-0 transition hover:bg-danger/15 hover:text-danger group-hover:opacity-100" aria-label={`Remove ${player.name}`}>
+        <button onClick={onKick} className="grid h-6 w-6 place-items-center rounded-md text-muted opacity-100 transition hover:bg-danger/15 hover:text-danger sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Remove ${player.name}`}>
           <Icon name="x" size={12} />
         </button>
       )}
@@ -160,7 +168,7 @@ function ChatPanel({ room, mode, myId, onGuess, onChat, onReaction }: {
   );
 }
 
-function PlayersPanel({ room, myId, onKick }: { room: RoomView; myId: string; onKick: (id: string) => void }) {
+function PlayersPanel({ room, myId, onKick, onReport }: { room: RoomView; myId: string; onKick: (id: string) => void; onReport: (player: PlayerView) => void }) {
   const sorted = room.phase === 'lobby' ? room.players : room.ranking;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -178,6 +186,8 @@ function PlayersPanel({ room, myId, onKick }: { room: RoomView; myId: string; on
             guessed={player.guessed}
             canKick={room.hostId === myId && player.id !== myId}
             onKick={() => onKick(player.id)}
+            canReport={player.id !== myId && !player.isBot}
+            onReport={() => onReport(player)}
           />
         ))}
       </div>
@@ -368,7 +378,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
       </Modal>
 
       <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-muted">
-        <Avatar seed={profile.avatar} size={14} /> you are {profile.displayName} · {room.hostId === profile.id ? 'host' : 'guest'}
+        <Avatar seed={profile.avatar} size={14} /> you are {profile.displayName} · {room.hostId === session.myId ? 'host' : 'guest'}
       </div>
     </div>
   );
@@ -446,15 +456,18 @@ function Podium({ room }: { room: RoomView }) {
 }
 
 function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
-  const { profile, go } = useApp();
+  const { profile, go, cloudUser } = useApp();
   const place = room.ranking.findIndex((p) => p.id === session.myId) + 1;
   const me = room.players.find((p) => p.id === session.myId);
+  const serverSaved = session.mode === 'online' && Boolean(cloudUser);
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8">
       <div className="text-center">
         <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-pill border border-gold/30 bg-gold/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold"><Icon name="trophy" size={12} /> match complete</div>
         <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{place === 1 ? 'You took the crown!' : `You placed #${place}`}</h1>
-        <p className="mt-1 text-sm text-muted">{me?.score ?? 0} points · saved to your profile · +{45 + Math.round((me?.score ?? 0) / 4)} XP</p>
+        <p className="mt-1 text-sm text-muted">
+          {me?.score ?? 0} points · {serverSaved ? 'verified and saved by the game server' : 'saved in this browser'} · +{45 + Math.round((me?.score ?? 0) / 4)} XP
+        </p>
       </div>
 
       <Card className="mt-6 overflow-hidden p-5">
@@ -478,7 +491,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
           <Button variant="secondary" icon="door" onClick={() => go('/lobby')}>Back to lobby</Button>
           <Button variant="ghost" icon="user" onClick={() => go('/profile')}>View profile</Button>
         </div>
-        <p className="mt-3 text-center text-[10px] text-muted">Signed in as {profile.displayName} · match history updated locally</p>
+        <p className="mt-3 text-center text-[10px] text-muted">{cloudUser ? `Signed in as ${profile.displayName} · results are verified by the server` : 'Guest session · results stay in this browser'}</p>
       </Card>
     </div>
   );
@@ -494,6 +507,11 @@ export function GameRoom({ code }: { code: string }) {
   const [color, setColor] = useState(COLORS[1]);
   const [width, setWidth] = useState(BRUSHES[1]);
   const [mobileTab, setMobileTab] = useState<'chat' | 'players'>('chat');
+  const [joinPassword, setJoinPassword] = useState('');
+  const [reportTarget, setReportTarget] = useState<PlayerView | null>(null);
+  const [reportReason, setReportReason] = useState('Harassment in chat');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
 
   const isDrawer = room?.drawerId === session.myId;
 
@@ -512,11 +530,73 @@ export function GameRoom({ code }: { code: string }) {
 
   const handleBegin = (stroke: StrokeStart) => session.beginStroke(stroke);
 
+  const submitPlayerReport = async () => {
+    if (!reportTarget) return;
+    setReportBusy(true);
+    const result = await submitReport({
+      reportedUserId: reportTarget.id.startsWith('u_') ? reportTarget.id.slice(2) : null,
+      roomCode: room?.code,
+      reason: reportReason,
+      details: `Player ${reportTarget.name}${reportTarget.id.startsWith('u_') ? '' : ' (guest)'}${reportDetails.trim() ? ` - ${reportDetails.trim()}` : ''}`,
+    });
+    setReportBusy(false);
+    if (result.error) {
+      toast(result.error, 'error');
+      return;
+    }
+    toast('Report sent to the moderators', 'success');
+    setReportTarget(null);
+    setReportDetails('');
+  };
+
   if (!room) {
+    const joinError = session.joinError;
     return (
       <div className="grid min-h-screen place-items-center px-6">
-        <div className="text-center">
-          {session.status === 'open' || session.status === 'connecting' || session.status === 'reconnecting' ? (
+        <div className="w-full max-w-md text-center">
+          {joinError ? (
+            <>
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-line bg-card text-accent">
+                <Icon name={joinError.code === 'bad_password' ? 'lock' : joinError.code === 'room_full' ? 'users' : 'alert'} size={24} />
+              </div>
+              <h1 className="mt-3 font-display text-xl font-bold">
+                {joinError.code === 'bad_password'
+                  ? 'This room is locked'
+                  : joinError.code === 'room_full'
+                    ? 'This room is full'
+                    : joinError.code === 'already_connected'
+                      ? 'Already open in another tab'
+                      : 'Could not join the room'}
+              </h1>
+              <p className="mt-1 text-sm text-muted">{joinError.message}</p>
+              {joinError.code === 'bad_password' && (
+                <form
+                  className="mx-auto mt-4 flex max-w-xs items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (joinPassword.trim()) session.retryJoin(joinPassword.trim());
+                  }}
+                >
+                  <input
+                    type="password"
+                    value={joinPassword}
+                    onChange={(event) => setJoinPassword(event.target.value)}
+                    placeholder="Room password"
+                    autoFocus
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-ink-2 px-3 text-sm text-cream placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
+                  />
+                  <Button type="submit" icon="door" disabled={!joinPassword.trim()}>Enter</Button>
+                </form>
+              )}
+              {joinError.code === 'already_connected' && (
+                <p className="mt-2 text-[11px] text-muted">Close the other tab or window, then try again. Reconnecting with the same saved session is automatic.</p>
+              )}
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Button variant="secondary" icon="play" onClick={session.switchToPractice}>Practice instead</Button>
+                <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
+              </div>
+            </>
+          ) : session.status === 'open' || session.status === 'connecting' || session.status === 'reconnecting' ? (
             <>
               <LoadingMark label="Connecting to the room" />
               <p className="mt-2 max-w-sm text-xs text-muted">Trying {code}. If your room server isn’t running yet, you can practise locally instead.</p>
@@ -544,7 +624,7 @@ export function GameRoom({ code }: { code: string }) {
     );
   }
 
-  const playersPanel = <PlayersPanel room={room} myId={session.myId} onKick={session.kick} />;
+  const playersPanel = <PlayersPanel room={room} myId={session.myId} onKick={session.kick} onReport={setReportTarget} />;
   const chatPanel = <ChatPanel room={room} mode={session.mode} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />;
 
   return (
@@ -685,6 +765,30 @@ export function GameRoom({ code }: { code: string }) {
           </Card>
         </aside>
       </div>
+
+      <Modal
+        open={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        title={`Report ${reportTarget?.name ?? 'player'}`}
+        footer={<><Button variant="ghost" onClick={() => setReportTarget(null)}>Cancel</Button><Button variant="danger" icon="flag" disabled={reportBusy} onClick={() => void submitPlayerReport()}>{reportBusy ? 'Sending…' : 'Send report'}</Button></>}
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-muted">Moderators review reports with the room code and your account. False reports can be moderated too.</p>
+          <Select label="Reason" value={reportReason} onChange={(event) => setReportReason(event.target.value)}>
+            {['Harassment in chat', 'Inappropriate drawing', 'Spamming', 'Cheating or leaking answers', 'Offensive username', 'Other'].map((reason) => <option key={reason} value={reason}>{reason}</option>)}
+          </Select>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Details (optional)</span>
+            <textarea
+              value={reportDetails}
+              onChange={(event) => setReportDetails(event.target.value.slice(0, 500))}
+              rows={3}
+              className="w-full resize-none rounded-xl border border-line bg-ink-2/70 px-3.5 py-2.5 text-sm text-cream focus:border-accent/60 focus:outline-none"
+              placeholder="What happened?"
+            />
+          </label>
+        </div>
+      </Modal>
     </div>
   );
 }

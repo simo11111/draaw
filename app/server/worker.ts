@@ -1,11 +1,13 @@
 import { RoomDO, type Env } from './room';
+import { LobbyDO } from './lobby';
+import { handleAdmin } from './admin';
 
-export { RoomDO };
+export { RoomDO, LobbyDO };
 
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'content-type, authorization',
-  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
 };
 
 function withCors(response: Response): Response {
@@ -37,6 +39,21 @@ export default {
       return withCors(new Response(JSON.stringify({ ok: true, service: 'mimo-draw-api' }), {
         headers: { 'content-type': 'application/json' },
       }));
+    }
+
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
+      return withCors(await handleAdmin(request, env));
+    }
+
+    if (url.pathname === '/lobby/rooms' || url.pathname === '/lobby/rooms/') {
+      if (request.method !== 'GET') {
+        return withCors(new Response(JSON.stringify({ error: 'method_not_allowed' }), { status: 405, headers: { 'content-type': 'application/json' } }));
+      }
+      if (!env.LOBBY) {
+        return withCors(new Response(JSON.stringify({ rooms: [], error: 'lobby_unavailable' }), { status: 503, headers: { 'content-type': 'application/json' } }));
+      }
+      const stub = env.LOBBY.get(env.LOBBY.idFromName('global'));
+      return withCors(await stub.fetch('https://lobby/rooms'));
     }
 
     const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{3,12})\/?$/);

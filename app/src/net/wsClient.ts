@@ -10,12 +10,17 @@ interface JoinInfo {
   password?: string;
   settings?: Partial<RoomSettings>;
   reconnectToken?: string;
+  /** A Supabase access token, or an async provider that fetches the current one. */
+  accessToken?: string | (() => Promise<string | undefined>);
 }
 
 interface Handlers {
   onMessage: (message: ServerMessage) => void;
   onStatus: (status: ConnStatus) => void;
-  onToken: (token: string) => void;
+  onToken: (token: string, playerId: string) => void;
+  onPlayerId?: (playerId: string) => void;
+  /** Fired for server refusals such as a wrong room password or a full room. */
+  onJoinError?: (code: string, message: string) => void;
 }
 
 /**
@@ -59,7 +64,7 @@ export class RoomSocket {
       this.attempts = 0;
       this.joined = false;
       this.lastPong = Date.now();
-      this.sendJoin();
+      void this.sendJoin();
       this.startPing();
     };
     ws.onmessage = (event) => {
@@ -73,10 +78,12 @@ export class RoomSocket {
       if (message.t === 'welcome') {
         this.joined = true;
         this.token = message.reconnectToken;
-        this.handlers.onToken(message.reconnectToken);
+        this.handlers.onPlayerId?.(message.playerId);
+        this.handlers.onToken(message.reconnectToken, message.playerId);
         this.handlers.onStatus('open');
         this.flush();
       }
+      if (message.t === 'error') this.handlers.onJoinError?.(message.code, message.message);
       if (message.t === 'pong') this.lastPong = Date.now();
       this.handlers.onMessage(message);
     };
@@ -95,7 +102,15 @@ export class RoomSocket {
     };
   }
 
-  private sendJoin(): void {
+  private async sendJoin(): Promise<void> {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    let accessToken: string | undefined;
+    try {
+      accessToken =
+        typeof this.join.accessToken === 'function' ? await this.join.accessToken() : this.join.accessToken;
+    } catch {
+      accessToken = undefined;
+    }
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(
       JSON.stringify({
@@ -108,6 +123,7 @@ export class RoomSocket {
         password: this.join.password,
         settings: this.join.settings,
         reconnectToken: this.token,
+        accessToken,
       }),
     );
   }
@@ -167,6 +183,11 @@ export class RoomSocket {
   reaction(emoji: string): void { this.raw({ t: 'reaction', emoji }); }
   kick(playerId: string): void { this.raw({ t: 'kick', playerId }); }
   updateSettings(settings: Partial<RoomSettings>): void { this.raw({ t: 'settings', settings }); }
+  /** Retries the join handshake, for example with the password the player just typed. */
+  retryJoin(password?: string): void {
+    if (password !== undefined) this.join = { ...this.join, password };
+    void this.sendJoin();
+  }
   leave(): void {
     this.raw({ t: 'leave' });
     this.close();

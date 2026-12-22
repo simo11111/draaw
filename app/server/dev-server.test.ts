@@ -127,6 +127,53 @@ describe('multiplayer room over WebSockets', () => {
     b.close();
   }, 15_000);
 
+  it('rotates turns and finishes a two-client match', async () => {
+    const a = await TestClient.connect(server.port, 'FULL01');
+    const b = await TestClient.connect(server.port, 'FULL01');
+
+    a.send({ t: 'join', code: 'FULL01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Full match', rounds: 1, roundSeconds: 30, language: 'en', maxPlayers: 8 } });
+    await a.waitFor((m) => m.t === 'welcome');
+    b.send({ t: 'join', code: 'FULL01', playerId: 'player_B', name: 'Bob', avatar: 'owl' });
+    await b.waitFor((m) => m.t === 'welcome');
+
+    a.send({ t: 'start' });
+    let choosingA = await a.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing', 8000);
+    let choosingB = await b.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing', 8000);
+    if (choosingA.t !== 'state' || choosingB.t !== 'state') throw new Error('expected choosing state');
+
+    for (let turn = 0; turn < 2; turn++) {
+      const drawerIsA = choosingA.room.drawerId === 'player_A';
+      const drawer = drawerIsA ? a : b;
+      const guesser = drawerIsA ? b : a;
+      const drawerState = drawerIsA ? choosingA : choosingB;
+      const word = drawerState.room.wordChoices?.[0];
+      expect(word).toBeTruthy();
+
+      drawer.send({ t: 'choose', word });
+      await drawer.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing', 5000);
+      await guesser.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing', 5000);
+
+      guesser.send({ t: 'guess', text: String(word) });
+      await drawer.waitFor((m) => m.t === 'roundEnd', 5000);
+      await guesser.waitFor((m) => m.t === 'roundEnd', 5000);
+
+      const nextA = await a.waitFor((m) => m.t === 'gameEnd' || (m.t === 'state' && m.room.phase === 'choosing'), 12_000);
+      const nextB = await b.waitFor((m) => m.t === 'gameEnd' || (m.t === 'state' && m.room.phase === 'choosing'), 12_000);
+      if (nextA.t === 'gameEnd' || nextB.t === 'gameEnd') break;
+      if (nextA.t !== 'state' || nextB.t !== 'state') throw new Error('expected the next turn');
+      choosingA = nextA;
+      choosingB = nextB;
+    }
+
+    const final = await a.waitFor((m) => m.t === 'state' && m.room.phase === 'gameEnd', 8000);
+    if (final.t !== 'state') throw new Error('expected the final state');
+    expect(final.room.ranking.length).toBe(2);
+    expect(final.room.ranking[0].score).toBeGreaterThan(0);
+
+    a.close();
+    b.close();
+  }, 30_000);
+
   it('keeps a password room closed to the wrong password', async () => {
     const host = await TestClient.connect(server.port, 'LOCKED');
     host.send({ t: 'join', code: 'LOCKED', playerId: 'player_host', name: 'Host', avatar: 'cat', settings: { name: 'Secret room', password: 'crimson42', maxPlayers: 8 } });

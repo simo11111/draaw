@@ -4,7 +4,7 @@ import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Select, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
 import { config, configReport, isRealtimeConfigured, isSupabaseConfigured, missingConfig } from '../config';
-import { signInWithEmail, signUpWithEmail, supabase } from '../lib/supabase';
+import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset, signOutCloud } from '../lib/supabase';
 import { flagEmoji } from '../lib/format';
 
 const SECTIONS = [
@@ -43,9 +43,11 @@ function SectionCard({ id, title, subtitle, icon, children }: { id: string; titl
 function AccountConnection() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [message, setMessage] = useState<string | null>(null);
-  const { profile, tr } = useApp();
+  const [busy, setBusy] = useState(false);
+  const { profile, tr, cloudUser, updateProfile, toast } = useApp();
+  const [username, setUsername] = useState(profile.username);
 
   if (!supabase) {
     return (
@@ -58,21 +60,105 @@ function AccountConnection() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = mode === 'signin' ? await signInWithEmail(email, password) : await signUpWithEmail(email, password, profile.username);
-    setMessage(result.error ?? (mode === 'signin' ? 'Signed in.' : 'Check your email to confirm the account.'));
+    setBusy(true);
+    const result =
+      mode === 'reset'
+        ? await requestPasswordReset(email)
+        : mode === 'signin'
+          ? await signInWithEmail(email, password)
+          : await signUpWithEmail(email, password, username);
+    setBusy(false);
+    setMessage(
+      result.error ??
+        (mode === 'reset'
+          ? 'Check your email for the password reset link.'
+          : mode === 'signin'
+            ? 'Signed in.'
+            : 'Check your email to confirm the account.'),
+    );
   };
+
+  if (cloudUser) {
+    const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      setBusy(true);
+      const result = await uploadAvatar(file);
+      setBusy(false);
+      if (result.error || !result.url) {
+        setMessage(result.error ?? 'The upload failed.');
+        return;
+      }
+      updateProfile({ avatarUrl: result.url });
+      setMessage('Avatar uploaded and saved.');
+      toast('Avatar updated', 'success');
+    };
+    const savePassword = async (event: React.FormEvent) => {
+      event.preventDefault();
+      setBusy(true);
+      const result = await updatePassword(password);
+      setBusy(false);
+      setMessage(result.error ?? 'Password updated.');
+      if (!result.error) setPassword('');
+    };
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5">
+          <div className="flex items-center gap-2 text-[11px]">
+            <span className="h-1.5 w-1.5 rounded-full bg-success" />
+            <span className="text-success">Signed in</span>
+            <span className="text-muted">{cloudUser.email ?? cloudUser.id}</span>
+          </div>
+          <Button type="button" size="sm" variant="ghost" icon="logout" onClick={() => { void signOutCloud(); }}>Sign out</Button>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-[11px] font-semibold text-muted">Avatar image</label>
+            <div className="flex items-center gap-3">
+              {profile.avatarUrl ? (
+                <img src={profile.avatarUrl} alt="Your avatar" className="h-12 w-12 rounded-xl border border-line object-cover" />
+              ) : (
+                <Avatar seed={profile.avatar} name={profile.displayName} size={48} frame={profile.avatarFrame} />
+              )}
+              <label className="cursor-pointer rounded-lg border border-line bg-ink-2 px-3 py-2 text-[11px] text-cream transition hover:border-accent/50">
+                {busy ? 'Uploading…' : 'Choose image'}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} disabled={busy} />
+              </label>
+            </div>
+            <p className="mt-1.5 text-[10px] text-muted">PNG, JPEG or WebP · up to 2 MB</p>
+          </div>
+          <form onSubmit={savePassword} className="space-y-2">
+            <Input label="New password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
+            <Button type="submit" size="sm" variant="secondary" icon="lock" disabled={busy}>Update password</Button>
+          </form>
+        </div>
+        {message && <p className="text-[11px] text-muted">{message}</p>}
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="flex items-center gap-1.5 text-[11px] text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> Supabase connected</div>
+      <div className="flex items-center gap-1.5 text-[11px] text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> Supabase connected · playing as a guest</div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
-        <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
+        {mode === 'signup' && (
+          <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="your_name" minLength={3} maxLength={20} required />
+        )}
+        {mode !== 'reset' && (
+          <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" size="sm" icon={mode === 'signin' ? 'logout' : 'plus'}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}>
+        <Button type="submit" size="sm" icon={mode === 'signin' ? 'logout' : 'plus'} disabled={busy}>
+          {mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setMessage(null); }}>
           {mode === 'signin' ? 'Create an account instead' : 'I already have an account'}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setMode('reset'); setMessage(null); }}>
+          Forgot password?
         </Button>
       </div>
       {message && <p className="text-[11px] text-muted">{message}</p>}

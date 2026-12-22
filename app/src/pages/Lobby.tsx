@@ -1,11 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Icon, LevelBadge, Progress } from '../components/ui';
 import { RoomDoodle } from '../components/Art';
 import { DEMO_ROOMS, LADDER, type DemoRoom } from '../data/demo';
 import { CATEGORY_META } from '../game/words';
-import { isRealtimeConfigured } from '../config';
+import { config, isRealtimeConfigured, isSupabaseConfigured } from '../config';
+import { fetchLeaderboard } from '../lib/supabase';
+
+interface LiveRoom {
+  code: string;
+  name: string;
+  host: string;
+  hostAvatar: string;
+  language: DemoRoom['language'];
+  players: number;
+  maxPlayers: number;
+  rounds: number;
+  roundSeconds: number;
+  tags: string[];
+  hasPassword: boolean;
+}
 
 const LANG_FILTERS = [
   { id: 'all', label: 'All' },
@@ -23,16 +38,83 @@ export function Lobby() {
   const [themeFilter, setThemeFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [code, setCode] = useState('');
+  const [liveRooms, setLiveRooms] = useState<DemoRoom[] | null>(null);
+  const [topPlayers, setTopPlayers] = useState(LADDER.slice(0, 3));
+
+  useEffect(() => {
+    const base = config.apiBaseUrl?.replace(/\/+$/, '');
+    if (!base) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch(`${base}/lobby/rooms`, { headers: { accept: 'application/json' } });
+        if (!response.ok) return;
+        const body = (await response.json()) as { rooms?: LiveRoom[] };
+        if (!cancelled && Array.isArray(body.rooms)) {
+          setLiveRooms(
+            body.rooms.map((room) => ({
+              code: room.code,
+              name: room.name,
+              host: room.host,
+              hostAvatar: room.hostAvatar,
+              language: room.language,
+              players: room.players,
+              maxPlayers: room.maxPlayers,
+              rounds: room.rounds,
+              roundSeconds: room.roundSeconds,
+              tags: room.tags,
+              private: room.hasPassword,
+            })),
+          );
+        }
+      } catch {
+        /* keep the demo rooms until the server answers */
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void fetchLeaderboard('weekly', 3).then((rows) => {
+      if (cancelled || !rows?.length) return;
+      setTopPlayers(
+        rows.map((row) => ({
+          id: row.user_id,
+          username: row.profiles?.username ?? 'player',
+          displayName: row.profiles?.display_name ?? 'Player',
+          avatar: row.profiles?.avatar_seed ?? 'fox',
+          country: row.profiles?.country ?? row.country ?? '',
+          level: row.profiles?.level ?? 1,
+          xp: row.profiles?.xp ?? 0,
+          wins: row.wins,
+          points: row.points,
+          trend: (row.previous_rank ?? row.rank ?? 0) - (row.rank ?? 0),
+        })),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const sourceRooms = liveRooms ?? DEMO_ROOMS;
 
   const rooms = useMemo(
     () =>
-      DEMO_ROOMS.filter((room) => {
+      sourceRooms.filter((room) => {
         if (langFilter !== 'all' && room.language !== langFilter) return false;
         if (themeFilter !== 'all' && !room.tags.includes(themeFilter)) return false;
         if (query && !room.name.toLowerCase().includes(query.toLowerCase()) && !room.code.toLowerCase().includes(query.toLowerCase())) return false;
         return true;
       }),
-    [langFilter, themeFilter, query],
+    [sourceRooms, langFilter, themeFilter, query],
   );
 
   const openRoom = (room: DemoRoom) => {
@@ -159,7 +241,11 @@ export function Lobby() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 p-4">
               <div>
                 <h2 className="font-display text-base font-bold">{tr('Public rooms', 'Salons publics', 'الغرف العامة')}</h2>
-                <p className="mt-0.5 text-[11px] text-muted">{tr('Themed previews - every card opens a playable room.', 'Aperçus thématiques - chaque carte ouvre un salon jouable.', 'معاينات بثيمات - كل بطاقة تفتح غرفة قابلة للعب.')}</p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {liveRooms
+                    ? tr('Live rooms on your server - pick one and jump in.', 'Salons en direct sur votre serveur - choisissez-en un.', 'غرف مباشرة على خادمك - اختر واحدة وانطلق.')
+                    : tr('Themed previews - every card opens a playable room.', 'Aperçus thématiques - chaque carte ouvre un salon jouable.', 'معاينات بثيمات - كل بطاقة تفتح غرفة قابلة للعب.')}
+                </p>
               </div>
               <div className="relative">
                 <Icon name="search" size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -295,9 +381,12 @@ export function Lobby() {
           </Card>
 
           <Card className="p-4">
-            <h2 className="font-display text-sm font-bold">{tr('Top this week', 'Top de la semaine', 'الأفضل هذا الأسبوع')}</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-bold">{tr('Top this week', 'Top de la semaine', 'الأفضل هذا الأسبوع')}</h2>
+              {!isSupabaseConfigured && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-muted">{tr('preview', 'aperçu', 'معاينة')}</span>}
+            </div>
             <div className="mt-2 space-y-2">
-              {LADDER.slice(0, 3).map((player, index) => (
+              {topPlayers.map((player, index) => (
                 <div key={player.id} className="flex items-center gap-2">
                   <span className={`w-3 text-[10px] font-bold ${index === 0 ? 'text-gold' : 'text-muted'}`}>{index + 1}</span>
                   <Avatar seed={player.avatar} size={24} />
@@ -313,11 +402,17 @@ export function Lobby() {
 
       <div className="mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-line/60 bg-card/40 px-4 py-3 text-[11px] text-muted">
         <Icon name="sparkles" size={13} className="text-accent" />
-        {tr(
-          'Demo content: sample rooms and players are themed previews. Connect your server in Settings to list real rooms.',
-          'Contenu démo : les salons et joueurs sont des aperçus thématiques. Connectez votre serveur dans Réglages pour lister de vrais salons.',
-          'محتوى تجريبي: الغرف واللاعبون معاينات بثيمات. اربط خادمك من الإعدادات لعرض الغرف الحقيقية.',
-        )}
+        {liveRooms
+          ? tr(
+              'Live room directory connected. Room codes and settings come straight from the server.',
+              'Annuaire des salons connecté. Codes et réglages viennent du serveur.',
+              'دليل الغرف متصل. رموز الغرف وإعداداتها تأتي من الخادم.',
+            )
+          : tr(
+              'Demo content: sample rooms and players are themed previews. Connect your server in Settings to list real rooms.',
+              'Contenu démo : les salons et joueurs sont des aperçus thématiques. Connectez votre serveur dans Réglages pour lister de vrais salons.',
+              'محتوى تجريبي: الغرف واللاعبون معاينات بثيمات. اربط خادمك من الإعدادات لعرض الغرف الحقيقية.',
+            )}
       </div>
     </PageShell>
   );

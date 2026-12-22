@@ -189,6 +189,8 @@ export class RoomEngine {
       guessed: false,
       isBot: opts.isBot ?? false,
       joinedAt: Date.now(),
+      correctGuesses: 0,
+      drawerPoints: 0,
     };
     this.players.set(id, player);
     if (!this.hostId || !this.players.get(this.hostId)?.connected) this.hostId = id;
@@ -363,6 +365,7 @@ export class RoomEngine {
       player.guessed = true;
       player.score += points;
       player.roundPoints += points;
+      player.correctGuesses += 1;
       const message = this.pushMessage({
         kind: 'correct',
         playerId,
@@ -424,6 +427,7 @@ export class RoomEngine {
     if (drawer) {
       drawer.score += drawerPoints;
       drawer.roundPoints = drawerPoints;
+      drawer.drawerPoints += drawerPoints;
     }
     const result: RoundResult = {
       word: this.word || this.wordChoices[0] || '',
@@ -487,6 +491,8 @@ export class RoomEngine {
       p.score = 0;
       p.roundPoints = 0;
       p.guessed = false;
+      p.correctGuesses = 0;
+      p.drawerPoints = 0;
     }
     return this.state();
   }
@@ -729,7 +735,9 @@ export class RoomEngine {
   static deserialize(json: string, rng: () => number = Math.random): RoomEngine {
     const data = JSON.parse(json) as EngineSerialized;
     const engine = new RoomEngine(data.code, data.settings, rng);
-    for (const p of data.players) engine.players.set(p.id, p);
+    for (const p of data.players) {
+      engine.players.set(p.id, { ...p, correctGuesses: p.correctGuesses ?? 0, drawerPoints: p.drawerPoints ?? 0 });
+    }
     engine.hostId = data.hostId;
     engine.phase = data.phase;
     engine.round = data.round;

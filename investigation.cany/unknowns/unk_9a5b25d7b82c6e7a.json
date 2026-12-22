@@ -1,0 +1,15 @@
+{
+  "id": "unk_9a5b25d7b82c6e7a",
+  "revision": 1,
+  "question": "Do the authenticated Supabase flows (profile creation on sign-up, avatar upload, friends, settings, reports) work against the live project?",
+  "severity": "high",
+  "domain": "supabase",
+  "status": "open",
+  "probes": [
+    "Apply migrations 0002, 0003 and 0004 in the Supabase SQL editor.",
+    "Create and confirm a test account (or disable email confirmation temporarily).",
+    "Run the app signed in, or extend npm run check:supabase with TEST_EMAIL/TEST_PASSWORD."
+  ],
+  "evidence_for": [],
+  "evidence_against": []
+}

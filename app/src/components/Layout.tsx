@@ -3,6 +3,7 @@ import { useApp } from '../store';
 import { useRoute } from '../router';
 import { Avatar, Button, Icon, IconButton, LevelBadge, Logo } from './ui';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
+import { signOutCloud } from '../lib/supabase';
 
 const NAV: { path: string; labelKey: 'play' | 'rankings' | 'achievements' | 'friends' }[] = [
   { path: '/lobby', labelKey: 'play' },
@@ -59,7 +60,7 @@ function LangMenu() {
 }
 
 function ProfileMenu() {
-  const { profile, go, settings, updateSettings, t } = useApp();
+  const { profile, go, settings, updateSettings, t, cloudUser } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -85,7 +86,12 @@ function ProfileMenu() {
         <div className="animate-pop absolute end-0 top-12 z-40 w-56 overflow-hidden rounded-xl border border-line bg-ink-2/95 p-1 shadow-2xl backdrop-blur">
           <div className="border-b border-line/60 px-3 py-2.5">
             <div className="truncate text-sm font-semibold text-cream">{profile.displayName}</div>
-            <div className="text-[11px] text-muted">@{profile.username}</div>
+            <div className="flex items-center gap-1.5 text-[11px] text-muted">
+              <span className="truncate">@{profile.username}</span>
+              <span className={`shrink-0 rounded px-1 py-0.5 text-[8px] uppercase tracking-wider ${cloudUser ? 'bg-success/15 text-success' : 'bg-white/5 text-muted'}`}>
+                {cloudUser ? 'cloud' : 'guest'}
+              </span>
+            </div>
           </div>
           {[
             { label: t('profile'), icon: 'user' as const, path: '/profile' },
@@ -109,6 +115,16 @@ function ProfileMenu() {
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"
           >
             <Icon name={settings.sound ? 'volume' : 'volumeOff'} size={15} className="text-muted" /> Sound {settings.sound ? 'on' : 'off'}
+          </button>
+          <button
+            onClick={() => {
+              setOpen(false);
+              if (cloudUser) void signOutCloud();
+              else go('/settings');
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"
+          >
+            <Icon name={cloudUser ? 'logout' : 'user'} size={15} className="text-muted" /> {cloudUser ? 'Sign out' : 'Sign in or create account'}
           </button>
         </div>
       )}

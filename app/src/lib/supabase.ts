@@ -1,5 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { config, isSupabaseConfigured } from '../config';
+import { config, isSupabaseConfigured, supabaseKeyIsServerSecret } from '../config';
+
+if (supabaseKeyIsServerSecret) {
+  console.error(
+    'MIMO DRAW: refusing to use a Supabase server secret in the browser. ' +
+      'Replace VITE_SUPABASE_PUBLISHABLE_KEY with the project publishable key.',
+  );
+}
 
 /**
  * The publishable (anon) key is safe in the browser; RLS policies protect the
@@ -8,7 +15,14 @@ import { config, isSupabaseConfigured } from '../config';
  */
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(config.supabaseUrl as string, config.supabaseKey as string, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        // The app uses hash routing, so PKCE keeps the auth "code" in the
+        // query string instead of colliding with the route in the URL hash.
+        flowType: 'pkce',
+      },
     })
   : null;
 
@@ -16,38 +30,224 @@ export interface CloudProfile {
   id: string;
   username: string;
   display_name: string;
-  avatar: string;
+  avatar_url: string | null;
+  avatar_seed: string;
+  avatar_frame: string;
   country: string | null;
   bio: string | null;
+  privacy: string;
+  role: string;
+  status: string;
   xp: number;
   level: number;
   points: number;
+  created_at: string;
+  player_statistics?: {
+    matches: number;
+    wins: number;
+    total_points: number;
+    best_score: number;
+    current_streak: number;
+    best_streak: number;
+  } | null;
+  player_achievements?: { achievement_id: string }[] | null;
 }
+
+/** Only columns the database lets a player edit. */
+export type CloudProfilePatch = Partial<
+  Pick<CloudProfile, 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_frame' | 'country' | 'bio' | 'privacy'>
+>;
 
 export async function fetchCloudProfile(userId: string): Promise<CloudProfile | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*, player_statistics(matches,wins,total_points,best_score,current_streak,best_streak), player_achievements(achievement_id)')
+    .eq('id', userId)
+    .maybeSingle();
   if (error) return null;
   return data as CloudProfile | null;
 }
 
-export async function fetchLeaderboard(limit = 25) {
+export async function fetchProfileByUsername(username: string): Promise<CloudProfile | null> {
   if (!supabase) return null;
+  const clean = username.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(clean)) return null;
   const { data, error } = await supabase
-    .from('rankings')
-    .select('*, profiles(username, display_name, avatar, level)')
-    .order('points', { ascending: false })
-    .limit(limit);
+    .from('profiles')
+    .select('*, player_statistics(matches,wins,total_points,best_score,current_streak,best_streak), player_achievements(achievement_id)')
+    .eq('username', clean)
+    .maybeSingle();
   if (error) return null;
-  return data;
+  return data as CloudProfile | null;
 }
 
-export async function saveCloudProfile(profile: Partial<CloudProfile> & { id: string }) {
+export async function saveCloudProfile(patch: CloudProfilePatch): Promise<{ error: string | null }> {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
-  const { id, ...patch } = profile;
-  const { error } = await supabase.from('profiles').update(patch).eq('id', id);
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) return { error: 'Sign in to save your profile.' };
+  const allowed: (keyof CloudProfilePatch)[] = [
+    'display_name',
+    'avatar_url',
+    'avatar_seed',
+    'avatar_frame',
+    'country',
+    'bio',
+    'privacy',
+  ];
+  const clean: CloudProfilePatch = {};
+  for (const key of allowed) {
+    if (patch[key] !== undefined) Object.assign(clean, { [key]: patch[key] });
+  }
+  if (!Object.keys(clean).length) return { error: null };
+  const { error } = await supabase.from('profiles').update(clean).eq('id', userData.user.id);
   return { error: error?.message ?? null };
 }
+
+export interface LadderRow {
+  id: string;
+  user_id: string;
+  period: string;
+  points: number;
+  wins: number;
+  rank: number | null;
+  previous_rank: number | null;
+  country: string | null;
+  profiles: {
+    username: string;
+    display_name: string;
+    avatar_seed: string;
+    level: number;
+    xp: number;
+    country: string | null;
+  } | null;
+}
+
+/** One board of the server-maintained rankings. Returns null when Supabase is not configured. */
+export async function fetchLeaderboard(
+  period = 'global',
+  limit = 25,
+  options: { country?: string; userIds?: string[] } = {},
+): Promise<LadderRow[] | null> {
+  if (!supabase) return null;
+  if (options.userIds && options.userIds.length === 0) return [];
+  let query = supabase
+    .from('rankings')
+    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,level,xp,country)')
+    .eq('period', period)
+    .order('points', { ascending: false })
+    .order('wins', { ascending: false })
+    .limit(limit);
+  if (options.country) query = query.eq('country', options.country);
+  if (options.userIds) query = query.in('user_id', options.userIds);
+  const { data, error } = await query;
+  if (error) return null;
+  return (data ?? []) as unknown as LadderRow[];
+}
+
+export interface CloudPublicProfile {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_seed: string;
+  level: number;
+  country: string | null;
+}
+
+/** Public player search. RLS hides private profiles of people you do not know. */
+export async function searchCloudProfiles(term: string, limit = 8): Promise<CloudPublicProfile[] | null> {
+  if (!supabase) return null;
+  const safe = term.trim().replace(/[%_,()"\\]/g, ' ').replace(/\s+/g, ' ').slice(0, 40);
+  if (safe.length < 2) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id,username,display_name,avatar_seed,level,country')
+    .or(`username.ilike.%${safe}%,display_name.ilike.%${safe}%`)
+    .limit(limit);
+  if (error) return null;
+  return (data ?? []) as CloudPublicProfile[];
+}
+
+export interface CloudMatchRow {
+  match_id: string;
+  score: number;
+  place: number;
+  matches: {
+    id: string;
+    room_code: string;
+    settings: { name?: string } | null;
+    total_rounds: number;
+    finished_at: string | null;
+  } | null;
+}
+
+/** The signed-in player's finished matches, newest first. */
+export async function fetchCloudMatches(userId: string, limit = 20): Promise<CloudMatchRow[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('match_players')
+    .select('match_id,score,place,matches!inner(id,room_code,settings,total_rounds,finished_at)')
+    .eq('user_id', userId)
+    .limit(limit * 2);
+  if (error) return null;
+  const rows = ((data ?? []) as unknown as CloudMatchRow[]).filter((row) => row.matches);
+  rows.sort((a, b) => (b.matches?.finished_at ?? '').localeCompare(a.matches?.finished_at ?? ''));
+  return rows.slice(0, limit);
+}
+
+export interface CloudSettings {
+  language: 'en' | 'fr' | 'ar';
+  sound: boolean;
+  music: boolean;
+  notifications: boolean;
+  reduced_motion: boolean;
+  high_contrast: boolean;
+  theme: 'crimson' | 'ember' | 'rose';
+}
+
+export async function fetchCloudSettings(userId: string): Promise<CloudSettings | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('user_settings')
+    .select('language,sound,music,notifications,reduced_motion,high_contrast,theme')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) return null;
+  return data as CloudSettings | null;
+}
+
+export async function saveCloudSettings(patch: Partial<CloudSettings>): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { error: 'Sign in to save your settings.' };
+  if (!Object.keys(patch).length) return { error: null };
+  const { error } = await supabase.from('user_settings').update(patch).eq('user_id', userData.user.id);
+  return { error: error?.message ?? null };
+}
+
+/** Files a moderation report. The database records the signed-in reporter itself. */
+export async function submitReport(input: {
+  reportedUserId?: string | null;
+  roomCode?: string;
+  reason: string;
+  details?: string;
+}): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { error: 'Sign in to report a player.' };
+  const reason = input.reason.trim().slice(0, 200);
+  if (reason.length < 3) return { error: 'Describe the problem in a few words.' };
+  const { error } = await supabase.from('reports').insert({
+    reporter_id: userData.user.id,
+    reported_user_id: input.reportedUserId ?? null,
+    room_code: input.roomCode ? input.roomCode.toUpperCase().slice(0, 12) : null,
+    reason,
+    details: input.details?.trim().slice(0, 1000) || null,
+  });
+  return { error: error?.message ?? null };
+}
+
+// ---------------------------------------------------------------- authentication
 
 export async function signInWithEmail(email: string, password: string) {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
@@ -57,15 +257,198 @@ export async function signInWithEmail(email: string, password: string) {
 
 export async function signUpWithEmail(email: string, password: string, username: string) {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const clean = username.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
+    return { error: 'Usernames are 3-20 characters: lowercase letters, numbers and underscores.' };
+  }
+  const taken = await fetchProfileByUsername(clean);
+  if (taken) return { error: 'That username is already taken.' };
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username } },
+    options: { data: { username: clean, display_name: clean } },
   });
+  return { error: error?.message ?? null };
+}
+
+export async function requestPasswordReset(email: string) {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  // No hash here: the PKCE code must land in the query string. Once the
+  // recovery session is detected the app navigates to the settings page.
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  return { error: error?.message ?? null };
+}
+
+export async function updatePassword(password: string) {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  if (password.length < 6) return { error: 'Use at least 6 characters.' };
+  const { error } = await supabase.auth.updateUser({ password });
   return { error: error?.message ?? null };
 }
 
 export async function signOutCloud() {
   if (!supabase) return;
   await supabase.auth.signOut();
+}
+
+export async function uploadAvatar(file: File): Promise<{ url?: string; error?: string }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+  if (!allowed.includes(file.type)) return { error: 'Use a PNG, JPEG or WebP image.' };
+  if (file.size > 2 * 1024 * 1024) return { error: 'The image must be smaller than 2 MB.' };
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { error: 'Sign in before uploading an avatar.' };
+  const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
+  const path = `${userData.user.id}/avatar-${Date.now()}.${extension}`;
+  const { error } = await supabase.storage.from('avatars').upload(path, file, {
+    upsert: true,
+    contentType: file.type,
+  });
+  if (error) return { error: error.message };
+  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+  return { url: data.publicUrl };
+}
+
+// ---------------------------------------------------------------- social
+
+export interface CloudSocialProfile {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_seed: string;
+  level: number;
+  country: string | null;
+}
+
+export interface CloudRequest {
+  id: string;
+  profile: CloudSocialProfile;
+  createdAt: string;
+}
+
+export interface CloudSocial {
+  friends: CloudSocialProfile[];
+  incoming: CloudRequest[];
+  outgoing: CloudRequest[];
+}
+
+const SOCIAL_COLUMNS = 'id,username,display_name,avatar_seed,level,country';
+
+export async function fetchCloudSocial(userId: string): Promise<CloudSocial | null> {
+  if (!supabase) return null;
+  const { data: links, error } = await supabase
+    .from('friendships')
+    .select('id,user_a,user_b')
+    .or(`user_a.eq.${userId},user_b.eq.${userId}`);
+  if (error) return null;
+  const friendIds = [...new Set((links ?? []).map((link) => (link.user_a === userId ? link.user_b : link.user_a)))];
+  const profilesResult = friendIds.length
+    ? await supabase.from('profiles').select(SOCIAL_COLUMNS).in('id', friendIds)
+    : { data: [] as CloudSocialProfile[] };
+  const friends = (profilesResult.data ?? []) as CloudSocialProfile[];
+
+  const { data: requests } = await supabase
+    .from('friend_requests')
+    .select('id,sender_id,receiver_id,status,created_at')
+    .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
+    .eq('status', 'pending');
+  const otherIds = [
+    ...new Set(
+      (requests ?? []).map((request) => (request.sender_id === userId ? request.receiver_id : request.sender_id)),
+    ),
+  ];
+  const requestProfiles = otherIds.length
+    ? (
+        await supabase.from('profiles').select(SOCIAL_COLUMNS).in('id', otherIds)
+      ).data ?? []
+    : [];
+  const byId = new Map((requestProfiles as CloudSocialProfile[]).map((profile) => [profile.id, profile]));
+  const incoming: CloudRequest[] = [];
+  const outgoing: CloudRequest[] = [];
+  for (const request of requests ?? []) {
+    const isIncoming = request.receiver_id === userId;
+    const profile = byId.get(isIncoming ? request.sender_id : request.receiver_id);
+    if (!profile) continue;
+    const entry = { id: request.id, profile, createdAt: request.created_at };
+    (isIncoming ? incoming : outgoing).push(entry);
+  }
+  return { friends, incoming, outgoing };
+}
+
+/** Subscribes to friend requests and friendships; returns an unsubscribe function. */
+export function subscribeToSocial(userId: string, onChange: () => void): (() => void) | null {
+  if (!supabase) return null;
+  let timer: number | null = null;
+  const debounced = () => {
+    if (timer) window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      timer = null;
+      onChange();
+    }, 250);
+  };
+  const channel = supabase
+    .channel(`mimo-social-${userId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, debounced)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, debounced)
+    .subscribe();
+  return () => {
+    if (timer) window.clearTimeout(timer);
+    void supabase.removeChannel(channel);
+  };
+}
+
+export async function sendCloudFriendRequest(username: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { error: 'Sign in to add friends.' };
+  const target = await fetchProfileByUsername(username);
+  if (!target) return { error: 'No player with that username.' };
+  if (target.id === userData.user.id) return { error: 'That is your own profile.' };
+  const { error } = await supabase
+    .from('friend_requests')
+    .insert({ sender_id: userData.user.id, receiver_id: target.id, status: 'pending' });
+  if (error?.code === '23505') return { error: 'A request is already pending.' };
+  return { error: error?.message ?? null };
+}
+
+export async function respondCloudRequest(
+  requestId: string,
+  senderId: string,
+  receiverId: string,
+  accept: boolean,
+): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { error } = await supabase
+    .from('friend_requests')
+    .update({ status: accept ? 'accepted' : 'rejected', responded_at: new Date().toISOString() })
+    .eq('id', requestId);
+  if (error) return { error: error.message };
+  if (accept) {
+    const [a, b] = senderId < receiverId ? [senderId, receiverId] : [receiverId, senderId];
+    const { error: friendError } = await supabase
+      .from('friendships')
+      .insert({ user_a: a, user_b: b });
+    if (friendError && friendError.code !== '23505') return { error: friendError.message };
+  }
+  return { error: null };
+}
+
+export async function removeCloudFriendship(otherId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { error: 'Sign in first.' };
+  const [a, b] = userData.user.id < otherId ? [userData.user.id, otherId] : [otherId, userData.user.id];
+  const { error } = await supabase.from('friendships').delete().eq('user_a', a).eq('user_b', b);
+  return { error: error?.message ?? null };
+}
+
+/** Withdraws a friend request the signed-in player sent. */
+export async function cancelCloudRequest(requestId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { error } = await supabase
+    .from('friend_requests')
+    .update({ status: 'cancelled', responded_at: new Date().toISOString() })
+    .eq('id', requestId);
+  return { error: error?.message ?? null };
 }

@@ -22,7 +22,28 @@ export const config = {
   supportEmail: clean(env.VITE_SUPPORT_EMAIL) ?? 'support@mimodraw.example',
 } as const;
 
-export const isSupabaseConfigured = Boolean(config.supabaseUrl && config.supabaseKey);
+/**
+ * True when a Supabase key is a server secret (`sb_secret_...` or a legacy
+ * service_role JWT). Such a key must never be shipped to the browser.
+ */
+export function isServerSupabaseKey(key: string | undefined): boolean {
+  if (!key) return false;
+  if (key.startsWith('sb_secret_')) return true;
+  if (key.startsWith('sb_publishable_')) return false;
+  const parts = key.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload?.role === 'service_role';
+  } catch {
+    return false;
+  }
+}
+
+export const supabaseKeyIsServerSecret = isServerSupabaseKey(config.supabaseKey);
+export const isSupabaseConfigured = Boolean(
+  config.supabaseUrl && config.supabaseKey && !supabaseKeyIsServerSecret,
+);
 export const isRealtimeConfigured = Boolean(config.websocketUrl);
 
 export interface MissingConfig {
@@ -33,7 +54,14 @@ export interface MissingConfig {
 export function missingConfig(): MissingConfig[] {
   const missing: MissingConfig[] = [];
   if (!config.supabaseUrl) missing.push({ key: 'VITE_SUPABASE_URL', neededFor: 'accounts, saved profiles and rankings' });
-  if (!config.supabaseKey) missing.push({ key: 'VITE_SUPABASE_PUBLISHABLE_KEY', neededFor: 'accounts, saved profiles and rankings' });
+  if (!config.supabaseKey) {
+    missing.push({ key: 'VITE_SUPABASE_PUBLISHABLE_KEY', neededFor: 'accounts, saved profiles and rankings' });
+  } else if (supabaseKeyIsServerSecret) {
+    missing.push({
+      key: 'VITE_SUPABASE_PUBLISHABLE_KEY',
+      neededFor: 'a browser-safe publishable key - the configured key is a server secret and is ignored',
+    });
+  }
   if (!config.websocketUrl) missing.push({ key: 'VITE_WEBSOCKET_URL', neededFor: 'live multiplayer rooms' });
   if (!config.apiBaseUrl) missing.push({ key: 'VITE_API_BASE_URL', neededFor: 'server-side room and admin requests' });
   return missing;
@@ -43,7 +71,11 @@ export function configReport(): string {
   const missing = missingConfig();
   if (!missing.length) return 'All external services are configured.';
   return [
-    'Running in local demo mode. Still needed:',
+    isSupabaseConfigured
+      ? 'Supabase is connected for accounts, profiles and rankings.'
+      : 'Accounts, profiles and rankings run in local demo mode.',
+    isRealtimeConfigured ? 'Live multiplayer rooms are configured.' : 'Rooms run in practice mode with labelled bots.',
+    'Still needed:',
     ...missing.map((m) => `- ${m.key} (for ${m.neededFor})`),
   ].join('\n');
 }

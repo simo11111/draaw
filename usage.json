@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "work_ms": 7658894,
-  "input_tokens": 51601092,
-  "output_tokens": 399021,
+  "work_ms": 11003437,
+  "input_tokens": 105987773,
+  "output_tokens": 649907,
   "tokens_incomplete": false,
   "cost_usd": 0.0,
   "api_billed_usd": 0.0,

@@ -1,8 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, EmptyState, Icon, LevelBadge, Modal } from '../components/ui';
 import { LADDER } from '../data/demo';
+import { isSupabaseConfigured } from '../config';
+import { searchCloudProfiles, type CloudPublicProfile } from '../lib/supabase';
+
+interface SearchPlayer {
+  id: string;
+  username: string;
+  displayName: string;
+  avatar: string;
+  level: number;
+  country: string;
+}
 
 export function Friends() {
   const { friends, requests, profile, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, toast, go, tr, recentRoomCodes } = useApp();
@@ -10,15 +21,51 @@ export function Friends() {
   const [search, setSearch] = useState('');
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
+  const [cloudResults, setCloudResults] = useState<CloudPublicProfile[] | null>(null);
+  const [searching, setSearching] = useState(false);
 
   const incoming = requests.filter((request) => request.direction === 'in');
   const outgoing = requests.filter((request) => request.direction === 'out');
   const visibleFriends = friends.filter((friend) => (!onlineOnly || friend.online));
-  const results = search.trim()
-    ? LADDER.filter((player) =>
-        player.username !== profile.username &&
-        (player.username.toLowerCase().includes(search.toLowerCase()) || player.displayName.toLowerCase().includes(search.toLowerCase())),
-      ).slice(0, 5)
+
+  useEffect(() => {
+    const term = search.trim();
+    if (!isSupabaseConfigured || term.length < 2) {
+      setCloudResults(null);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      void searchCloudProfiles(term).then((rows) => {
+        if (cancelled) return;
+        setCloudResults(rows);
+        setSearching(false);
+      });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [search]);
+
+  const results: SearchPlayer[] = search.trim()
+    ? isSupabaseConfigured
+      ? (cloudResults ?? [])
+          .filter((player) => player.username !== profile.username)
+          .map((player) => ({
+            id: player.id,
+            username: player.username,
+            displayName: player.display_name,
+            avatar: player.avatar_seed,
+            level: player.level,
+            country: player.country ?? '',
+          }))
+      : LADDER.filter((player) =>
+          player.username !== profile.username &&
+          (player.username.toLowerCase().includes(search.toLowerCase()) || player.displayName.toLowerCase().includes(search.toLowerCase())),
+        ).slice(0, 5)
     : [];
 
   const invite = (name: string) => {
@@ -56,7 +103,13 @@ export function Friends() {
         <Card className="mb-5 overflow-hidden">
           <div className="border-b border-line/60 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">{tr('Search results', 'Résultats', 'نتائج البحث')}</div>
           {results.length === 0 ? (
-            <div className="px-4 py-6 text-sm text-muted">{tr('No player found with that name.', 'Aucun joueur trouvé.', 'لا يوجد لاعب بهذا الاسم.')}</div>
+            <div className="px-4 py-6 text-sm text-muted">
+              {searching
+                ? tr('Searching players…', 'Recherche de joueurs…', 'جارٍ البحث عن لاعبين…')
+                : isSupabaseConfigured
+                  ? tr('No public player found with that name.', 'Aucun joueur public trouvé.', 'لا لاعب عام بهذا الاسم.')
+                  : tr('No player found with that name.', 'Aucun joueur trouvé.', 'لا يوجد لاعب بهذا الاسم.')}
+            </div>
           ) : (
             <div className="divide-y divide-line/40">
               {results.map((player) => {

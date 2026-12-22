@@ -1,33 +1,33 @@
 # MIMO DRAW - TODO
 
-## Needs your credentials (connect later)
+## Needs your action (connect later)
 
-- [ ] Create `app/.env` with your Supabase URL + publishable key and your Worker URLs.
-- [ ] Run `supabase/migrations/0001_init.sql` in your Supabase project.
-- [ ] Deploy the Worker/Durable Object: `npm run worker:deploy`.
-- [ ] Set Worker secrets (`SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_TOKEN`, ...).
+- [x] Create `app/.env` with the Supabase URL + publishable key (done 2026-12-22; the Worker URLs are still empty).
+- [ ] Run `supabase/migrations/0002_match_results.sql`, `0003_social_hardening.sql` and `0004_fix_match_rls.sql` in your Supabase project (`0001_init.sql` is already applied).
+- [ ] In Supabase Authentication -> URL configuration, set the site URL and redirect allow list.
+- [ ] Create an account in the app, confirm the email, then re-run `npm run check:supabase` to verify profile creation, avatar upload, friends and settings against a real session.
+- [ ] Deploy the Worker/Durable Objects: `npm run worker:deploy`.
+- [ ] Set Worker secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`).
 - [ ] Deploy the frontend to Cloudflare Pages.
 - [ ] Promote your first admin account from the Supabase SQL editor.
-- [ ] Two-device test over the internet: join, draw, guess, reconnect.
+- [ ] Two-device test over the internet: register both players, join by link, draw, guess, reconnect, verify the saved match.
 
 ## Next engineering steps
 
-- [ ] Worker: persist finished matches, player statistics, rankings and achievements into Supabase after validating results.
-- [ ] Worker: verify Supabase access tokens on WebSocket join and map them to profile ids.
-- [ ] Admin REST endpoints guarded by `ADMIN_TOKEN` / admin role (users, bans, reports, word packs, config, audit).
-- [ ] Global public-room registry (a Lobby Durable Object or KV index) for the room browser.
-- [ ] Real-time friends (Supabase Realtime subscription) instead of local demo data.
-- [ ] Server-side match history and leaderboard refresh.
+- [ ] Wire the admin achievements and game-config tabs to the existing Worker endpoints (words and room monitoring are wired).
 - [ ] Practice bots that can draw (pre-authored doodles) for a fuller solo loop.
+- [ ] Server-side block list in addition to the local report flow.
 - [ ] Voice chat (optional, needs an audio service decision).
 - [ ] Complete French and Arabic translations for every secondary screen.
 - [ ] Load test 20 and 50 players per Durable Object; tune hibernation/alarm cadence.
-- [ ] Add Playwright end-to-end tests for the main pages.
+- [ ] Add Playwright end-to-end tests for the main pages and the two-client browser flow.
 - [ ] Add a privacy-respecting analytics choice (none is included today).
+- [ ] Season rollover: reset or archive weekly/monthly ranking rows on a schedule.
 
 ## Known limits
 
-- The reference capture of gartic.io was a Cloudflare block page, so no pixel comparison was possible. MIMO DRAW follows the written specification and is an original design.
-- Practice mode is single player against labelled bots, not fake multiplayer.
-- The admin dashboard edits demo data in the browser.
-- WebSocket joins are guest-identified until Supabase auth is wired.
+- The reference capture of gartic.io was a Cloudflare block page, so no pixel comparison with the real site was possible. MIMO DRAW follows the written specification and is an original design.
+- Practice mode is single player against labelled bots; the human is always the drawer.
+- The Supabase frontend connection is live, but match history fails until migration 0004 (RLS recursion) is applied, and `0002` is needed for the Worker's match persistence and Realtime friends. Authenticated flows are untested until a confirmed account exists.
+- The Cloudflare Worker/Durable Objects are not deployed (no account access in this workspace).
+- The admin achievements and game-config tabs still use local demo state until their Worker endpoints are wired in the UI.

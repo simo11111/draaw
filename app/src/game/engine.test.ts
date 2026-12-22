@@ -135,6 +135,26 @@ describe('authoritative game flow', () => {
     expect(engine.round).toBe(2);
   });
 
+  it('finishes the match and produces a final ranking', () => {
+    const engine = makeEngine({ rounds: 1 });
+    let now = Date.now();
+    engine.startGame('a', now);
+    let guard = 0;
+    while (engine.phase !== 'gameEnd' && guard < 20) {
+      if (engine.phase === 'choosing' && engine.drawerId) {
+        engine.chooseWord(engine.drawerId, engine.wordChoices[0], now);
+      } else if (engine.phase === 'drawing') {
+        for (const id of ['a', 'b', 'c']) if (id !== engine.drawerId) engine.guess(id, engine.word, now);
+      }
+      now += 7000;
+      engine.tick(now);
+      guard++;
+    }
+    expect(engine.phase).toBe('gameEnd');
+    expect(engine.ranking()).toHaveLength(3);
+    expect(engine.ranking()[0].score).toBeGreaterThan(0);
+  });
+
   it('accepts strokes only from the current drawer', () => {
     const engine = makeEngine();
     const { drawer } = startTurn(engine);

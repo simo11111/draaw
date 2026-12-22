@@ -4,9 +4,15 @@ import { PracticeRoom } from './practice';
 import type { EngineEvent, Language, RoomSettings, RoomView, ServerMessage, Stroke, StrokeEvent, WordCategory } from './types';
 import { RoomSocket, type ConnStatus } from '../net/wsClient';
 import { config, isRealtimeConfigured } from '../config';
+import { supabase } from '../lib/supabase';
 import type { StrokeStart } from '../components/DrawingCanvas';
 
 export type SessionStatus = ConnStatus | 'local';
+
+export interface JoinError {
+  code: string;
+  message: string;
+}
 
 function applyStroke(strokes: Stroke[], event: StrokeEvent): Stroke[] {
   switch (event.op) {
@@ -67,6 +73,8 @@ export interface RoomSession {
   myId: string;
   isHost: boolean;
   isDrawer: boolean;
+  joinError: JoinError | null;
+  retryJoin: (password?: string) => void;
   switchToPractice: () => void;
   start: () => void;
   playAgain: () => void;
@@ -84,16 +92,19 @@ export interface RoomSession {
 }
 
 export function useRoomSession(code: string): RoomSession {
-  const { profile, pendingRoom, recordMatch, toast } = useApp();
+  const { profile, pendingRoom, recordMatch, toast, cloudUser, refreshCloudProfile } = useApp();
   const initialProfile = useRef(profile).current;
   const initialPending = useRef(pendingRoom).current;
   const [mode, setMode] = useState<'practice' | 'online'>(isRealtimeConfigured ? 'online' : 'practice');
   const [status, setStatus] = useState<SessionStatus>(isRealtimeConfigured ? 'connecting' : 'local');
   const [room, setRoomState] = useState<RoomView | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [serverPlayerId, setServerPlayerId] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<JoinError | null>(null);
   const practiceRef = useRef<PracticeRoom | null>(null);
   const socketRef = useRef<RoomSocket | null>(null);
   const recordedRef = useRef(false);
+  const autoStartedRef = useRef(false);
 
   const commitRoom = useCallback((next: RoomView) => setRoomState(next), []);
 
@@ -147,6 +158,7 @@ export function useRoomSession(code: string): RoomSession {
   const handleServerMessage = useCallback((message: ServerMessage) => {
     switch (message.t) {
       case 'welcome':
+        setJoinError(null);
         commitRoom(message.room);
         setStrokes(message.room.strokes);
         break;
@@ -180,7 +192,7 @@ export function useRoomSession(code: string): RoomSession {
       buildWsUrl(code),
       {
         code,
-        playerId: initialProfile.id,
+        playerId: saved?.playerId ?? initialProfile.id,
         name: initialProfile.displayName,
         avatar: initialProfile.avatar,
         password: initialPending?.password,
@@ -199,11 +211,18 @@ export function useRoomSession(code: string): RoomSession {
             }
           : undefined,
         reconnectToken: saved?.token,
+        accessToken: async () => {
+          if (!supabase) return undefined;
+          const { data } = await supabase.auth.getSession();
+          return data.session?.access_token;
+        },
       },
       {
         onMessage: handleServerMessage,
         onStatus: setStatus,
-        onToken: (token) => saveReconnect(code, initialProfile.id, token),
+        onPlayerId: setServerPlayerId,
+        onToken: (token, playerId) => saveReconnect(code, playerId, token),
+        onJoinError: (errorCode, message) => setJoinError({ code: errorCode, message }),
       },
     );
     socketRef.current = socket;
@@ -215,6 +234,17 @@ export function useRoomSession(code: string): RoomSession {
   }, [mode, code, handleServerMessage, initialProfile, initialPending]);
 
   // ------------------------------------------------------------ match persistence
+  const isPractice = mode === 'practice';
+  const myId = isPractice ? initialProfile.id : (serverPlayerId ?? initialProfile.id);
+
+  // Quick play: the host starts automatically once a second player arrives.
+  useEffect(() => {
+    if (mode !== 'online' || !initialPending?.autoStart || autoStartedRef.current) return;
+    if (!room || room.phase !== 'lobby' || room.players.length < 2 || room.hostId !== myId) return;
+    autoStartedRef.current = true;
+    socketRef.current?.start();
+  }, [mode, room, myId, initialPending]);
+
   useEffect(() => {
     if (!room || room.phase !== 'gameEnd') {
       recordedRef.current = false;
@@ -222,8 +252,14 @@ export function useRoomSession(code: string): RoomSession {
     }
     if (recordedRef.current) return;
     recordedRef.current = true;
-    const me = room.players.find((player) => player.id === initialProfile.id);
-    const place = room.ranking.findIndex((player) => player.id === initialProfile.id) + 1;
+    if (mode === 'online' && cloudUser) {
+      // The room server persists signed-in results; re-read them instead of
+      // awarding XP a second time in the browser.
+      const timer = window.setTimeout(refreshCloudProfile, 2000);
+      return () => window.clearTimeout(timer);
+    }
+    const me = room.players.find((player) => player.id === myId);
+    const place = room.ranking.findIndex((player) => player.id === myId) + 1;
     const guessers = room.players.filter((player) => player.id !== room.drawerId && player.connected).length;
     recordMatch(
       {
@@ -240,10 +276,8 @@ export function useRoomSession(code: string): RoomSession {
         drawerPoints: room.lastRound?.drawerPoints ?? 0,
       },
     );
-  }, [room, mode, recordMatch, initialProfile.id]);
+  }, [room, mode, recordMatch, myId, cloudUser, refreshCloudProfile]);
 
-  const isPractice = mode === 'practice';
-  const myId = initialProfile.id;
   const isHost = room?.hostId === myId;
   const isDrawer = room?.drawerId === myId;
 
@@ -368,6 +402,11 @@ export function useRoomSession(code: string): RoomSession {
     }
   }, [isPractice, applyPracticeEvents, myId]);
 
+  const retryJoin = useCallback((password?: string) => {
+    setJoinError(null);
+    socketRef.current?.retryJoin(password);
+  }, []);
+
   const switchToPractice = useCallback(() => {
     socketRef.current?.close();
     socketRef.current = null;
@@ -383,6 +422,8 @@ export function useRoomSession(code: string): RoomSession {
     myId,
     isHost,
     isDrawer,
+    joinError,
+    retryJoin,
     switchToPractice,
     start,
     playAgain,

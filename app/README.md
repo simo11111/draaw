@@ -15,7 +15,9 @@ Built as an original product with a premium dark-crimson identity. It is inspire
 - **Room system**: create a room with a code and invite link, public/private rooms, password rooms, configurable rounds, time, player cap, points goal, language and word categories.
 - **Language support**: English, French, Arabic and Moroccan Darija word packs; the interface is available in English, French and Arabic (with automatic RTL layout).
 - **Profiles, XP, levels, rank tiers, leaderboards** (global / weekly / monthly / friends / country / season), **achievements**, **friends and requests**, **settings**, and a role-protected **admin studio**.
-- **Prepared integrations** for Supabase (schema, RLS, storage) and Cloudflare (Worker, Durable Objects, deployment guide).
+- **Supabase integration** (active when you add your project URL and publishable key): email auth with persistent sessions and password reset, cloud profile sync, avatar upload, real friends/requests with Realtime updates, online presence, and a server-only match-results function that updates statistics, rankings and achievements.
+- **Production room server hardening**: Supabase JWT verification on WebSocket joins, a public room directory, and a Worker admin API authorised by the database role (or a bootstrap token) with audit logging.
+- **Cloudflare deployment configuration**: Worker, Durable Objects (`RoomDO`, `LobbyDO`), Pages build, staging/production environments and a complete deployment guide.
 
 ## Quick start
 
@@ -64,9 +66,9 @@ VITE_API_BASE_URL=
 VITE_WEBSOCKET_URL=
 ```
 
-Nothing is faked: when a value is missing, the app says so and stays in local demo mode. `src/config.ts` reports exactly which values are needed and what each one unlocks. Server-side secrets (service-role key, admin token) go in `server/.dev.vars` locally or Cloudflare Worker secrets in production - never in a `VITE_` variable.
+This workspace is already connected to the MIMO DRAW Supabase project through the gitignored `app/.env`; the Cloudflare URLs are still empty. Nothing is faked: when a value is missing, the app says so and stays in local demo mode. `src/config.ts` reports exactly which values are needed and what each one unlocks, and refuses a server-secret Supabase key in the browser. Server-side secrets (service-role key, admin token) go in `server/.dev.vars` locally or Cloudflare Worker secrets in production - never in a `VITE_` variable.
 
-The database setup is in [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql) and explained in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The database setup is in [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), [0002_match_results.sql](supabase/migrations/0002_match_results.sql), [0003_social_hardening.sql](supabase/migrations/0003_social_hardening.sql) and [0004_fix_match_rls.sql](supabase/migrations/0004_fix_match_rls.sql), explained in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The live connection status and what remains to be applied are tracked in [docs/SUPABASE_CONNECTION.md](docs/SUPABASE_CONNECTION.md).
 
 ## Scripts
 
@@ -75,6 +77,7 @@ The database setup is in [supabase/migrations/0001_init.sql](supabase/migrations
 | `npm run build` | Type-checks with TypeScript and creates the production build in `dist/` |
 | `npm run typecheck` | TypeScript project check only |
 | `npm test` | Unit tests for the game engine + WebSocket integration tests with two independent clients |
+| `npm run check:supabase` | Live read-only check of the Supabase connection, schema, seed data and storage policy |
 | `npm run server` | Local authoritative room server on port 8787 |
 | `npm run worker:dev` | Runs the real Cloudflare Worker/DO locally with Wrangler |
 | `npm run worker:deploy` | Deploys the Worker (only when you are ready - never run automatically) |
@@ -96,8 +99,11 @@ app/
     config.ts        validated environment configuration
     store.tsx        profile, settings, friends and local persistence
   server/
-    worker.ts        Cloudflare Worker entry
+    worker.ts        Cloudflare Worker entry (rooms, lobby and admin API)
     room.ts          Durable Object room coordinator (hibernation API)
+    lobby.ts         Public room directory Durable Object
+    admin.ts         Admin API with server-side role checks
+    auth.ts          Supabase JWT verification (JWKS / legacy HS256)
     dev-server.ts    Local Node WebSocket room server for development
     wrangler.jsonc   Worker + Durable Object bindings and migrations
   supabase/
@@ -115,11 +121,13 @@ Artwork is original and local: the MIMO logo and app icon (SVG), avatar mascots,
 ## Security notes
 
 - The room engine is authoritative; it ignores client scores, words and stroke data from non-drawers.
+- Supabase access tokens are verified by the Worker before a signed-in identity is accepted; the player id is derived from the verified user id, never chosen by the browser.
 - Messages are size-limited, validated, rate-limited and de-duplicated.
 - Room passwords and reconnect tokens are handled by the room server.
+- Finished matches are persisted only by the Durable Object, through a service-role-only SQL function. Browsers cannot write scores, XP, rankings or achievements.
+- Admin API calls are authorised server-side: a Supabase admin role checked in the database, or a configured bootstrap token. Every action is audit-logged.
 - Supabase RLS protects every table; competitive fields are protected from browser writes by policies, column grants and a trigger.
 - The service-role key is only used server-side.
-- Known limit: the optional Supabase JWT check for WebSocket joins is scaffolded in the docs but not enforced until you connect your Supabase project. See [TODO.md](TODO.md).
 
 ## License / content
 

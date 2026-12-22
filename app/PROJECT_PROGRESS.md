@@ -1,8 +1,8 @@
 # MIMO DRAW - Project progress
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
-**Overall status:** playable MVP complete. Frontend, authoritative game engine, room server (Cloudflare Durable Object + local dev server) and Supabase schema are in place. External services are prepared but not connected (no credentials were provided, and nothing was deployed).
+**Overall status:** playable MVP complete and production integrations implemented in code. Frontend, authoritative game engine, room server (Cloudflare Durable Object + local dev server), Supabase schema and Worker APIs are in place. The frontend is now connected to the MIMO DRAW Supabase project with its publishable key (gitignored `app/.env`); the project's initial migration is applied. Migrations 0002-0004, the Cloudflare Worker and the service-role secrets are still pending, and nothing was deployed.
 
 ## Phase 1 - Foundation: complete
 
@@ -45,31 +45,76 @@ Last updated: 2026-12-21
 ## Phase 6 - Production readiness: build and tests pass
 
 - `npm run build` passes (TypeScript + Vite).
-- `npm test` passes: 13 engine tests + 2 real multi-client WebSocket integration tests.
-- Deployment guide, environment templates, Wrangler configuration with staging/production, Supabase migration, README, TODO.
+- `npm test` passes: engine tests, WebSocket integration tests, JWT verification tests and lobby directory tests.
+- Deployment guide, environment templates, Wrangler configuration with staging/production, Supabase migrations, README, TODO.
+
+## Phase 7 - Supabase & Cloudflare production completion (this pass)
+
+- WebSocket authentication: Supabase JWT verification in the Worker (JWKS for RS256/ES256, legacy HS256, issuer/audience/expiry checks). Signed-in player ids are derived from the verified user id; guests cannot claim them.
+- Server-authoritative match persistence: the Durable Object writes finished matches through the service-role-only `apply_match_result` SQL function (migration 0002), which updates match history, statistics, XP/levels, seasonal rankings and achievements idempotently.
+- Per-match player statistics: correct guesses and drawer points are tracked by the engine and stored per participant.
+- Public room directory: `LobbyDO` + `/lobby/rooms`, registered by live rooms and consumed by the lobby browser (falls back to demo previews when no API is configured).
+- Admin API: `/admin/*` endpoints for overview, users, moderation, reports, word packs, achievements, matches and audit logs. Authorisation is a verified Supabase admin role checked in the database, or a configured bootstrap token. The admin studio now loads and writes live data when the API is available.
+- Frontend Supabase integration: persistent auth sessions, password reset and update, cloud profile sync, avatar upload with type/size validation, real friends and requests, Realtime updates and online presence. Guest mode remains and is clearly labelled.
+- Server TypeScript project added to `npm run typecheck`; `server/` is now type-checked in the build.
+- Documentation updated: deployment, testing, environment templates, README, TODO.
+- Not executed here: migrations against a live Supabase database, Cloudflare deployment, real cross-device session. These need the owner's credentials.
+
+## Phase 8 - Functional completion pass (this pass)
+
+- Live browser data wiring: the rankings page now reads the server-maintained `rankings` table for global / weekly / monthly / season / friends / country boards, with an honest empty or error state instead of demo names when Supabase is configured.
+- Friend search queries real public profiles; the demo ladder is used only when Supabase is not configured.
+- Other players' profiles load from the database (identity, level, XP, points, wins, streaks, achievements, privacy) instead of the demo ladder, and "Add friend" sends a real request.
+- Match history and player settings now load from the database on sign-in, and settings changes are saved back to `user_settings`.
+- Signed-in online matches no longer award XP twice in the browser: the server persists the result and the client re-reads the profile afterwards.
+- Players can report another player from the game room (reason + details); the report is stored with the room code and handled in the admin queue.
+- A wrong room password now shows a password prompt with a retry instead of a silent reconnect loop.
+- Quick Play auto-starts an online room when the host sees a second player.
+- Reconnect now reuses the server-assigned player id, so a reloaded signed-in player reclaims their seat and score.
+- Migration `0003_social_hardening.sql`: a friendship requires an accepted request, and only the receiver can accept/reject while the sender can cancel.
+- Admin word-pack management and room monitoring now use the live Worker API and lobby directory when they are configured.
+- Tests added: a complete two-client WebSocket match (turn rotation to the final ranking) and cloud profile/settings mapping tests. Total 31 tests.
+
+## Phase 9 - Supabase connection and live verification (this pass)
+
+- Connected the frontend to the dedicated Supabase project through the gitignored `app/.env` (URL + publishable key only; no service-role key in the workspace). `.env.example` documents the new `sb_publishable_...` key format.
+- Added `npm run check:supabase` (`scripts/supabase-check.mjs`): it builds the real browser client and runs the app's read queries against the live project without writing rows.
+- Live result: **22 passed, 4 failed, 4 skipped**. Every frontend and admin table, column and embed compiles against the live schema except the `matches`/`match_players` pair; seeds, the avatars bucket (public read, anonymous write refused) and the auth service respond correctly.
+- Found a real defect in the applied `0001` schema: the select policies of `matches` and `match_players` reference each other, so PostgreSQL returns `42P17 infinite recursion`. Added `0004_fix_match_rls.sql`, which moves the cross-table lookups into `SECURITY DEFINER` helpers and keeps the same visibility rules.
+- Found that `0002_match_results.sql` was not applied: `matches.external_id` is missing, so `apply_match_result`, the Realtime publication for friends and the avatar MIME restriction are also absent. `0003_social_hardening.sql` is not applied either.
+- Fixed a syntax error in `0002_match_results.sql`: the Realtime `do $$` block sat on the same line as a comment, so the file could not have run. It now starts on its own line.
+- Auth: email provider and signups are enabled, but email confirmation is ON. Profile creation, signed-in avatar upload and social writes could not be exercised without a confirmed account and were reported as skipped, not as verified.
+- Switched auth to the PKCE flow (compatible with the app's hash routing) and made a password-recovery session land on the settings page.
+- Added a guard that refuses to initialise the browser client with an `sb_secret_` or service-role key, with unit tests.
 
 ## Verification summary
 
 | Check | Result |
 | --- | --- |
-| TypeScript | Pass |
+| TypeScript (frontend + server) | Pass |
 | Production build | Pass |
-| Engine unit tests | 13/13 |
-| WebSocket integration tests | 2/2 |
+| Engine unit tests | 14/14 |
+| WebSocket integration tests (including a full two-client match) | 3/3 |
+| JWT verification tests | 7/7 |
+| Lobby directory tests | 3/3 |
+| Cloud profile / settings mapping tests | 4/4 |
 | Browser end-to-end: two isolated sessions played a live round (join, choose, draw, guess, score, round result) | Pass - no console errors |
 | Browser end-to-end: full match to the final podium, profile stats updated | Pass |
 | Admin studio tabs | All 8 tabs open with no console errors |
 | Responsive checks at 1440 / 768 / 390 | No sideways scroll; layouts verified in screenshots |
 | Arabic RTL layout | Verified at 1440 and 390, no overflow |
 | Cloudflare deploy | Not run - needs the user's account |
-| Supabase migration | Not run - needs the user's project |
+| Supabase frontend connection | Connected - live queries answered |
+| Supabase live schema check | 22 passed, 4 failed (need migrations 0002 + 0004), 4 skipped (need a confirmed account / service key) |
+| Supabase migrations | 0001 applied by the owner; 0002, 0003 and 0004 pending |
 | Cross-device manual play | Not run in this session |
-| Visual comparison with gartic.io | Not possible - the capture only contains a Cloudflare block page |
 
 ## Known limits
 
 - Practice bots only draw-guess (the human is always the drawer); they never take a drawing turn.
-- Public room browsing shows themed preview rooms; a global live registry is not implemented.
-- WebSocket joins are guest-identified until Supabase JWT verification is wired.
-- Finished matches are saved locally; persisting them to Supabase from the Worker is prepared but not enabled without credentials.
+- The admin achievements and game-config screens still use local state; user, report, audit, word-pack and room screens use the live API when configured.
+- Match history stays unreadable (and friend updates non-live) until the owner runs migrations 0002 and 0004; the live project currently has the recursive RLS policy from 0001.
+- Authenticated flows (profile creation, avatar upload, friends, reports, settings writes) are unverified against the live project: email confirmation is on and no confirmed test account exists. Without a Cloudflare Worker the app stays in practice/demo mode for rooms.
 - UI translations cover the main navigation, landing and game labels; deeper admin/demo copy stays in English.
+- No load test at 20-50 players has been run.
+- The reference capture of gartic.io contained only a Cloudflare block page, so no visual comparison with it was possible.

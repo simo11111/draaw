@@ -1,0 +1,61 @@
+{
+  "id": "ev_95e552a7e4802df308855d4179045d99b3d002cf52feaff718b261111f758582",
+  "subject": {
+    "kind": "website",
+    "name": "http://127.0.0.1:53045/"
+  },
+  "operation": "web_site_open",
+  "params": {
+    "height": 900,
+    "url": "http://127.0.0.1:53045/",
+    "width": 1440
+  },
+  "result": {
+    "browser": "Chrome/159.0.8154.108",
+    "dialogs": [],
+    "facts": {
+      "forms": 0,
+      "height": 1021,
+      "images": 0,
+      "lang": "en",
+      "links": 1,
+      "ready": "complete",
+      "title": "Attention Required! | Cloudflare",
+      "url": "http://127.0.0.1:53045/",
+      "width": 1425
+    },
+    "health": null,
+    "own_browser": false,
+    "signed_in": false,
+    "signed_in_site": null,
+    "title": "Attention Required! | Cloudflare",
+    "url": "http://127.0.0.1:53045/"
+  },
+  "summary": "Opened http://127.0.0.1:53045/: \"Attention Required! | Cloudflare\".",
+  "confidence": "observed",
+  "authority": "our-run",
+  "environment": {
+    "clean_room": true,
+    "engine": "cdp",
+    "engine_version": "1.3",
+    "host": "windows-x86_64"
+  },
+  "limitations": [
+    {
+      "code": "private_profile",
+      "message": "A fresh private browser: pages behind a login show their signed-out state."
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "examined": 1,
+    "total": 1
+  },
+  "locations": [
+    {
+      "kind": "url",
+      "value": "http://127.0.0.1:53045/"
+    }
+  ],
+  "links": []
+}

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, RankEmblem, Select } from '../components/ui';
 import { LADDER, type LadderPlayer } from '../data/demo';
 import { flagEmoji } from '../lib/format';
+import { isSupabaseConfigured } from '../config';
+import { fetchLeaderboard, type LadderRow } from '../lib/supabase';
 
 type Scope = 'global' | 'weekly' | 'monthly' | 'friends' | 'country' | 'season';
 
@@ -21,6 +23,8 @@ export function Rankings() {
   const [scope, setScope] = useState<Scope>('global');
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState(profile.country);
+  const [liveRows, setLiveRows] = useState<LadderRow[] | null>(null);
+  const [liveState, setLiveState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
   const you: LadderPlayer = {
     id: profile.id,
@@ -35,7 +39,50 @@ export function Rankings() {
     trend: 3,
   };
 
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setLiveRows(null);
+      setLiveState('idle');
+      return;
+    }
+    let cancelled = false;
+    setLiveState('loading');
+    const period = scope === 'friends' ? 'global' : scope === 'country' ? 'country' : scope;
+    const options =
+      scope === 'friends'
+        ? { userIds: [profile.id, ...friends.map((friend) => friend.userId).filter((id): id is string => Boolean(id))] }
+        : scope === 'country'
+          ? { country }
+          : {};
+    void fetchLeaderboard(period, 50, options).then((rows) => {
+      if (cancelled) return;
+      setLiveRows(rows);
+      setLiveState(rows ? 'ready' : 'error');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope, country, profile.id, friends]);
+
+  const liveList: LadderPlayer[] = useMemo(
+    () =>
+      (liveRows ?? []).map((row) => ({
+        id: row.user_id,
+        username: row.profiles?.username ?? 'player',
+        displayName: row.profiles?.display_name ?? 'Player',
+        avatar: row.profiles?.avatar_seed ?? 'fox',
+        country: row.profiles?.country ?? row.country ?? '',
+        level: row.profiles?.level ?? 1,
+        xp: row.profiles?.xp ?? 0,
+        wins: row.wins,
+        points: row.points,
+        trend: (row.previous_rank ?? row.rank ?? 0) - (row.rank ?? 0),
+      })),
+    [liveRows],
+  );
+
   const list = useMemo(() => {
+    if (isSupabaseConfigured) return liveList;
     let base = [...LADDER, you];
     if (scope === 'friends') {
       const names = new Set([...friends.map((f) => f.username), profile.username]);
@@ -56,7 +103,7 @@ export function Rankings() {
       default:
         return base.sort((a, b) => b.points - a.points);
     }
-  }, [scope, country, friends, profile.username, you]);
+  }, [scope, country, friends, profile.username, you, liveList]);
 
   const searched = query
     ? list.filter((player) => player.displayName.toLowerCase().includes(query.toLowerCase()) || player.username.toLowerCase().includes(query.toLowerCase()))
@@ -72,7 +119,7 @@ export function Rankings() {
         kicker={tr('Season 4 · Crimson Tide', 'Saison 4 · Marée écarlate', 'الموسم 4 · المد القرمزي')}
         title={tr('The rankings', 'Le classement', 'الترتيب')}
         subtitle={tr('Every guess, every line, every win. See where you stand against the world.', 'Chaque réponse, chaque trait, chaque victoire. Voyez votre place face au monde.', 'كل تخمين، كل خط، كل فوز. اعرف موقعك أمام العالم.')}
-        action={<div className="flex flex-wrap items-center gap-2"><Badge tone="gold"><Icon name="clock" size={10} /> {tr('Season ends in 12d', 'Fin dans 12j', 'ينتهي بعد 12 يوم')}</Badge><Chip icon="users">{tr('9,431 online', '9 431 en ligne', '9,431 متصل')}</Chip></div>}
+        action={<div className="flex flex-wrap items-center gap-2"><Badge tone="gold"><Icon name="clock" size={10} /> {tr('Season 4', 'Saison 4', 'الموسم 4')}</Badge><Chip icon="users">{friends.filter((friend) => friend.online).length} {tr('friends online', 'amis en ligne', 'أصدقاء متصلون')}</Chip></div>}
       />
 
       <div className="no-scrollbar mb-5 flex gap-1.5 overflow-x-auto">
@@ -188,20 +235,36 @@ export function Rankings() {
         </div>
         {searched.length === 0 && (
           <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-            <Icon name="search" size={26} className="text-muted/50" />
-            <p className="text-sm text-muted">No players on this board yet.</p>
-            <Button size="sm" variant="secondary" onClick={() => setQuery('')}>Clear search</Button>
+            <Icon name={liveState === 'loading' ? 'refresh' : 'search'} size={26} className={liveState === 'loading' ? 'animate-spin text-accent' : 'text-muted/50'} />
+            <p className="text-sm text-muted">
+              {query
+                ? tr('No player matches that search.', 'Aucun joueur ne correspond.', 'لا لاعب يطابق البحث.')
+                : liveState === 'loading'
+                  ? tr('Loading the live leaderboard…', 'Chargement du classement…', 'جارٍ تحميل الترتيب…')
+                  : liveState === 'error'
+                    ? tr('The leaderboard could not be loaded. Check your connection and try again.', 'Le classement n’a pas pu être chargé. Vérifiez votre connexion.', 'تعذر تحميل الترتيب. تحقق من اتصالك وحاول مجددًا.')
+                    : isSupabaseConfigured
+                      ? tr('No ranked players yet. Finish a match to appear here.', 'Aucun joueur classé. Terminez une partie pour apparaître.', 'لا لاعبين مصنفين بعد. أكمل مباراة لتظهر هنا.')
+                      : tr('No players on this board yet.', 'Aucun joueur sur ce tableau.', 'لا لاعبين في هذا الجدول بعد.')}
+            </p>
+            {query && <Button size="sm" variant="secondary" onClick={() => setQuery('')}>{tr('Clear search', 'Effacer', 'مسح البحث')}</Button>}
           </div>
         )}
       </Card>
 
       <div className="mt-4 flex items-start gap-2 rounded-xl border border-line/60 bg-card/40 px-4 py-3 text-[11px] leading-relaxed text-muted">
         <Icon name="database" size={13} className="mt-0.5 shrink-0 text-accent" />
-        {tr(
-          'Demo leaderboard: sample players are shown until Supabase is connected. Real rankings are computed from server-validated match results.',
-          'Classement démo : des joueurs d’exemple sont affichés jusqu’à la connexion de Supabase. Les vrais classements viennent des résultats validés par le serveur.',
-          'ترتيب تجريبي: يظهر لاعبون نموذجيون حتى ربط Supabase. الترتيب الحقيقي يُحسب من نتائج المباريات التي يتحقق منها الخادم.',
-        )}
+        {isSupabaseConfigured
+          ? liveState === 'loading'
+            ? tr('Loading live rankings…', 'Chargement du classement…', 'جارٍ تحميل الترتيب…')
+            : liveState === 'error'
+              ? tr('The live leaderboard is unavailable right now. Nothing is invented to fill the gap.', 'Le classement en direct est indisponible. Rien n’est inventé pour combler le vide.', 'الترتيب المباشر غير متاح الآن. لا يتم اختراع بيانات لملء الفراغ.')
+              : tr('Live rankings: computed by the server from validated match results.', 'Classement en direct : calculé par le serveur à partir des résultats validés.', 'ترتيب مباشر: يحسبه الخادم من نتائج المباريات الموثقة.')
+          : tr(
+              'Demo leaderboard: sample players are shown until Supabase is connected. Real rankings are computed from server-validated match results.',
+              'Classement démo : des joueurs d’exemple sont affichés jusqu’à la connexion de Supabase. Les vrais classements viennent des résultats validés par le serveur.',
+              'ترتيب تجريبي: يظهر لاعبون نموذجيون حتى ربط Supabase. الترتيب الحقيقي يُحسب من نتائج المباريات التي يتحقق منها الخادم.',
+            )}
       </div>
     </PageShell>
   );
