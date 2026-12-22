@@ -602,7 +602,7 @@ export function GameRoom({ code }: { code: string }) {
   }
 
   const playersPanel = <PlayersPanel room={room} myId={session.myId} onKick={session.kick} onReport={setReportTarget} />;
-  const chatPanel = <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />;
+  const chatPanel = <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />;
 
   return (
     <div className="flex min-h-screen flex-col">
