@@ -101,9 +101,8 @@ function MessageLine({ message }: { message: ChatMessage }) {
   );
 }
 
-function ChatPanel({ room, mode, myId, onGuess, onChat, onReaction }: {
+function ChatPanel({ room, myId, onGuess, onChat, onReaction }: {
   room: RoomView;
-  mode: 'practice' | 'online';
   myId: string;
   onGuess: (text: string) => void;
   onChat: (text: string) => void;
@@ -338,7 +337,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
           </Card>
 
           <Card className="flex h-64 flex-col overflow-hidden md:h-80">
-            <ChatPanel room={room} mode={session.mode} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />
+            <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />
           </Card>
         </div>
       </div>
@@ -807,7 +806,7 @@ function RoomTopBar({ room, session, onShare }: { room: RoomView; session: Retur
           </div>
           <div className="hidden sm:block">
             <Badge tone={statusTone}>
-              <span className={`h-1.5 w-1.5 rounded-full ${statusTone === 'success' ? 'bg-success' : statusTone === 'gold' ? 'bg-gold' : statusTone === 'danger' ? 'bg-danger' : 'bg-muted'}`} />
+              <span className={`h-1.5 w-1.5 rounded-full ${statusTone === 'success' ? 'bg-success' : statusTone === 'danger' ? 'bg-danger' : 'bg-muted'}`} />
               {statusLabel}
             </Badge>
           </div>
