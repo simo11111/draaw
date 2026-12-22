@@ -21,6 +21,8 @@ interface Attachment {
 }
 
 const MAX_FRAME = 32_000;
+/** How long a disconnected player keeps their seat before an empty room is deleted. */
+const RECONNECT_GRACE_MS = 20_000;
 const LANGUAGES = new Set(['en', 'fr', 'ar', 'ary']);
 const CATEGORIES = new Set(['animals', 'food', 'objects', 'places', 'nature', 'actions', 'culture', 'sports', 'custom']);
 
@@ -42,7 +44,6 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   if (typeof raw.name === 'string') out.name = raw.name.trim().slice(0, 40) || 'MIMO Room';
   if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
   if (typeof raw.maxPlayers === 'number') out.maxPlayers = clamp(Math.floor(raw.maxPlayers), 2, MAX_PLAYERS);
-  if (typeof raw.rounds === 'number') out.rounds = clamp(Math.floor(raw.rounds), 1, 10);
   if (typeof raw.roundSeconds === 'number') out.roundSeconds = clamp(Math.floor(raw.roundSeconds), 30, 180);
   if (typeof raw.pointsGoal === 'number') out.pointsGoal = clamp(Math.floor(raw.pointsGoal), 0, 5000);
   if (typeof raw.language === 'string' && LANGUAGES.has(raw.language)) out.language = raw.language as RoomSettings['language'];
@@ -105,7 +106,7 @@ export class RoomDO {
       phase: engine.phase,
       players: engine.players.size,
       maxPlayers: engine.settings.maxPlayers,
-      rounds: engine.settings.rounds,
+      pointsGoal: engine.settings.pointsGoal,
       roundSeconds: engine.settings.roundSeconds,
       language: engine.settings.language,
       hasPassword: Boolean(engine.settings.password),
@@ -127,28 +128,53 @@ export class RoomDO {
   async webSocketClose(ws: WebSocket): Promise<void> {
     const att = this.attachment(ws);
     this.rate.delete(ws);
-    if (!att?.joined) {
-      await this.scheduleCleanupIfEmpty();
+    if (att?.joined) {
+      const engine = await this.loadEngine();
+      // A reconnect from another tab closes this socket after the new one has
+      // already joined. Only mark the player away when no other live socket
+      // represents them, otherwise the fresh connection looks offline.
+      const superseded = this.ctx
+        .getWebSockets()
+        .some((other) => other !== ws && this.attachment(other)?.playerId === att.playerId && this.attachment(other)?.joined);
+      if (!superseded && engine && engine.players.get(att.playerId)?.connected) {
+        engine.removePlayer(att.playerId);
+        await this.persist();
+        this.broadcastState();
+      }
+    }
+    await this.afterSocketClosed();
+  }
+
+  /**
+   * Runs whenever a socket goes away. The public directory entry is removed at
+   * once. An empty room is deleted immediately; a room whose players just lost
+   * their connection keeps their seats for a short grace period so a reload or
+   * network blip can reconnect, then its storage is deleted too.
+   */
+  private async afterSocketClosed(): Promise<void> {
+    if (this.ctx.getWebSockets().length > 0) {
+      await this.syncLobby();
       return;
     }
+    await this.syncLobby(true);
     const engine = await this.loadEngine();
-    // A reconnect from another tab closes this socket after the new one has
-    // already joined. Only mark the player away when no other live socket
-    // represents them, otherwise the fresh connection looks offline.
-    const superseded = this.ctx
-      .getWebSockets()
-      .some((other) => other !== ws && this.attachment(other)?.playerId === att.playerId && this.attachment(other)?.joined);
-    if (!superseded && engine && engine.players.get(att.playerId)?.connected) {
-      engine.removePlayer(att.playerId);
-      await this.persist();
-      this.broadcastState();
+    if (!engine || engine.players.size === 0) {
+      await this.teardown();
+      return;
     }
-    if (this.ctx.getWebSockets().length === 0) {
-      await this.syncLobby(true);
-    } else {
-      await this.syncLobby();
-    }
-    await this.scheduleCleanupIfEmpty();
+    await this.ctx.storage.setAlarm(Date.now() + RECONNECT_GRACE_MS);
+  }
+
+  /** Removes the room from the directory and erases all of its storage. */
+  private async teardown(): Promise<void> {
+    await this.syncLobby(true);
+    await this.ctx.storage.deleteAll();
+    this.engine = null;
+    this.loaded = true;
+    this.tokens.clear();
+    this.identities.clear();
+    this.persistedMatches.clear();
+    this.matchStartedAt = null;
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -158,14 +184,8 @@ export class RoomDO {
   async alarm(): Promise<void> {
     const sockets = this.ctx.getWebSockets();
     if (sockets.length === 0) {
-      await this.syncLobby(true);
-      await this.ctx.storage.deleteAll();
-      this.engine = null;
-      this.loaded = true;
-      this.tokens.clear();
-      this.identities.clear();
-      this.persistedMatches.clear();
-      this.matchStartedAt = null;
+      // The reconnect grace period is over: nobody came back.
+      await this.teardown();
       return;
     }
     const engine = await this.loadEngine();
@@ -213,20 +233,18 @@ export class RoomDO {
   }
 
   private async scheduleAlarm(): Promise<void> {
+    const hasSockets = this.ctx.getWebSockets().length > 0;
+    if (!hasSockets) {
+      if (!this.engine || this.engine.players.size === 0) {
+        await this.teardown();
+      } else {
+        await this.ctx.storage.setAlarm(Date.now() + RECONNECT_GRACE_MS);
+      }
+      return;
+    }
     if (!this.engine) return;
     const active = this.engine.phase === 'choosing' || this.engine.phase === 'drawing' || this.engine.phase === 'roundEnd';
-    const hasSockets = this.ctx.getWebSockets().length > 0;
-    if (active && hasSockets) {
-      await this.ctx.storage.setAlarm(Date.now() + 1000);
-    } else if (!hasSockets) {
-      await this.ctx.storage.setAlarm(Date.now() + 120_000);
-    }
-  }
-
-  private async scheduleCleanupIfEmpty(): Promise<void> {
-    if (this.ctx.getWebSockets().length === 0) {
-      await this.ctx.storage.setAlarm(Date.now() + 120_000);
-    }
+    if (active) await this.ctx.storage.setAlarm(Date.now() + 1000);
   }
 
   // -------------------------------------------------------------- helpers
@@ -329,13 +347,12 @@ export class RoomDO {
       p_language: engine.settings.language,
       p_settings: {
         name: engine.settings.name,
-        rounds: engine.settings.rounds,
         roundSeconds: engine.settings.roundSeconds,
         pointsGoal: engine.settings.pointsGoal,
         categories: engine.settings.categories,
         maxPlayers: engine.settings.maxPlayers,
       },
-      p_total_rounds: engine.settings.rounds,
+      p_total_rounds: engine.turnsPlayed,
       p_winner_id: ranked[0]?.userId ?? null,
       p_started_at: new Date(startedAt).toISOString(),
       p_finished_at: new Date().toISOString(),
@@ -555,9 +572,8 @@ export class RoomDO {
         name: settings.name ?? `Room ${this.code}`,
         isPublic: settings.isPublic ?? true,
         maxPlayers: settings.maxPlayers ?? 20,
-        rounds: settings.rounds ?? 3,
         roundSeconds: settings.roundSeconds ?? 80,
-        pointsGoal: settings.pointsGoal ?? 0,
+        pointsGoal: settings.pointsGoal ?? 300,
         language: settings.language ?? 'en',
         categories: settings.categories ?? [],
         password: settings.password,
@@ -639,7 +655,7 @@ export class RoomDO {
           language: engine.settings.language,
           players: connectedPlayers,
           maxPlayers: engine.settings.maxPlayers,
-          rounds: engine.settings.rounds,
+          pointsGoal: engine.settings.pointsGoal,
           roundSeconds: engine.settings.roundSeconds,
           tags: engine.settings.categories,
           hasPassword: Boolean(engine.settings.password),

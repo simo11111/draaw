@@ -16,7 +16,7 @@ interface SearchPlayer {
 }
 
 export function Friends() {
-  const { friends, requests, profile, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, toast, go, tr, recentRoomCodes } = useApp();
+  const { friends, requests, roomInvites, joinInvite, dismissInvite, sendRoomInvite, profile, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, toast, go, tr, recentRoomCodes } = useApp();
   const [tab, setTab] = useState<'friends' | 'requests'>('friends');
   const [search, setSearch] = useState('');
   const [onlineOnly, setOnlineOnly] = useState(false);
@@ -68,12 +68,12 @@ export function Friends() {
         ).slice(0, 5)
     : [];
 
-  const invite = (name: string) => {
+  const invite = (friend: (typeof friends)[number]) => {
     if (recentRoomCodes.length === 0) {
       toast('Open a room first, then invite friends', 'error');
       return;
     }
-    toast(`Invite sent to ${name} for room ${recentRoomCodes[0]}`, 'success');
+    sendRoomInvite(friend, recentRoomCodes[0]);
   };
 
   return (
@@ -114,6 +114,7 @@ export function Friends() {
             <div className="divide-y divide-line/40">
               {results.map((player) => {
                 const isFriend = friends.some((friend) => friend.username === player.username);
+                const incoming = requests.find((request) => request.username === player.username && request.direction === 'in');
                 const isPending = requests.some((request) => request.username === player.username);
                 return (
                   <div key={player.id} className="flex items-center gap-3 px-4 py-2.5">
@@ -124,18 +125,44 @@ export function Friends() {
                     </div>
                     <Button
                       size="sm"
-                      variant={isFriend || isPending ? 'ghost' : 'primary'}
-                      icon={isFriend ? 'check' : isPending ? 'clock' : 'plus'}
-                      disabled={isFriend || isPending}
-                      onClick={() => sendFriendRequest(player.username)}
+                      variant={isFriend || (isPending && !incoming) ? 'ghost' : 'primary'}
+                      icon={isFriend ? 'check' : incoming ? 'check' : isPending ? 'clock' : 'plus'}
+                      disabled={isFriend || (isPending && !incoming)}
+                      onClick={() => (incoming ? acceptRequest(incoming.id) : sendFriendRequest(player.username))}
                     >
-                      {isFriend ? 'Friend' : isPending ? 'Pending' : 'Add'}
+                      {isFriend ? 'Friend' : incoming ? 'Accept' : isPending ? 'Pending' : 'Add'}
                     </Button>
                   </div>
                 );
               })}
             </div>
           )}
+        </Card>
+      )}
+
+      {roomInvites.length > 0 && (
+        <Card className="mb-5 overflow-hidden border-accent/30">
+          <div className="flex items-center justify-between border-b border-line/60 bg-accent/5 px-4 py-2.5">
+            <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-accent"><Icon name="play" size={11} /> {tr('Room invitations', 'Invitations de salon', 'دعوات الغرف')}</span>
+            <Badge tone="accent">{roomInvites.length}</Badge>
+          </div>
+          <div className="divide-y divide-line/40">
+            {roomInvites.map((roomInvite) => (
+              <div key={roomInvite.id} className="flex items-center gap-3 px-4 py-3">
+                <Avatar seed={roomInvite.senderAvatar} name={roomInvite.senderName} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold text-cream">
+                    {roomInvite.senderName} {tr('invited you', 'vous a invité', 'دعاك')}
+                  </div>
+                  <div className="truncate text-[10px] text-muted">{roomInvite.roomName} · <span className="font-mono tracking-wider">{roomInvite.roomCode}</span></div>
+                </div>
+                <Button size="sm" icon="play" onClick={() => joinInvite(roomInvite)}>{tr('Join', 'Rejoindre', 'انضم')}</Button>
+                <button onClick={() => dismissInvite(roomInvite.id)} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Dismiss invitation">
+                  <Icon name="x" size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
         </Card>
       )}
 
@@ -174,7 +201,7 @@ export function Friends() {
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-1.5">
-                <Button size="sm" variant="secondary" className="flex-1" icon="play" onClick={() => invite(friend.displayName)}>{tr('Invite', 'Inviter', 'دعوة')}</Button>
+                <Button size="sm" variant="secondary" className="flex-1" icon="play" onClick={() => invite(friend)}>{tr('Invite', 'Inviter', 'دعوة')}</Button>
                 <Button size="sm" variant="ghost" onClick={() => go('/profile/' + friend.username)} aria-label="View profile"><Icon name="user" size={14} /></Button>
                 <Button size="sm" variant="ghost" onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })} aria-label="Remove friend"><Icon name="trash" size={14} /></Button>
               </div>

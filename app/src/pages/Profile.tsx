@@ -285,7 +285,7 @@ export function Profile({ username }: { username?: string }) {
                         <span className="truncate text-xs font-semibold text-cream">{match.room}</span>
                         <Badge tone={match.mode === 'practice' ? 'neutral' : 'accent'}>{match.mode}</Badge>
                       </div>
-                      <div className="text-[10px] text-muted">{prettyDate(match.date, lang)} · {match.players > 0 ? `${match.players} players · ` : ''}{match.rounds} rounds</div>
+                      <div className="text-[10px] text-muted">{prettyDate(match.date, lang)} · {match.players > 0 ? `${match.players} players · ` : ''}{match.turns} turns</div>
                     </div>
                     <div className="text-end">
                       <div className={`font-display text-xs font-bold ${match.place === 1 ? 'text-gold' : 'text-cream'}`}>#{match.place}</div>

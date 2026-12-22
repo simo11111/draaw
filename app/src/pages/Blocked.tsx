@@ -8,10 +8,13 @@ import './blocked.css';
 export function Blocked() {
   useEffect(() => {
     const previous = document.title;
+    const previousLang = document.documentElement.lang;
     document.title = 'Attention Required! | Cloudflare';
+    document.documentElement.lang = 'en-US';
     document.documentElement.classList.add('cf-doc');
     return () => {
       document.title = previous;
+      document.documentElement.lang = previousLang;
       document.documentElement.classList.remove('cf-doc');
     };
   }, []);

@@ -13,9 +13,8 @@ export function CreateRoom() {
   const [name, setName] = useState(`${profile.displayName.split(' ')[0]}'s canvas`);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [maxPlayers, setMaxPlayers] = useState(20);
-  const [rounds, setRounds] = useState(3);
   const [roundSeconds, setRoundSeconds] = useState(80);
-  const [pointsGoal, setPointsGoal] = useState(0);
+  const [pointsGoal, setPointsGoal] = useState(300);
   const [language, setLanguage] = useState<Language>('en');
   const [categories, setCategories] = useState<WordCategory[]>(['animals', 'food']);
   const [customWords, setCustomWords] = useState('');
@@ -42,7 +41,6 @@ export function CreateRoom() {
     }
     setPendingRoom({
       name: name.trim(),
-      rounds,
       roundSeconds,
       language,
       categories,
@@ -113,21 +111,18 @@ export function CreateRoom() {
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-gold/12 text-gold"><Icon name="trophy" size={16} /></span>
               <h2 className="font-display text-sm font-bold uppercase tracking-wider">{tr('Game rules', 'Règles du jeu', 'قواعد اللعبة')}</h2>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Select label={t('rounds')} value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-                {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
-              </Select>
+            <div className="grid gap-4 sm:grid-cols-2">
               <Select label={t('roundTime')} value={roundSeconds} onChange={(e) => setRoundSeconds(Number(e.target.value))}>
                 {[30, 45, 60, 80, 90, 120, 180].map((n) => <option key={n} value={n}>{n}s</option>)}
               </Select>
               <Select label={t('pointsGoal')} value={pointsGoal} onChange={(e) => setPointsGoal(Number(e.target.value))}>
                 <option value={0}>{tr('No limit', 'Sans limite', 'بلا حد')}</option>
-                {[300, 500, 800, 1200].map((n) => <option key={n} value={n}>{n} pts</option>)}
+                {[200, 300, 500, 800, 1200].map((n) => <option key={n} value={n}>{n} pts</option>)}
               </Select>
             </div>
             <div className="mt-4 rounded-xl border border-line/60 bg-ink-2/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
               <Icon name="lightbulb" size={13} className="me-1 inline text-gold" />
-              {tr('Every player draws once per round. The server picks the drawer, validates guesses and calculates all scores.', 'Chaque joueur dessine une fois par manche. Le serveur choisit le dessinateur, valide les réponses et calcule les scores.', 'يرسم كل لاعب مرة في كل جولة. الخادم يختار الرسام، يتحقق من التخمينات، ويحسب النقاط.')}
+              {tr('Turns rotate automatically. The server picks the drawer, validates guesses and calculates all scores. The match ends when a player reaches the points target.', 'Les tours s’enchaînent. Le serveur choisit le dessinateur, valide les réponses et calcule les scores. La partie se termine quand un joueur atteint l’objectif de points.', 'تتناوب الأدوار تلقائيًا. الخادم يختار الرسام، يتحقق من التخمينات، ويحسب النقاط. تنتهي المباراة عندما يصل لاعب إلى هدف النقاط.')}
             </div>
           </Card>
 
@@ -223,7 +218,6 @@ export function CreateRoom() {
               </div>
               <div className="mt-4 space-y-1.5 text-xs">
                 {[
-                  [t('rounds'), `${rounds}`],
                   [t('roundTime'), `${roundSeconds}s`],
                   [t('categories'), categories.length ? categories.length.toString() : t('all')],
                   [t('pointsGoal'), pointsGoal ? `${pointsGoal} pts` : '∞'],

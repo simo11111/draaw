@@ -51,7 +51,7 @@ export function HeroArt() {
               <Avatar seed="owl" name="Nova" size={26} />
               <div className="leading-tight">
                 <div className="text-[11px] font-semibold text-cream">Nova is drawing</div>
-                <div className="text-[9px] uppercase tracking-wider text-muted">round 2 · 8 players</div>
+                <div className="text-[9px] uppercase tracking-wider text-muted">8 players · first to 300</div>
               </div>
             </div>
             <div className="flex items-center gap-1.5 rounded-full bg-ink/80 px-2.5 py-1 font-display text-[11px] font-bold text-cream">

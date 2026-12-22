@@ -76,7 +76,7 @@ describe('multiplayer room over WebSockets', () => {
     const a = await TestClient.connect(server.port);
     const b = await TestClient.connect(server.port);
 
-    a.send({ t: 'join', code: 'TEST01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Integration room', rounds: 2, roundSeconds: 60, language: 'en', maxPlayers: 8 } });
+    a.send({ t: 'join', code: 'TEST01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Integration room', pointsGoal: 300, roundSeconds: 60, language: 'en', maxPlayers: 8 } });
     const welcomeA = await a.waitFor((m) => m.t === 'welcome');
     expect(welcomeA.t).toBe('welcome');
 
@@ -152,7 +152,7 @@ describe('multiplayer room over WebSockets', () => {
     const a = await TestClient.connect(server.port, 'FULL01');
     const b = await TestClient.connect(server.port, 'FULL01');
 
-    a.send({ t: 'join', code: 'FULL01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Full match', rounds: 1, roundSeconds: 30, language: 'en', maxPlayers: 8 } });
+    a.send({ t: 'join', code: 'FULL01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Full match', pointsGoal: 200, roundSeconds: 30, language: 'en', maxPlayers: 8 } });
     await a.waitFor((m) => m.t === 'welcome');
     b.send({ t: 'join', code: 'FULL01', playerId: 'player_B', name: 'Bob', avatar: 'owl' });
     await b.waitFor((m) => m.t === 'welcome');
@@ -200,7 +200,7 @@ describe('multiplayer room over WebSockets', () => {
     const a = await TestClient.connect(server.port, code);
     const b = await TestClient.connect(server.port, code);
 
-    a.send({ t: 'join', code, playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Reconnect room', rounds: 2, roundSeconds: 60, language: 'en', maxPlayers: 8 } });
+    a.send({ t: 'join', code, playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Reconnect room', pointsGoal: 300, roundSeconds: 60, language: 'en', maxPlayers: 8 } });
     const welcomeA = await a.waitFor((m) => m.t === 'welcome');
     b.send({ t: 'join', code, playerId: 'player_B', name: 'Bob', avatar: 'owl' });
     const welcomeB = await b.waitFor((m) => m.t === 'welcome');
@@ -236,6 +236,21 @@ describe('multiplayer room over WebSockets', () => {
     again.close();
     other.close();
   }, 20_000);
+
+  it('deletes an empty room as soon as its last player leaves', async () => {
+    const code = 'EMPTY1';
+    const a = await TestClient.connect(server.port, code);
+    a.send({ t: 'join', code, playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Empty room', roundSeconds: 60, language: 'en', maxPlayers: 8 } });
+    await a.waitFor((m) => m.t === 'welcome');
+    expect(server.roomCodes()).toContain(code);
+
+    a.send({ t: 'leave' });
+    const deadline = Date.now() + 3000;
+    while (server.roomCodes().includes(code) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(server.roomCodes()).not.toContain(code);
+  }, 10_000);
 
   it('keeps a password room closed to the wrong password', async () => {
     const host = await TestClient.connect(server.port, 'LOCKED');

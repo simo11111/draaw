@@ -131,7 +131,7 @@ export function Landing() {
             {
               n: '01', icon: 'door' as const,
               title: tr('Join or host a room', 'Rejoignez ou créez un salon', 'انضم أو أنشئ غرفة'),
-              text: tr('Quick play drops you into a game. Or set your own rounds, timer, language and word packs.', 'Le jeu rapide vous lance une partie. Ou choisissez vos manches, chrono, langue et thèmes.', 'اللعب السريع ينقلك مباشرة إلى لعبة. أو اختر جولاتك ومؤقتك ولغتك وحزم الكلمات.'),
+              text: tr('Quick play drops you into a game. Or set your own points target, timer, language and word packs.', 'Le jeu rapide vous lance une partie. Ou choisissez votre objectif de points, chrono, langue et thèmes.', 'اللعب السريع ينقلك مباشرة إلى لعبة. أو اختر هدف النقاط والمؤقت واللغة وحزم الكلمات.'),
             },
             {
               n: '02', icon: 'pencil' as const,
@@ -187,7 +187,7 @@ export function Landing() {
                   <Avatar seed={room.hostAvatar} size={16} /> hosted by {room.host}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  <Chip>{room.rounds} {tr('rounds', 'manches', 'جولات')}</Chip>
+                  <Chip>{room.pointsGoal} {tr('pts to win', 'pts pour gagner', 'نقطة للفوز')}</Chip>
                   <Chip>{room.roundSeconds}s</Chip>
                   {room.tags.slice(0, 2).map((tag) => <Chip key={tag} className="capitalize">{tag}</Chip>)}
                 </div>

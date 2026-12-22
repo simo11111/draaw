@@ -396,6 +396,7 @@ export function subscribeToSocial(userId: string, onChange: () => void): (() => 
     .channel(`mimo-social-${userId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, debounced)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, debounced)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'room_invites' }, debounced)
     .subscribe();
   return () => {
     if (timer) window.clearTimeout(timer);
@@ -455,5 +456,72 @@ export async function cancelCloudRequest(requestId: string): Promise<{ error: st
     .from('friend_requests')
     .update({ status: 'cancelled', responded_at: new Date().toISOString() })
     .eq('id', requestId);
+  return { error: error?.message ?? null };
+}
+
+// ---------------------------------------------------------------- room invites
+
+export interface CloudRoomInvite {
+  id: string;
+  sender: CloudSocialProfile;
+  roomCode: string;
+  roomName: string;
+  createdAt: string;
+}
+
+/** Unread room invitations sent to this player by their friends. */
+export async function fetchRoomInvites(userId: string): Promise<CloudRoomInvite[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('room_invites')
+    .select('id,sender_id,room_code,room_name,created_at')
+    .eq('receiver_id', userId)
+    .is('dismissed_at', null)
+    .order('created_at', { ascending: false })
+    .limit(12);
+  if (error) return null;
+  const rows = data ?? [];
+  const senderIds = [...new Set(rows.map((row) => row.sender_id))];
+  const profiles = senderIds.length
+    ? (await supabase.from('profiles').select(SOCIAL_COLUMNS).in('id', senderIds)).data ?? []
+    : [];
+  const byId = new Map((profiles as CloudSocialProfile[]).map((profile) => [profile.id, profile]));
+  return rows.flatMap((row) => {
+    const sender = byId.get(row.sender_id);
+    if (!sender) return [];
+    return [{ id: row.id, sender, roomCode: row.room_code, roomName: row.room_name, createdAt: row.created_at }];
+  });
+}
+
+/** Invites a friend to a room. The room code is validated by the database too. */
+export async function sendCloudRoomInvite(friendId: string, roomCode: string, roomName: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { error: 'Sign in to invite friends.' };
+  const code = roomCode.trim().toUpperCase();
+  if (!/^[A-Z0-9]{4,12}$/.test(code)) return { error: 'Open a room first, then invite a friend.' };
+  const { error } = await supabase.from('room_invites').insert({
+    sender_id: userData.user.id,
+    receiver_id: friendId,
+    room_code: code,
+    room_name: roomName.trim().slice(0, 40) || `Room ${code}`,
+  });
+  if (error?.code === '23505') return { error: 'You already invited this friend to that room.' };
+  if (error?.code === '42501') return { error: 'You can only invite friends.' };
+  return { error: error?.message ?? null };
+}
+
+export async function dismissCloudRoomInvite(inviteId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { error } = await supabase
+    .from('room_invites')
+    .update({ dismissed_at: new Date().toISOString() })
+    .eq('id', inviteId);
+  return { error: error?.message ?? null };
+}
+
+export async function deleteCloudRoomInvite(inviteId: string): Promise<{ error: string | null }> {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const { error } = await supabase.from('room_invites').delete().eq('id', inviteId);
   return { error: error?.message ?? null };
 }

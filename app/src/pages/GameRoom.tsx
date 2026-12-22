@@ -182,7 +182,7 @@ function PlayersPanel({ room, myId, onKick, onReport }: { room: RoomView; myId: 
         ))}
       </div>
       <div className="border-t border-line/60 p-2 text-[9px] leading-relaxed text-muted">
-        {room.drawerId ? `Round ${room.round} of ${room.totalRounds}` : 'Waiting in the lobby'}
+        {room.settings.pointsGoal > 0 ? `First to ${room.settings.pointsGoal} points wins` : room.drawerId ? 'Endless match' : 'Waiting in the lobby'}
       </div>
     </div>
   );
@@ -223,10 +223,10 @@ function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) 
 // ------------------------------------------------------------------ lobby
 
 function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
-  const { profile, toast } = useApp();
+  const { profile, toast, friends, sendRoomInvite, go } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [rounds, setRounds] = useState(room.settings.rounds);
   const [seconds, setSeconds] = useState(room.settings.roundSeconds);
+  const [goal, setGoal] = useState(room.settings.pointsGoal);
   const [language, setLanguage] = useState<Language>(room.settings.language);
   const [categories, setCategories] = useState<WordCategory[]>(room.settings.categories);
   const invite = roomInvite(room.code);
@@ -249,7 +249,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
   };
 
   const saveSettings = () => {
-    session.updateRoomSettings({ rounds, roundSeconds: seconds, language, categories });
+    session.updateRoomSettings({ roundSeconds: seconds, pointsGoal: goal, language, categories });
     setSettingsOpen(false);
     toast('Room settings updated', 'success');
   };
@@ -266,7 +266,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
             <h1 className="font-display text-2xl font-bold sm:text-3xl">{room.settings.name}</h1>
             <Badge tone={room.settings.isPublic ? 'accent' : 'neutral'}>{room.settings.isPublic ? 'public' : 'private'}</Badge>
           </div>
-          <p className="mt-1 text-xs text-muted">Hosted by {room.players.find((p) => p.id === room.hostId)?.name ?? 'someone'} · {room.settings.rounds} rounds · {room.settings.roundSeconds}s</p>
+          <p className="mt-1 text-xs text-muted">Hosted by {room.players.find((p) => p.id === room.hostId)?.name ?? 'someone'} · {room.settings.pointsGoal ? `first to ${room.settings.pointsGoal} pts` : 'endless'} · {room.settings.roundSeconds}s turns</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" icon="share" onClick={share}>Invite</Button>
@@ -318,10 +318,10 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
             
             <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
               {[
-                ['Rounds', room.settings.rounds],
-                ['Round time', `${room.settings.roundSeconds}s`],
+                ['Turn time', `${room.settings.roundSeconds}s`],
                 ['Language', LANGUAGE_LABELS[room.settings.language].native],
                 ['Goal', room.settings.pointsGoal ? `${room.settings.pointsGoal} pts` : 'Endless'],
+                ['Players', `${room.players.length}/${room.settings.maxPlayers}`],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-ink-2/50 px-2.5 py-2">
                   <div className="text-[9px] uppercase tracking-wider text-muted">{label}</div>
@@ -334,6 +334,30 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
           <Card className="flex h-64 flex-col overflow-hidden md:h-80">
             <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />
           </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="users" size={13} /> Invite friends</h3>
+              <button onClick={() => go('/friends')} className="text-[10px] text-accent hover:underline">See all</button>
+            </div>
+            <div className="mt-2.5 space-y-1">
+              {friends.slice(0, 5).map((friend) => (
+                <div key={friend.id} className="flex items-center gap-2 rounded-lg px-1 py-1">
+                  <div className="relative">
+                    <Avatar seed={friend.avatar} name={friend.displayName} size={26} />
+                    <span className={`absolute -bottom-0.5 -end-0.5 h-2 w-2 rounded-full border border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
+                  </div>
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-cream">{friend.displayName}</span>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" icon="send" onClick={() => sendRoomInvite(friend, room.code, room.settings.name)}>
+                    Invite
+                  </Button>
+                </div>
+              ))}
+              {friends.length === 0 && (
+                <p className="py-2 text-[11px] text-muted">Add friends from the Friends page, then invite them here.</p>
+              )}
+            </div>
+          </Card>
         </div>
       </div>
 
@@ -344,11 +368,12 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
         footer={<><Button variant="ghost" onClick={() => setSettingsOpen(false)}>Cancel</Button><Button icon="check" onClick={saveSettings}>Save settings</Button></>}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Rounds" value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-            {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n}</option>)}
-          </Select>
-          <Select label="Round time" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+          <Select label="Turn time" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
             {[30, 45, 60, 80, 90, 120, 180].map((n) => <option key={n} value={n}>{n}s</option>)}
+          </Select>
+          <Select label="Points to win" value={goal} onChange={(e) => setGoal(Number(e.target.value))}>
+            <option value={0}>Endless</option>
+            {[200, 300, 500, 800, 1200].map((n) => <option key={n} value={n}>{n} pts</option>)}
           </Select>
           <div className="sm:col-span-2">
             <Select label="Language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
@@ -386,8 +411,8 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
   onClear: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line/60 bg-card/60 px-2.5 py-2">
-      <div className="flex items-center gap-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-line/60 bg-card/60 px-2 py-2 sm:px-2.5">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
         {COLORS.map((swatch) => (
           <button
             key={swatch}
@@ -419,8 +444,8 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
           </button>
         ))}
       </div>
-      <div className="mx-1 h-6 w-px bg-line" />
-      <div className="flex items-center gap-1">
+      <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
+      <div className="ms-auto flex items-center gap-1">
         <button onClick={() => setTool('fill')} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === 'fill' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-muted hover:bg-white/5'}`} aria-label="Fill bucket" title="Fill bucket"><Icon name="bucket" size={15} /></button>
         <button onClick={() => setTool('eraser')} className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === 'eraser' ? 'border-accent/50 bg-accent/15 text-accent' : 'border-transparent text-muted hover:bg-white/5'}`} aria-label="Eraser"><Icon name="eraser" size={15} /></button>
         <button onClick={onUndo} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
@@ -606,8 +631,11 @@ export function GameRoom({ code }: { code: string }) {
             </>
           ) : (
             <>
-              <EmptyState icon="alert" title="Room unavailable" text="The live server could not confirm this room. Check your connection or return to the lobby and try again." />
-              <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
+              <EmptyState icon="alert" title="Room unavailable" text="The live server could not confirm this room. Check your connection, practise with bots, or return to the lobby." />
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="secondary" icon="pencil" onClick={session.switchToPractice}>Practice with bots</Button>
+                <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
+              </div>
             </>
           )}
         </div>
@@ -638,7 +666,9 @@ export function GameRoom({ code }: { code: string }) {
           <div className="rounded-2xl border border-line bg-card/70 p-2.5 sm:p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <span className="rounded-pill border border-line bg-ink-2/70 px-2 py-1 text-[10px] font-semibold text-muted">R{room.round}/{room.totalRounds}</span>
+                <span className="rounded-pill border border-line bg-ink-2/70 px-2 py-1 text-[10px] font-semibold text-muted">
+                  {room.settings.pointsGoal > 0 ? `First to ${room.settings.pointsGoal}` : 'Endless'}
+                </span>
                 <span className="inline-flex items-center gap-1 rounded-pill border border-accent/30 bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">
                   <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? '…'}
                 </span>
@@ -664,7 +694,7 @@ export function GameRoom({ code }: { code: string }) {
                   <div>
                     <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-[#40202B]/20 bg-white/60 text-[#A3162D]"><Icon name="pencil" size={24} /></div>
                     <div className="font-display text-lg font-bold text-[#211219]">{room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word</div>
-                    <div className="mt-1 text-xs text-[#211219]/50">The round starts in {room.timeLeft}s…</div>
+                    <div className="mt-1 text-xs text-[#211219]/50">Drawing starts in {room.timeLeft}s…</div>
                     <div className="mt-3 flex justify-center gap-1">
                       {[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#A3162D]/60" style={{ animationDelay: `${i * 120}ms` }} />)}
                     </div>
@@ -717,7 +747,7 @@ export function GameRoom({ code }: { code: string }) {
                       <span className="text-muted">Drawer bonus</span>
                       <span className="font-bold text-gold">+{room.lastRound.drawerPoints}</span>
                     </div>
-                    <div className="mt-2 text-[10px] text-muted">Next round in {room.timeLeft}s…</div>
+                    <div className="mt-2 text-[10px] text-muted">Next turn in {room.timeLeft}s…</div>
                   </div>
                 </div>
               )}

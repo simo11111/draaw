@@ -27,7 +27,7 @@ Rule of thumb: only `VITE_*` values are visible to visitors. Everything else bel
 
 ## 2. Supabase
 
-> **Current state (2026-12-22):** the frontend is connected to the dedicated MIMO DRAW project and all four migrations (`0001`-`0004`) are applied - the owner ran the pending ones in the SQL editor. The live check now reports 40 passed, 0 failed, 7 skipped; the skips need a confirmed test account or the service-role key. Details: [SUPABASE_CONNECTION.md](SUPABASE_CONNECTION.md).
+> **Current state (2026-12-22):** the frontend is connected to the dedicated MIMO DRAW project and migrations `0001`-`0004` are applied - the owner ran the pending ones in the SQL editor. `0005_room_invites.sql` is prepared but not applied yet, so the live check reports that one table as missing (40 passed, 1 failed, 7 skipped; the skips need a confirmed test account or the service-role key). Details: [SUPABASE_CONNECTION.md](SUPABASE_CONNECTION.md).
 
 1. Create a project at [supabase.com](https://supabase.com) (the free tier is enough to start). Note the project URL and the publishable/anon key.
 2. Open **SQL Editor** and run the migrations **in order**:
@@ -35,6 +35,7 @@ Rule of thumb: only `VITE_*` values are visible to visitors. Everything else bel
    - [`supabase/migrations/0002_match_results.sql`](../supabase/migrations/0002_match_results.sql) - server-authoritative match results (`apply_match_result`), Realtime for friends, avatar MIME restriction.
    - [`supabase/migrations/0003_social_hardening.sql`](../supabase/migrations/0003_social_hardening.sql) - friendship consent and friend-request transition guards.
    - [`supabase/migrations/0004_fix_match_rls.sql`](../supabase/migrations/0004_fix_match_rls.sql) - breaks the recursive RLS cycle between `matches` and `match_players` that makes match history unreadable.
+   - [`supabase/migrations/0005_room_invites.sql`](../supabase/migrations/0005_room_invites.sql) - the `room_invites` table, friend-only insert policy, receiver dismiss policy and Realtime publication. *(not applied yet)*
    With the Supabase CLI you can instead run `supabase link` and `supabase db push`.
 3. In **Authentication → URL configuration**, set your site URL (for example `https://mimo-draw.pages.dev`) and add it to the redirect allow list. For local work add `http://localhost:5173`.
 4. Email/password auth is enabled by default. The app supports sign-up, sign-in, sign-out, password reset and a guest mode that can be upgraded later.
@@ -43,7 +44,7 @@ Rule of thumb: only `VITE_*` values are visible to visitors. Everything else bel
    update public.profiles set role = 'admin' where username = 'your_username';
    ```
 6. Check that Row Level Security is on for every table in **Database → Tables** (the migration enables it). The `avatars` storage bucket is public-read and owner-write.
-7. Realtime is used for friend requests, friendships and online presence. Migration 0002 adds the social tables to the `supabase_realtime` publication when it exists.
+7. Realtime is used for friend requests, friendships, room invitations and online presence. Migrations 0002 and 0005 add those tables to the `supabase_realtime` publication when it exists.
 
 > The Worker is the only thing that writes scores, XP, rankings or match results. It uses the service-role key, which bypasses RLS by design. Keep that key on the server.
 
@@ -177,7 +178,7 @@ The browser never sends scores or match results. Only the Durable Object's final
 
 ## 7. Final checklist
 
-- [ ] Migrations 0001, 0002, 0003 and 0004 ran without errors
+- [ ] Migrations 0001, 0002, 0003, 0004 and 0005 ran without errors
 - [ ] RLS enabled on all tables
 - [ ] Worker deployed and `/health` responds
 - [ ] Worker secrets set (service-role key never in the frontend)
@@ -188,6 +189,7 @@ The browser never sends scores or match results. Only the Durable Object's final
 - [ ] `/lobby/rooms` lists a public room while it is open
 - [ ] A finished match appears in Supabase
 - [ ] Friend requests update in real time
+- [ ] A friend invitation arrives in real time and its Join button opens the room (needs 0005)
 - [ ] Supabase site URL includes your deployed domain
 - [ ] Admin account promoted from SQL, and `/admin/overview` answers with its token
 

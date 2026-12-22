@@ -61,19 +61,19 @@ export interface DemoRoom {
   language: 'en' | 'fr' | 'ar' | 'ary';
   players: number;
   maxPlayers: number;
-  rounds: number;
+  pointsGoal: number;
   roundSeconds: number;
   tags: string[];
   private?: boolean;
 }
 
 export const DEMO_ROOMS: DemoRoom[] = [
-  { code: 'K7M2QX', name: 'Crimson Canvas', host: 'inkqueen', hostAvatar: 'cat', language: 'en', players: 8, maxPlayers: 20, rounds: 3, roundSeconds: 80, tags: ['animals', 'food'] },
-  { code: 'DARJ4', name: 'Darija Nights', host: 'kito', hostAvatar: 'fox', language: 'ary', players: 6, maxPlayers: 16, rounds: 3, roundSeconds: 75, tags: ['food', 'places'] },
-  { code: 'PARIS9', name: 'Nuit à Paris', host: 'doodleshark', hostAvatar: 'ghost', language: 'fr', players: 5, maxPlayers: 20, rounds: 4, roundSeconds: 60, tags: ['culture'] },
-  { code: 'FAN6AR', name: 'دار الفن', host: 'qalam', hostAvatar: 'owl', language: 'ar', players: 12, maxPlayers: 20, rounds: 3, roundSeconds: 90, tags: ['places', 'nature'] },
-  { code: 'RUSH45', name: 'Quickdraw Rush', host: 'pixelmomo', hostAvatar: 'robot', language: 'en', players: 3, maxPlayers: 10, rounds: 2, roundSeconds: 45, tags: ['sports'] },
-  { code: 'SIP77', name: 'Sketch & Sip', host: 'sardine', hostAvatar: 'blob', language: 'fr', players: 14, maxPlayers: 20, rounds: 5, roundSeconds: 70, tags: ['objects'] },
+  { code: 'K7M2QX', name: 'Crimson Canvas', host: 'inkqueen', hostAvatar: 'cat', language: 'en', players: 8, maxPlayers: 20, pointsGoal: 300, roundSeconds: 80, tags: ['animals', 'food'] },
+  { code: 'DARJ4', name: 'Darija Nights', host: 'kito', hostAvatar: 'fox', language: 'ary', players: 6, maxPlayers: 16, pointsGoal: 300, roundSeconds: 75, tags: ['food', 'places'] },
+  { code: 'PARIS9', name: 'Nuit à Paris', host: 'doodleshark', hostAvatar: 'ghost', language: 'fr', players: 5, maxPlayers: 20, pointsGoal: 500, roundSeconds: 60, tags: ['culture'] },
+  { code: 'FAN6AR', name: 'دار الفن', host: 'qalam', hostAvatar: 'owl', language: 'ar', players: 12, maxPlayers: 20, pointsGoal: 300, roundSeconds: 90, tags: ['places', 'nature'] },
+  { code: 'RUSH45', name: 'Quickdraw Rush', host: 'pixelmomo', hostAvatar: 'robot', language: 'en', players: 3, maxPlayers: 10, pointsGoal: 200, roundSeconds: 45, tags: ['sports'] },
+  { code: 'SIP77', name: 'Sketch & Sip', host: 'sardine', hostAvatar: 'blob', language: 'fr', players: 14, maxPlayers: 20, pointsGoal: 500, roundSeconds: 70, tags: ['objects'] },
 ];
 
 export interface AdminUser {

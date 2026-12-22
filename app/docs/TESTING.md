@@ -8,13 +8,14 @@ Date: 2026-12-22
 | --- | --- | --- |
 | TypeScript project check (frontend + server) | `npm run typecheck` (part of build) | Pass - no errors |
 | Production build | `npm run build` | Pass - `dist/` generated |
-| Unit tests - game engine | `npm test` | 14 / 14 pass |
-| Integration tests - two independent WebSocket clients | `npm test` | 3 / 3 pass |
+| Unit tests - game engine | `npm test` | 18 / 18 pass |
+| Integration tests - two independent WebSocket clients + room lifecycle | `npm test` | 5 / 5 pass |
 | Security tests - Supabase JWT verification | `npm test` | 7 / 7 pass |
 | Unit tests - public room directory | `npm test` | 3 / 3 pass |
 | Unit tests - cloud profile and settings mapping | `npm test` | 4 / 4 pass |
+| Unit tests - canvas state / fill helpers | `npm test` | 10 / 10 pass |
 
-The final test run: **31 tests passed, 0 failed** (`5` test files).
+The final test run: **50 tests passed, 0 failed** (`8` test files).
 
 ## Engine tests
 
@@ -27,11 +28,11 @@ The final test run: **31 tests passed, 0 failed** (`5` test files).
 7. Wrong guesses earn nothing; the drawer cannot guess their own word; a correct guess scores 60+.
 8. All guessers correct → the turn ends, the drawer is rewarded, and the next turn starts after the result screen.
 9. Hints reveal over time and the turn ends when the clock runs out.
-10. Round counter advances after everybody has drawn.
-11. Only the current drawer can add, extend, or undo strokes.
+10. Turn rotation advances after everybody has drawn.
+11. Only the current drawer can add, extend, fill, or undo strokes.
 12. The secret word appears only in the drawer's snapshot, never the guessers'.
 13. Serialising and restoring the room preserves the game (used by Durable Object hibernation).
-14. A whole match plays to `gameEnd` and produces a final ranking with positive scores.
+14. A whole match plays to `gameEnd` when a player reaches the points target and produces a final ranking with positive scores.
 
 ## Cloud mapping tests
 
@@ -66,29 +67,30 @@ The tests start a real WebSocket room server on a random port and connect two in
 - The drawer sends a stroke start and stroke points; the other client receives them.
 - The guesser submits the correct word; the server validates it, awards points and broadcasts the result.
 - The turn ends with a round result containing the word, one guess and the drawer bonus.
-- A complete two-client match rotates the draw between both players and reaches the final ranking.
+- A complete two-client match rotates the draw between both players and reaches the final ranking (points target).
 - A password room rejects a wrong password but accepts the right one.
+- Leaving the last seat deletes the room immediately instead of waiting for a cleanup timer.
 
-## Browser end-to-end checks (Playwright, production build, earlier pass)
+## Browser end-to-end checks (Playwright, production build, this pass)
 
-These were run in an earlier building pass; they were not repeated in this session.
-
-- Two isolated browser contexts joined the same room over a real WebSocket, played a round (word choice, drawing, correct guess +225) and both saw the round result. No console errors.
-- A complete match was played to the final podium; the profile's match count, history and XP were updated afterwards.
-- All eight admin studio tabs were opened without runtime errors.
-- Landing, lobby, create room, profile, rankings, achievements, friends, settings, admin and game room were screenshotted at 1440, and the key ones at 768 and 390. No horizontal scrolling; Arabic (RTL) was checked at both 1440 and 390.
+- **Two isolated browser contexts** joined the same live room through the local WebSocket server (the Cloudflare Durable Object contract). The drawer's strokes appeared on the watcher's canvas, a correct guess was scored, the turn rotated, and a page reload reconnected the drawer to the same seat and word.
+- The drawer exercised the fill bucket (canvas pixel turned into the chosen colour), undo (pixel cleared) and clear (stroke removed); chat was sent and displayed.
+- **Mobile room page at 390x844 and 360x740**: the colour palette wraps into rows, the toolbar stays inside its card, the canvas is usable, and the document has no horizontal overflow (`scrollWidth` 380 <= 390 and 350 <= 360).
+- The login-first screen was checked at 390: sign-in, create-account and guest entries all render, and the guest entry opens the app.
+- Earlier passes (not repeated here): a full match to the podium with saved profile statistics; all eight admin tabs; every page at 1440, 768 and 390 with Arabic RTL.
 
 ## What could not be verified in this environment
 
 - **Deployment to Cloudflare** (Pages / Workers / Durable Objects): requires your account and credentials. Configuration and instructions are prepared in `docs/DEPLOYMENT.md`.
-- **The Supabase migrations against a live database**: requires your project. The SQL is complete but has not been executed here.
-- **Supabase-backed features against a live project**: registration, login, password reset, cloud profile/settings, live rankings, friend search and requests, match history and player reports are implemented but need your project URL and publishable key to exercise.
+- **Migration 0005 against the live database**: `0001`-`0004` are applied, but `0005_room_invites.sql` needs the owner's SQL editor. Until then the live check reports `room_invites` missing and online friend invitations cannot be exercised.
+- **Signed-in Supabase flows**: registration, login, password reset, cloud profile/settings, live rankings, friend search/requests, match history and player reports need a confirmed account. Email confirmation is on and no test account exists here; the login gate and guest mode were tested, not a real session.
+- **Friend invitation between two real accounts**: the UI and SQL are complete, but it needs 0005 plus two confirmed accounts.
 - **Admin API against a live Supabase**: code and server-side authorisation are implemented; no live project was available to exercise them.
 - **WebSocket join with a real Supabase session**: the verifier is unit-tested, but the end-to-end token handshake needs your project.
 - **Cross-device play**: verified at the protocol level with two WebSocket clients; not with two physical phones.
 - **20-50 player load**: capacity is configurable and validated server-side, but no load test has been run.
 - **Visual likeness to gartic.io**: the reference capture contains only a Cloudflare "you have been blocked" page, so there was no reference interface to compare against. MIMO DRAW is an original design built from the written specification.
-- **Lighthouse / browser UI automation**: not run in this session.
+- **Lighthouse performance audit**: not run.
 - **ESLint**: the project has no ESLint configuration; TypeScript in strict mode is the available static check.
 
 Never assume zero errors beyond what is listed: the build and the tests above were actually executed and passed.

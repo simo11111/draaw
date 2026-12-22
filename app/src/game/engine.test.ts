@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, RoomEngine, levenshtein, maskWord, normalizeAnswer } from './engine';
+import type { RoomSettings } from './types';
 
-function makeEngine(overrides: Partial<typeof DEFAULT_SETTINGS> = {}) {
+function makeEngine(overrides: Partial<RoomSettings> = {}) {
   const engine = new RoomEngine(
     'TEST01',
-    { ...DEFAULT_SETTINGS, rounds: 2, roundSeconds: 60, language: 'en', categories: ['animals'], ...overrides },
+    { ...DEFAULT_SETTINGS, roundSeconds: 60, language: 'en', categories: ['animals'], ...overrides },
     () => 0.42,
   );
   engine.addPlayer('a', 'Alice', 'fox', { isHost: true });
@@ -120,8 +121,8 @@ describe('authoritative game flow', () => {
     expect(engine.lastRound?.reason).toBe('time');
   });
 
-  it('rotates the round counter after everybody has drawn', () => {
-    const engine = makeEngine({ rounds: 2 });
+  it('keeps rotating the drawer after everybody has drawn', () => {
+    const engine = makeEngine({ pointsGoal: 0 });
     const now = Date.now();
     engine.startGame('a', now);
     let guard = 0;
@@ -135,12 +136,12 @@ describe('authoritative game flow', () => {
     expect(engine.round).toBe(2);
   });
 
-  it('finishes the match and produces a final ranking', () => {
-    const engine = makeEngine({ rounds: 1 });
+  it('ends the match when a player reaches the points target and produces a final ranking', () => {
+    const engine = makeEngine({ pointsGoal: 100 });
     let now = Date.now();
     engine.startGame('a', now);
     let guard = 0;
-    while (engine.phase !== 'gameEnd' && guard < 20) {
+    while (engine.phase !== 'gameEnd' && guard < 40) {
       if (engine.phase === 'choosing' && engine.drawerId) {
         engine.chooseWord(engine.drawerId, engine.wordChoices[0], now);
       } else if (engine.phase === 'drawing') {
@@ -152,7 +153,7 @@ describe('authoritative game flow', () => {
     }
     expect(engine.phase).toBe('gameEnd');
     expect(engine.ranking()).toHaveLength(3);
-    expect(engine.ranking()[0].score).toBeGreaterThan(0);
+    expect(engine.ranking()[0].score).toBeGreaterThanOrEqual(100);
   });
 
   it('accepts strokes only from the current drawer', () => {
@@ -217,15 +218,15 @@ describe('authoritative game flow', () => {
 });
 
 describe('fair drawing rotation', () => {
-  it('gives every player exactly one turn per round', () => {
-    const engine = makeEngine({ rounds: 2 });
+  it('gives every player exactly one turn per rotation', () => {
+    const engine = makeEngine({ pointsGoal: 0 });
     let now = Date.now();
     engine.startGame('a', now);
     const seen: string[][] = [[], []];
     let guard = 0;
-    while (engine.phase !== 'gameEnd' && guard < 40) {
+    while (engine.round <= 2 && guard < 40) {
       if (engine.phase === 'choosing' && engine.drawerId) {
-        const turned = seen[engine.round - 1];
+        const turned = seen[Math.min(1, engine.round - 1)];
         if (turned && !turned.includes(engine.drawerId)) turned.push(engine.drawerId);
         engine.chooseWord(engine.drawerId, engine.wordChoices[0], now);
       } else if (engine.phase === 'drawing') {
@@ -235,7 +236,7 @@ describe('fair drawing rotation', () => {
       engine.tick(now);
       guard++;
     }
-    expect(engine.phase).toBe('gameEnd');
+    expect(engine.phase).not.toBe('gameEnd');
     expect(seen[0]).toHaveLength(3);
     expect(new Set(seen[0]).size).toBe(3);
     expect(seen[1]).toHaveLength(3);

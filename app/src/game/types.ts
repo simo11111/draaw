@@ -26,8 +26,8 @@ export interface RoomSettings {
   name: string;
   isPublic: boolean;
   maxPlayers: number;
-  rounds: number;
   roundSeconds: number;
+  /** The match ends when a player reaches this score. 0 means no limit. */
   pointsGoal: number;
   language: Language;
   categories: WordCategory[];
@@ -111,8 +111,8 @@ export interface RoomView {
   settings: Omit<RoomSettings, 'password'>;
   phase: Phase;
   hostId: string;
-  round: number;
-  totalRounds: number;
+  /** How many turns have started in this match (a statistic, not a limit). */
+  turnsPlayed: number;
   drawerId: string | null;
   players: PlayerView[];
   ranking: PlayerView[];

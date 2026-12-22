@@ -19,9 +19,8 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   name: 'Crimson Canvas',
   isPublic: true,
   maxPlayers: 20,
-  rounds: 3,
   roundSeconds: 80,
-  pointsGoal: 0,
+  pointsGoal: 300,
   language: 'en',
   categories: [],
 };
@@ -115,6 +114,7 @@ interface EngineSerialized {
   hostId: string;
   phase: Phase;
   round: number;
+  turnsPlayed?: number;
   turnOrder: string[];
   turnIndex: number;
   drawerId: string | null;
@@ -140,7 +140,9 @@ export class RoomEngine {
   players = new Map<string, PlayerState>();
   hostId = '';
   phase: Phase = 'lobby';
+  /** Internal turn-cycle counter. It is not a match limit any more. */
   round = 1;
+  turnsPlayed = 0;
   turnOrder: string[] = [];
   turnIndex = -1;
   drawerId: string | null = null;
@@ -249,8 +251,8 @@ export class RoomEngine {
     if (byId !== this.hostId || this.phase !== 'lobby') return [];
     this.settings = { ...this.settings, ...patch };
     this.settings.maxPlayers = Math.min(MAX_PLAYERS, Math.max(2, this.settings.maxPlayers));
-    this.settings.rounds = Math.min(10, Math.max(1, this.settings.rounds));
     this.settings.roundSeconds = Math.min(180, Math.max(30, this.settings.roundSeconds));
+    this.settings.pointsGoal = Math.min(5000, Math.max(0, Math.floor(this.settings.pointsGoal)));
     return this.state();
   }
 
@@ -259,9 +261,11 @@ export class RoomEngine {
   startGame(byId: string, now = Date.now()): EngineEvent[] {
     if (byId !== this.hostId || this.phase !== 'lobby') return [];
     const pool = this.drawPool();
-    if (pool.length < MIN_PLAYERS) return [];
+    const present = [...this.players.values()].filter((p) => p.connected).length;
+    if (pool.length < 1 || present < MIN_PLAYERS) return [];
     this.phase = 'choosing';
     this.round = 1;
+    this.turnsPlayed = 0;
     this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
     this.turnIndex = -1;
     this.lastRound = null;
@@ -293,6 +297,7 @@ export class RoomEngine {
     const drawerId = this.turnOrder[this.turnIndex];
     if (!this.players.get(drawerId)?.connected) return this.endGame();
     this.drawerId = drawerId;
+    this.turnsPlayed++;
     this.drawerDisconnectedAt = null;
     this.strokes = [];
     this.revealed = new Set();
@@ -308,7 +313,7 @@ export class RoomEngine {
     this.timeLeft = 12;
     this.deadline = now + 12_000;
     const drawer = this.players.get(drawerId);
-    this.system(`Round ${this.round} of ${this.settings.rounds} - ${drawer?.name ?? 'Someone'} is drawing`, 'system');
+    this.system(`${drawer?.name ?? 'Someone'} is drawing`, 'system');
     // Every client clears its canvas on an explicit reset, never as a side
     // effect of an unrelated state update.
     return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }, ...this.state()];
@@ -472,9 +477,6 @@ export class RoomEngine {
           const nextFirst = this.turnOrder.findIndex((id) => id !== previousDrawer);
           if (nextFirst > 0) this.turnOrder = [...this.turnOrder.slice(nextFirst), ...this.turnOrder.slice(0, nextFirst)];
         }
-        if (this.round > this.settings.rounds) {
-          return this.endGame();
-        }
       }
       guard++;
     } while (guard < 200 && !this.players.get(this.turnOrder[this.turnIndex])?.connected);
@@ -496,6 +498,7 @@ export class RoomEngine {
     if (byId !== this.hostId) return [];
     this.phase = 'lobby';
     this.round = 1;
+    this.turnsPlayed = 0;
     this.turnIndex = -1;
     this.drawerId = null;
     this.word = '';
@@ -678,8 +681,7 @@ export class RoomEngine {
       settings: publicSettings,
       phase: this.phase,
       hostId: this.hostId,
-      round: this.round,
-      totalRounds: this.settings.rounds,
+      turnsPlayed: this.turnsPlayed,
       drawerId: this.drawerId,
       players: [...this.players.values()].map((p) => this.toView(p)),
       ranking: this.ranking(),
@@ -730,6 +732,7 @@ export class RoomEngine {
       hostId: this.hostId,
       phase: this.phase,
       round: this.round,
+      turnsPlayed: this.turnsPlayed,
       turnOrder: this.turnOrder,
       turnIndex: this.turnIndex,
       drawerId: this.drawerId,
@@ -760,6 +763,7 @@ export class RoomEngine {
     engine.hostId = data.hostId;
     engine.phase = data.phase;
     engine.round = data.round;
+    engine.turnsPlayed = data.turnsPlayed ?? 0;
     engine.turnOrder = data.turnOrder;
     engine.turnIndex = data.turnIndex;
     engine.drawerId = data.drawerId;
@@ -782,7 +786,8 @@ export class RoomEngine {
 }
 
 export function settingsSummary(settings: RoomSettings): string {
-  return `${settings.rounds} rounds · ${settings.roundSeconds}s · ${settings.language.toUpperCase()}`;
+  const goal = settings.pointsGoal > 0 ? `first to ${settings.pointsGoal} pts` : 'endless';
+  return `${settings.roundSeconds}s · ${goal} · ${settings.language.toUpperCase()}`;
 }
 
 export const LANGUAGE_CYCLE: Language[] = ['en', 'fr', 'ar', 'ary'];

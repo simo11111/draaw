@@ -16,7 +16,7 @@ interface LiveRoom {
   language: DemoRoom['language'];
   players: number;
   maxPlayers: number;
-  rounds: number;
+  pointsGoal: number;
   roundSeconds: number;
   tags: string[];
   hasPassword: boolean;
@@ -33,7 +33,7 @@ const LANG_FILTERS = [
 const THEME_FILTERS = ['all', 'animals', 'food', 'culture', 'places', 'sports', 'objects', 'nature'];
 
 export function Lobby() {
-  const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast } = useApp();
+  const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
   const [langFilter, setLangFilter] = useState('all');
   const [themeFilter, setThemeFilter] = useState('all');
   const [query, setQuery] = useState('');
@@ -60,7 +60,7 @@ export function Lobby() {
               language: room.language,
               players: room.players,
               maxPlayers: room.maxPlayers,
-              rounds: room.rounds,
+              pointsGoal: room.pointsGoal,
               roundSeconds: room.roundSeconds,
               tags: room.tags,
               private: room.hasPassword,
@@ -120,13 +120,12 @@ export function Lobby() {
   const openRoom = (room: DemoRoom) => {
     setPendingRoom({
       name: room.name,
-      rounds: room.rounds,
       roundSeconds: room.roundSeconds,
       language: room.language,
       categories: room.tags,
       isPublic: !room.private,
       maxPlayers: room.maxPlayers,
-      pointsGoal: 0,
+      pointsGoal: room.pointsGoal,
       code: room.code,
     });
     rememberRoom(room.code);
@@ -136,13 +135,12 @@ export function Lobby() {
   const quickPlay = () => {
     setPendingRoom({
       name: 'Quick play',
-      rounds: 3,
       roundSeconds: 80,
       language: 'en',
       categories: [],
       isPublic: false,
       maxPlayers: 20,
-      pointsGoal: 0,
+      pointsGoal: 300,
       code: 'QUICK1',
       autoStart: true,
     });
@@ -157,13 +155,12 @@ export function Lobby() {
     }
     setPendingRoom({
       name: `Room ${clean}`,
-      rounds: 3,
       roundSeconds: 80,
       language: 'en',
       categories: [],
       isPublic: true,
       maxPlayers: 20,
-      pointsGoal: 0,
+      pointsGoal: 300,
       code: clean,
     });
     rememberRoom(clean);
@@ -303,7 +300,7 @@ export function Lobby() {
                     </div>
                     <div className="mt-2.5 flex items-center gap-1.5">
                       <Chip className="px-2 py-1 text-[10px]"><Icon name="users" size={10} /> {room.players}/{room.maxPlayers}</Chip>
-                      <Chip className="px-2 py-1 text-[10px]"><Icon name="refresh" size={10} /> {room.rounds}x</Chip>
+                      <Chip className="px-2 py-1 text-[10px]"><Icon name="trophy" size={10} /> {room.pointsGoal > 0 ? `${room.pointsGoal} pts` : '∞'}</Chip>
                       <Chip className="px-2 py-1 text-[10px]"><Icon name="clock" size={10} /> {room.roundSeconds}s</Chip>
                       <div className="flex-1" />
                       <Button size="sm" variant="secondary" className="h-7 px-2.5 text-[11px]" onClick={() => openRoom(room)}>
@@ -335,7 +332,16 @@ export function Lobby() {
                     <div className="truncate text-xs font-semibold text-cream">{friend.displayName}</div>
                     <div className="truncate text-[10px] text-muted">{friend.status}</div>
                   </div>
-                  <button onClick={() => toast(tr('Invite sent!', 'Invitation envoyée !', 'تم إرسال الدعوة!'), 'success')} className="rounded-lg border border-line px-2 py-1 text-[10px] text-muted transition hover:border-accent/50 hover:text-cream">
+                  <button
+                    onClick={() => {
+                      if (recentRoomCodes.length === 0) {
+                        toast(tr('Open a room first, then invite friends.', 'Ouvrez un salon avant d’inviter.', 'افتح غرفة أولاً ثم ادعُ أصدقاءك.'), 'error');
+                        return;
+                      }
+                      sendRoomInvite(friend, recentRoomCodes[0]);
+                    }}
+                    className="rounded-lg border border-line px-2 py-1 text-[10px] text-muted transition hover:border-accent/50 hover:text-cream"
+                  >
                     {tr('Invite', 'Inviter', 'دعوة')}
                   </button>
                 </div>
@@ -368,7 +374,7 @@ export function Lobby() {
                 <button
                   key={recentCode}
                   onClick={() => {
-                    setPendingRoom({ name: `Room ${recentCode}`, rounds: 3, roundSeconds: 80, language: 'en', categories: [], isPublic: true, maxPlayers: 20, pointsGoal: 0, code: recentCode });
+                    setPendingRoom({ name: `Room ${recentCode}`, roundSeconds: 80, language: 'en', categories: [], isPublic: true, maxPlayers: 20, pointsGoal: 300, code: recentCode });
                     go(`/room/${recentCode}`);
                   }}
                   className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-start transition hover:bg-white/5"

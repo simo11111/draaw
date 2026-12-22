@@ -9,8 +9,10 @@
 - [ ] Deploy the Worker/Durable Objects: `npm run worker:deploy`.
 - [ ] Set Worker secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`).
 - [x] Created Cloudflare Pages project `mimo-draw` connected to `simo11111/draaw` (build triggered by this commit).
+- [ ] Apply `supabase/migrations/0005_room_invites.sql` in the Supabase SQL editor (needed for friend room invitations; the live check reports it as the only failing table).
 - [ ] Promote your first admin account from the Supabase SQL editor.
 - [ ] Two-device test over the internet: register both players, join by link, draw, guess, reconnect, verify the saved match.
+- [ ] Invite between two real accounts after 0005 is applied (friend request, accept, invite from a room, join by invite).
 
 ## Next engineering steps
 
@@ -26,12 +28,19 @@
 
 ## Done in this pass (2026-12-22)
 
+- [x] Login-first gate with real Supabase email/password auth, sign-up, reset, confirmation page and a labelled guest seat; signing out returns to it.
+- [x] Points-only match rules: no round limit in the engine, settings or UI; default 300-point target (editable in create room, room settings and admin config); the server ends the match at the target.
+- [x] Room lifecycle: directory entry removed on the last disconnect, empty rooms deleted immediately, 20s reconnect grace for seats, local dev server matches.
+- [x] Friend room invitations end-to-end in the UI with Realtime updates and a global invite banner (database migration 0005 still needs applying).
+- [x] Mobile room review at 390x844 and 360x740: palette wraps, no horizontal overflow, drawing/fill/undo/clear/chat work.
+- [x] Two isolated browser clients verified over the local WebSocket server: join, draw sync, guess, score, turn rotation, reload reconnect.
 - [x] Root route `/` opens the real MIMO DRAW landing page; `/#/home` still works.
 - [x] Real fill-bucket tool: scanline flood fill with edge tolerance on a fixed 1024x768 logical raster (screen size and DPR independent), server-validated (drawer only, normalized seed, hex colour), synced to every player, removed by undo, cleared by clear, restored on reconnect.
 - [x] Unit tests for fill validation/persistence and for canvas-clearing rules; two-client WebSocket test covers fill sync, undo reset and clear reset.
 
 ## Known limits
 
+- Friend room invitations need migration 0005 applied; until then the live check reports that table as missing and the UI shows the database error instead of pretending an invite was sent.
 - The reference capture of gartic.io was a Cloudflare block page, so no pixel comparison with the real site was possible. MIMO DRAW follows the written specification and is an original design.
 - Practice mode is single player against labelled bots; the human is always the drawer.
 - The Supabase frontend connection is live and all migrations are applied (live check: 40 passed, 0 failed, 7 skipped). Authenticated flows are still untested until a confirmed account exists; the skips need a test account or the service-role key.

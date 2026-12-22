@@ -35,6 +35,6 @@ export function applyStroke(strokes: Stroke[], event: StrokeEvent): Stroke[] {
  */
 export function shouldClearStrokes(previous: RoomView | null, next: RoomView): boolean {
   if (!previous) return false;
-  const newTurn = previous.round !== next.round || previous.drawerId !== next.drawerId;
+  const newTurn = previous.drawerId !== next.drawerId;
   return newTurn || next.phase === 'lobby' || next.phase === 'gameEnd';
 }

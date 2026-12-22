@@ -150,6 +150,16 @@ await check('friend_requests - request columns', () =>
   read('friend_requests', supabase.from('friend_requests').select('id,sender_id,receiver_id,status,created_at').limit(1)),
 );
 
+await check(
+  'room_invites - invitation columns',
+  () =>
+    read(
+      'room_invites',
+      supabase.from('room_invites').select('id,sender_id,receiver_id,room_code,room_name,created_at,dismissed_at').limit(1),
+    ),
+  { hint: 'apply supabase/migrations/0005_room_invites.sql' },
+);
+
 await check('matches - history rows', () => read('matches', supabase.from('matches').select('id').limit(1)), {
   hint: 'apply supabase/migrations/0004_fix_match_rls.sql',
 });

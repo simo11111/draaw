@@ -35,10 +35,14 @@ interface Room {
 
 export interface RoomServer {
   port: number;
+  /** Room codes currently held in memory (useful for lifecycle tests). */
+  roomCodes: () => string[];
   close: () => Promise<void>;
 }
 
 const LANGUAGES = new Set(['en', 'fr', 'ar', 'ary']);
+/** How long a disconnected player keeps their seat before an empty room is deleted. */
+const RECONNECT_GRACE_MS = 20_000;
 
 function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   if (!input || typeof input !== 'object') return undefined;
@@ -47,7 +51,6 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   if (typeof raw.name === 'string') out.name = raw.name.trim().slice(0, 40) || 'MIMO Room';
   if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
   if (typeof raw.maxPlayers === 'number') out.maxPlayers = Math.min(MAX_PLAYERS, Math.max(2, Math.floor(raw.maxPlayers)));
-  if (typeof raw.rounds === 'number') out.rounds = Math.min(10, Math.max(1, Math.floor(raw.rounds)));
   if (typeof raw.roundSeconds === 'number') out.roundSeconds = Math.min(180, Math.max(30, Math.floor(raw.roundSeconds)));
   if (typeof raw.pointsGoal === 'number') out.pointsGoal = Math.max(0, Math.floor(raw.pointsGoal));
   if (typeof raw.language === 'string' && LANGUAGES.has(raw.language)) out.language = raw.language as RoomSettings['language'];
@@ -143,9 +146,8 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
             name: settings.name ?? `Room ${code}`,
             isPublic: settings.isPublic ?? true,
             maxPlayers: settings.maxPlayers ?? 20,
-            rounds: settings.rounds ?? 3,
             roundSeconds: settings.roundSeconds ?? 80,
-            pointsGoal: settings.pointsGoal ?? 0,
+            pointsGoal: settings.pointsGoal ?? 300,
             language: settings.language ?? 'en',
             categories: settings.categories ?? [],
             password: settings.password,
@@ -174,6 +176,10 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         if (!existing && engine.players.size >= engine.settings.maxPlayers) {
           send(ws, { t: 'error', code: 'room_full', message: 'Room is full.' });
           return;
+        }
+        if (room.cleanup) {
+          clearTimeout(room.cleanup);
+          room.cleanup = null;
         }
         engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0 });
         const newToken = crypto.randomUUID();
@@ -239,8 +245,17 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
       }
       if (room.peers.size === 0) {
         stopTimer(room);
-        room.cleanup = setTimeout(() => rooms.delete(code), 120_000);
-        room.cleanup.unref?.();
+        const drop = () => {
+          if (room.peers.size === 0) rooms.delete(code);
+        };
+        if (!room.engine || room.engine.players.size === 0) {
+          drop();
+        } else {
+          if (room.cleanup) clearTimeout(room.cleanup);
+          // Seats survive a reload or a short network drop, then the room goes.
+          room.cleanup = setTimeout(drop, RECONNECT_GRACE_MS);
+          room.cleanup.unref?.();
+        }
       }
     });
   });
@@ -250,6 +265,7 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
 
   return {
     port: address.port,
+    roomCodes: () => [...rooms.keys()],
     close: async () => {
       for (const room of rooms.values()) {
         stopTimer(room);

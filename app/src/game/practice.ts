@@ -6,8 +6,8 @@ export interface PracticeOptions {
   playerId: string;
   playerName: string;
   avatar: string;
-  rounds: number;
   roundSeconds: number;
+  pointsGoal?: number;
   language: Language;
   categories: WordCategory[];
 }
@@ -42,9 +42,8 @@ export class PracticeRoom {
       name: 'Practice sketchpad',
       isPublic: false,
       maxPlayers: 8,
-      rounds: opts.rounds,
       roundSeconds: opts.roundSeconds,
-      pointsGoal: 0,
+      pointsGoal: opts.pointsGoal ?? 300,
       language: opts.language,
       categories: opts.categories,
     };

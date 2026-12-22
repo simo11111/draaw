@@ -3,21 +3,26 @@ import { dirFor, t as translate, tri, type CommonKey, type UiLanguage } from './
 import { navigate } from './router';
 import {
   cancelCloudRequest,
+  deleteCloudRoomInvite,
+  dismissCloudRoomInvite,
   fetchCloudMatches,
   fetchCloudProfile,
   fetchCloudSettings,
   fetchCloudSocial,
+  fetchRoomInvites,
   removeCloudFriendship,
   respondCloudRequest,
   saveCloudProfile,
   saveCloudSettings,
   sendCloudFriendRequest,
+  sendCloudRoomInvite,
   subscribeToSocial,
   supabase,
   type CloudMatchRow,
   type CloudProfile,
   type CloudProfilePatch,
   type CloudRequest,
+  type CloudRoomInvite,
   type CloudSettings,
 } from './lib/supabase';
 
@@ -80,6 +85,16 @@ export interface FriendRequest {
   sentAt: string;
 }
 
+export interface RoomInvite {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  roomCode: string;
+  roomName: string;
+  createdAt: string;
+}
+
 export interface MatchRecord {
   id: string;
   date: string;
@@ -89,12 +104,12 @@ export interface MatchRecord {
   points: number;
   place: number;
   won: boolean;
-  rounds: number;
+  /** Turns played in the match (stored as total_rounds in the database). */
+  turns: number;
 }
 
 export interface PendingRoom {
   name: string;
-  rounds: number;
   roundSeconds: number;
   language: 'en' | 'fr' | 'ar' | 'ary';
   categories: string[];
@@ -223,8 +238,20 @@ function matchRowsToHistory(rows: CloudMatchRow[]): MatchRecord[] {
     points: row.score,
     place: row.place,
     won: row.place === 1,
-    rounds: row.matches?.total_rounds ?? 3,
+    turns: row.matches?.total_rounds ?? 0,
   }));
+}
+
+function mapRoomInvite(invite: CloudRoomInvite): RoomInvite {
+  return {
+    id: invite.id,
+    senderId: invite.sender.id,
+    senderName: invite.sender.display_name || invite.sender.username,
+    senderAvatar: invite.sender.avatar_seed,
+    roomCode: invite.roomCode,
+    roomName: invite.roomName,
+    createdAt: invite.createdAt,
+  };
 }
 
 const PROFILE_SEED: PlayerProfile = {
@@ -262,6 +289,24 @@ const SETTINGS_SEED: UserSettings = {
 };
 
 const STORAGE_KEY = 'mimo-draw:v2';
+const GUEST_KEY = 'mimo-draw:guest';
+
+function readGuest(): boolean {
+  try {
+    return sessionStorage.getItem(GUEST_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeGuest(value: boolean): void {
+  try {
+    if (value) sessionStorage.setItem(GUEST_KEY, '1');
+    else sessionStorage.removeItem(GUEST_KEY);
+  } catch {
+    /* storage can be unavailable in private modes */
+  }
+}
 
 function seed(): Persisted {
   return {
@@ -304,9 +349,15 @@ interface AppStore {
   settings: UserSettings;
   friends: Friend[];
   requests: FriendRequest[];
+  roomInvites: RoomInvite[];
   history: MatchRecord[];
   recentRoomCodes: string[];
   cloudUser: { id: string; email?: string } | null;
+  /** False until the saved auth session has been checked. */
+  authReady: boolean;
+  /** True when the visitor chose to play without an account. */
+  isGuest: boolean;
+  continueAsGuest: () => void;
   lang: UiLanguage;
   dir: 'ltr' | 'rtl';
   t: (key: CommonKey) => string;
@@ -322,6 +373,9 @@ interface AppStore {
   acceptRequest: (id: string) => void;
   rejectRequest: (id: string) => void;
   removeFriend: (id: string) => void;
+  sendRoomInvite: (friend: Friend, code: string, roomName?: string) => void;
+  dismissInvite: (id: string) => void;
+  joinInvite: (invite: RoomInvite) => void;
   rememberRoom: (code: string) => void;
   resetDemo: () => void;
   pendingRoom: PendingRoom | null;
@@ -336,7 +390,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Persisted>(load);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pendingRoom, setPendingRoom] = useState<PendingRoom | null>(null);
+  const [roomInvites, setRoomInvites] = useState<RoomInvite[]>([]);
   const [cloudUser, setCloudUser] = useState<{ id: string; email?: string } | null>(null);
+  const [authReady, setAuthReady] = useState(!supabase);
+  const [isGuest, setIsGuest] = useState(readGuest);
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
   const localProfileRef = useRef<PlayerProfile | null>(null);
   const toastId = useRef(0);
@@ -357,6 +414,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       if (!session) {
         setCloudUser(null);
+        setRoomInvites([]);
         if (localProfileRef.current) {
           const local = localProfileRef.current;
           localProfileRef.current = null;
@@ -364,6 +422,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
+      setIsGuest(false);
+      writeGuest(false);
       setCloudUser({ id: session.user.id, email: session.user.email });
       const [cloud, cloudSettings, cloudMatches] = await Promise.all([
         fetchCloudProfile(session.user.id),
@@ -381,11 +441,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
         };
       });
     };
-    void supabase.auth.getSession().then(({ data: sessionData }) => applySession(sessionData.session));
+    void supabase.auth
+      .getSession()
+      .then(({ data: sessionData }) => applySession(sessionData.session))
+      .finally(() => {
+        if (!cancelled) setAuthReady(true);
+      });
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       // A password-reset link signs the player in temporarily: send them to
       // the settings page where they can choose a new password.
       if (event === 'PASSWORD_RECOVERY') window.location.hash = '/settings';
+      if (event === 'SIGNED_OUT') {
+        setIsGuest(false);
+        writeGuest(false);
+      }
       void applySession(session);
     });
     return () => {
@@ -414,8 +483,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!supabase || !userId) return;
     let cancelled = false;
     const load = async () => {
-      const social = await fetchCloudSocial(userId);
-      if (cancelled || !social) return;
+      const [social, invites] = await Promise.all([fetchCloudSocial(userId), fetchRoomInvites(userId)]);
+      if (cancelled) return;
+      if (invites) setRoomInvites(invites.map(mapRoomInvite));
+      if (!social) return;
       const friends: Friend[] = social.friends.map((player) => ({
         id: player.id,
         userId: player.id,
@@ -683,6 +754,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const sendRoomInvite = useCallback((friend: Friend, code: string, roomName = '') => {
+    if (!cloudUser) {
+      toast('Sign in to invite friends.', 'error');
+      return;
+    }
+    if (!friend.userId) {
+      toast('That friend is still syncing. Try again in a moment.', 'error');
+      return;
+    }
+    const clean = code.trim().toUpperCase();
+    if (!clean) {
+      toast('Open a room first, then invite a friend.', 'error');
+      return;
+    }
+    void sendCloudRoomInvite(friend.userId, clean, roomName).then(({ error }) => {
+      toast(error ?? `Invite sent to ${friend.displayName}`, error ? 'error' : 'success');
+    });
+  }, [cloudUser, toast]);
+
+  const dismissInvite = useCallback((id: string) => {
+    setRoomInvites((prev) => prev.filter((invite) => invite.id !== id));
+    if (supabase && cloudUser) void dismissCloudRoomInvite(id);
+  }, [cloudUser]);
+
+  const joinInvite = useCallback((invite: RoomInvite) => {
+    setRoomInvites((prev) => prev.filter((item) => item.id !== invite.id));
+    if (supabase && cloudUser) void deleteCloudRoomInvite(invite.id);
+    const language = data.settings.language;
+    setPendingRoom({
+      name: invite.roomName || `Room ${invite.roomCode}`,
+      roundSeconds: 80,
+      language: language === 'ar' ? 'ar' : language === 'fr' ? 'fr' : 'en',
+      categories: [],
+      isPublic: true,
+      maxPlayers: 20,
+      pointsGoal: 300,
+      code: invite.roomCode,
+    });
+    rememberRoom(invite.roomCode);
+    navigate(`/room/${invite.roomCode}`);
+  }, [cloudUser, data.settings.language, rememberRoom]);
+
   const resetDemo = useCallback(() => {
     setData(seed());
     toast('Demo data reset', 'success');
@@ -690,14 +803,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const go = useCallback((path: string) => navigate(path), []);
 
+  const continueAsGuest = useCallback(() => {
+    setIsGuest(true);
+    writeGuest(true);
+  }, []);
+
   const value = useMemo<AppStore>(() => ({
     profile: data.profile,
     settings: data.settings,
     friends: data.friends,
     requests: data.requests,
+    roomInvites,
     history: data.history,
     recentRoomCodes: data.recentRoomCodes,
     cloudUser,
+    authReady,
+    isGuest,
+    continueAsGuest,
     lang,
     dir,
     t: (key) => translate(lang, key),
@@ -713,13 +835,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     acceptRequest,
     rejectRequest,
     removeFriend,
+    sendRoomInvite,
+    dismissInvite,
+    joinInvite,
     rememberRoom,
     resetDemo,
     pendingRoom,
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, lang, dir, toasts, toast, updateProfile, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, isGuest, continueAsGuest, lang, dir, toasts, toast, updateProfile, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, acceptRequest, rejectRequest, removeFriend, sendRoomInvite, dismissInvite, joinInvite, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

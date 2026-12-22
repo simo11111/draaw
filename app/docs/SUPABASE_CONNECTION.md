@@ -12,9 +12,9 @@ The MIMO DRAW frontend is connected to the dedicated Supabase project:
 
 Command: `npm run check:supabase` - it creates the real browser client and runs the app's queries against the live project. It writes no rows by default (the only write attempt is an anonymous avatar upload, which must be refused).
 
-**40 passed, 0 failed, 7 skipped.**
+**40 passed, 1 failed, 7 skipped.**
 
-The migrations are applied now (0001-0004): `matches` and `match_players` are readable without the RLS recursion error, and `matches.external_id` exists. The owner applied 0002, 0003 and 0004 in the Supabase SQL editor on 2026-12-22.
+The one failure is `room_invites`: the table does not exist yet because `0005_room_invites.sql` has not been applied. Everything else from `0001`-`0004` is in place: `matches` and `match_players` are readable without the RLS recursion error, and `matches.external_id` exists. The owner applied 0002, 0003 and 0004 in the Supabase SQL editor on 2026-12-22.
 
 Passed:
 
@@ -30,7 +30,7 @@ Skipped (cannot be tested without credentials the owner must provide):
 - Test account sign-in, profile/settings/statistics rows, signed-in avatar upload, no-op profile/settings writes and friends/rankings reads - email confirmation is enabled and no confirmed test account is available. The rows are created by the `handle_new_user` trigger in `0001_init.sql`.
 - `apply_match_result` and the service-role view of `matches.external_id` - both need the service-role key, which is not in this workspace. The Worker holds it as a server secret.
 
-This means RLS is verified only from the outside (anonymous reads of public data, refused anonymous storage writes). User-to-user isolation, friendship consent and match-result integrity can only be confirmed with a signed-in account; the policies that implement them are in migrations 0001-0004 and the client writes only through them.
+This means RLS is verified only from the outside (anonymous reads of public data, refused anonymous storage writes). User-to-user isolation, friendship consent, room invitations and match-result integrity can only be confirmed with a signed-in account; the policies that implement them are in migrations 0001-0005 and the client writes only through them.
 
 ### Deeper check once you have an account
 
@@ -54,11 +54,11 @@ With a confirmed account it verifies the profile, settings and statistics rows, 
    ```
 4. Worker-only secrets (never in `.env`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `SUPABASE_ANON_KEY`, `ADMIN_TOKEN`. Set them with Wrangler when you deploy the Worker.
 
-All four SQL migrations (`0001`-`0004`) are applied to the live project. Do not re-run them.
+SQL migrations `0001`-`0004` are applied to the live project - do not re-run them. `0005_room_invites.sql` still needs to be applied once in the SQL editor; it is safe to run on its own (it creates one table and its policies).
 
 ## Notes
 
-- `0002` also adds `friend_requests` and `friendships` to the Realtime publication, so friend updates only arrive live after it is applied.
+- `0002` also adds `friend_requests` and `friendships` to the Realtime publication, so friend updates only arrive live after it is applied. `0005` adds `room_invites` for live invitations.
 - `0002` restricts avatar uploads to PNG/JPEG/WebP. Until it runs, the bucket still accepts SVG, which can carry scripts - apply it before opening sign-ups to the public.
 - The Worker URL variables (`VITE_API_BASE_URL`, `VITE_WEBSOCKET_URL`) are still empty: online multiplayer needs the Cloudflare Worker, which is not deployed yet. The app stays in practice/demo mode for rooms and says so.
 - Nothing was deployed and no data was changed in this pass.

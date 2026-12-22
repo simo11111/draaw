@@ -8,11 +8,10 @@ const fill: Stroke = { id: 'f1', playerId: 'a', tool: 'fill', color: '#2B5FD9', 
 function room(overrides: Partial<RoomView> = {}): RoomView {
   return {
     code: 'TEST01',
-    settings: { name: 'Test', isPublic: true, maxPlayers: 8, rounds: 2, roundSeconds: 60, pointsGoal: 0, language: 'en', categories: [] },
+    settings: { name: 'Test', isPublic: true, maxPlayers: 8, roundSeconds: 60, pointsGoal: 300, language: 'en', categories: [] },
     phase: 'drawing',
     hostId: 'a',
-    round: 1,
-    totalRounds: 2,
+    turnsPlayed: 1,
     drawerId: 'a',
     players: [],
     ranking: [],
@@ -65,7 +64,6 @@ describe('when the live canvas is cleared', () => {
 
   it('clears at a turn boundary or when the game stops', () => {
     const before = room();
-    expect(shouldClearStrokes(before, room({ round: 2 }))).toBe(true);
     expect(shouldClearStrokes(before, room({ drawerId: 'b' }))).toBe(true);
     expect(shouldClearStrokes(before, room({ phase: 'lobby' }))).toBe(true);
     expect(shouldClearStrokes(before, room({ phase: 'gameEnd' }))).toBe(true);

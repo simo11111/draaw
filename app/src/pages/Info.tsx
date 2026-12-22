@@ -40,7 +40,7 @@ export function HowToPlay() {
         {[
           { n: '1', icon: 'door' as const, title: tr('Enter a room', 'Entrez dans un salon', 'ادخل غرفة'), text: tr('Use quick play, a room code, or pick a public room. Up to 20 players by default.', 'Utilisez le jeu rapide, un code ou un salon public. 20 joueurs par défaut.', 'استخدم اللعب السريع أو رمز الغرفة أو اختر غرفة عامة. حتى 20 لاعبًا افتراضيًا.') },
           { n: '2', icon: 'pencil' as const, title: tr('Draw or guess', 'Dessinez ou devinez', 'ارسم أو خمّن'), text: tr('The drawer picks one of three words and sketches it. Guessers type what they see.', 'Le dessinateur choisit un mot parmi trois et le dessine. Les autres tapent ce qu’ils voient.', 'يختار الرسام كلمة من ثلاث ويرسمها. يكتب الباقون ما يرونه.') },
-          { n: '3', icon: 'trophy' as const, title: tr('Score & rotate', 'Marquez et tournez', 'سجّل وتبادل'), text: tr('Faster guesses earn more. When everyone has drawn, a new round begins.', 'Plus vite = plus de points. Quand tous ont dessiné, une nouvelle manche commence.', 'التخمين الأسرع يمنح أكثر. عندما يرسم الجميع تبدأ جولة جديدة.') },
+          { n: '3', icon: 'trophy' as const, title: tr('Score & rotate', 'Marquez et tournez', 'سجّل وتبادل'), text: tr('Faster guesses earn more. Turns rotate until a player reaches the points target.', 'Plus vite = plus de points. Les tours s’enchaînent jusqu’à ce qu’un joueur atteigne l’objectif.', 'التخمين الأسرع يمنح أكثر. تتناوب الأدوار حتى يصل لاعب إلى هدف النقاط.') },
         ].map((step) => (
           <Card key={step.n} className="p-5">
             <div className="flex items-center justify-between">

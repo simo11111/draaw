@@ -12,9 +12,10 @@ Built as an original product with a premium dark-crimson identity. It is inspire
 - **Real multiplayer client and server** over WebSockets: Cloudflare Worker + one authoritative Durable Object per room, plus a local Node room server for development and integration tests.
 - **Drawing canvas** with mouse, touch and stylus input, colours, brush sizes, eraser, a synchronized fill bucket, undo, clear and batched stroke sync.
 - **Server-authoritative game logic**: the server picks the drawer and word, validates guesses, reveals hints, calculates scores and rotates turns. Clients never send scores or answers.
-- **Room system**: create a room with a code and invite link, public/private rooms, password rooms, configurable rounds, time, player cap, points goal, language and word categories.
+- **Login first**: the app opens on a branded Supabase email/password screen (sign in, sign up, password reset, email confirmation page). A clearly labelled guest seat is available for practice and casual rooms.
+- **Room system**: create a room with a code and invite link, public/private rooms, password rooms, configurable turn time, player cap, points target, language and word categories. A match is points-only: no round limit, the first player to the target wins.
 - **Language support**: English, French, Arabic and Moroccan Darija word packs; the interface is available in English, French and Arabic (with automatic RTL layout).
-- **Profiles, XP, levels, rank tiers, leaderboards** (global / weekly / monthly / friends / country / season), **achievements**, **friends and requests**, **settings**, and a role-protected **admin studio**.
+- **Profiles, XP, levels, rank tiers, leaderboards** (global / weekly / monthly / friends / country / season), **achievements**, **friends and requests**, **friend room invitations**, **settings**, and a role-protected **admin studio**.
 - **Supabase integration** (active when you add your project URL and publishable key): email auth with persistent sessions and password reset, cloud profile sync, avatar upload, real friends/requests with Realtime updates, online presence, and a server-only match-results function that updates statistics, rankings and achievements.
 - **Production room server hardening**: Supabase JWT verification on WebSocket joins, a public room directory, and a Worker admin API authorised by the database role (or a bootstrap token) with audit logging.
 - **Cloudflare deployment configuration**: Worker, Durable Objects (`RoomDO`, `LobbyDO`), Pages build, staging/production environments and a complete deployment guide.
@@ -68,7 +69,7 @@ VITE_WEBSOCKET_URL=
 
 This workspace is already connected to the MIMO DRAW Supabase project through the gitignored `app/.env`; the Cloudflare URLs are still empty. Nothing is faked: when a value is missing, the app says so and stays in local demo mode. `src/config.ts` reports exactly which values are needed and what each one unlocks, and refuses a server-secret Supabase key in the browser. Server-side secrets (service-role key, admin token) go in `server/.dev.vars` locally or Cloudflare Worker secrets in production - never in a `VITE_` variable.
 
-The database setup is in [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), [0002_match_results.sql](supabase/migrations/0002_match_results.sql), [0003_social_hardening.sql](supabase/migrations/0003_social_hardening.sql) and [0004_fix_match_rls.sql](supabase/migrations/0004_fix_match_rls.sql), explained in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). All four are applied to the live project; the verified connection status is tracked in [docs/SUPABASE_CONNECTION.md](docs/SUPABASE_CONNECTION.md).
+The database setup is in [supabase/migrations/](supabase/migrations/), explained in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): `0001_init.sql`, `0002_match_results.sql`, `0003_social_hardening.sql`, `0004_fix_match_rls.sql` and `0005_room_invites.sql`. The first four are applied to the live project; `0005` (friend room invitations) is prepared and must be applied before invites work online. The verified connection status is tracked in [docs/SUPABASE_CONNECTION.md](docs/SUPABASE_CONNECTION.md).
 
 ## Scripts
 

@@ -11,7 +11,7 @@ describe('lobby directory', () => {
       language: 'fr',
       players: 999,
       maxPlayers: 999,
-      rounds: 99,
+      pointsGoal: 99999,
       roundSeconds: 1,
       tags: ['food', 42, 'animals'],
       hasPassword: true,
@@ -23,7 +23,7 @@ describe('lobby directory', () => {
       language: 'fr',
       players: 100,
       maxPlayers: 100,
-      rounds: 10,
+      pointsGoal: 5000,
       roundSeconds: 10,
       tags: ['food', 'animals'],
       hasPassword: true,
@@ -41,7 +41,7 @@ describe('lobby directory', () => {
     const now = Date.now();
     const base: RoomSummary = {
       code: 'AAAA', name: 'A', host: 'h', hostAvatar: 'fox', language: 'en',
-      players: 2, maxPlayers: 20, rounds: 3, roundSeconds: 80, tags: [],
+      players: 2, maxPlayers: 20, pointsGoal: 300, roundSeconds: 80, tags: [],
       hasPassword: false, phase: 'lobby', updatedAt: now,
     };
     const rooms = {

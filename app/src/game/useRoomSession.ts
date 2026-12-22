@@ -75,7 +75,8 @@ export function useRoomSession(code: string): RoomSession {
   const { profile, pendingRoom, recordMatch, toast, cloudUser, refreshCloudProfile } = useApp();
   const initialProfile = useRef(profile).current;
   const initialPending = useRef(pendingRoom).current;
-  const [mode, setMode] = useState<'practice' | 'online'>('online');
+  // Without a room server the practice engine is the honest local mode.
+  const [mode, setMode] = useState<'practice' | 'online'>(isRealtimeConfigured ? 'online' : 'practice');
   const [status, setStatus] = useState<SessionStatus>(isRealtimeConfigured ? 'connecting' : 'error');
   const [room, setRoomState] = useState<RoomView | null>(null);
   const roomRef = useRef<RoomView | null>(null);
@@ -111,13 +112,12 @@ export function useRoomSession(code: string): RoomSession {
       playerId: initialProfile.id,
       playerName: initialProfile.displayName,
       avatar: initialProfile.avatarUrl ?? initialProfile.avatar,
-      rounds: initialPending?.rounds ?? 3,
       roundSeconds: initialPending?.roundSeconds ?? 80,
+      pointsGoal: initialPending?.pointsGoal ?? 300,
       language: (initialPending?.language ?? 'en') as Language,
       categories: (initialPending?.categories ?? []) as WordCategory[],
     });
     practice.engine.settings.name = initialPending?.name ?? 'Practice sketchpad';
-    practice.engine.settings.pointsGoal = initialPending?.pointsGoal ?? 0;
     practice.engine.settings.maxPlayers = initialPending?.maxPlayers ?? 8;
     practice.engine.settings.customWords = initialPending?.customWords;
     practiceRef.current = practice;
@@ -196,7 +196,6 @@ export function useRoomSession(code: string): RoomSession {
               name: initialPending.name,
               isPublic: initialPending.isPublic,
               maxPlayers: initialPending.maxPlayers,
-              rounds: initialPending.rounds,
               roundSeconds: initialPending.roundSeconds,
               pointsGoal: initialPending.pointsGoal,
               language: initialPending.language,
@@ -264,7 +263,7 @@ export function useRoomSession(code: string): RoomSession {
         points: me?.score ?? 0,
         place: Math.max(1, place),
         won: place === 1,
-        rounds: room.totalRounds,
+        turns: room.turnsPlayed,
       },
       {
         perfect: guessers > 0 && (room.lastRound?.guesses.length ?? 0) >= guessers,

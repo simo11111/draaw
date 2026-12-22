@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 
-**Overall status:** playable MVP complete and production integrations implemented in code. Frontend, authoritative game engine, room server (Cloudflare Durable Object + local dev server), Supabase schema and Worker APIs are in place. The frontend is connected to the MIMO DRAW Supabase project with its publishable key (gitignored `app/.env`), all four migrations are applied, and the live schema check passes every anonymous check (40 passed, 0 failed, 7 skipped for lack of a confirmed test account or service-role key). The Cloudflare Worker is not deployed from this workspace (no Cloudflare login session here).
+**Overall status:** playable MVP complete and production integrations implemented in code. Frontend, authoritative game engine, room server (Cloudflare Durable Object + local dev server), Supabase schema and Worker APIs are in place. The frontend is connected to the MIMO DRAW Supabase project with its publishable key (gitignored `app/.env`). Migrations `0001`-`0004` are applied; `0005` (friend room invitations) is prepared. The live schema check reports 40 passed, 1 failed (only the not-yet-applied `room_invites` table) and 7 skipped for lack of a confirmed test account or service-role key. The Cloudflare Worker is not deployed from this workspace (no Cloudflare login session here).
 
 ## Phase 1 - Foundation: complete
 
@@ -16,7 +16,7 @@ Last updated: 2026-12-22
 
 - HTML canvas with mouse, touch and stylus support, colours, brush sizes, eraser, undo and clear.
 - Batched stroke synchronisation and full-stroke recovery on rejoin.
-- Authoritative `RoomEngine`: drawer selection, private word choices, hint masking, guess validation, scoring, turn rotation, rounds, result screens and final podium.
+- Authoritative `RoomEngine`: drawer selection, private word choices, hint masking, guess validation, scoring, turn rotation, points-target match end, result screens and final podium.
 - Practice rooms with clearly labelled MIMO bots.
 - Real WebSocket rooms: Cloudflare Worker + Durable Object (hibernation API, attachments, alarms, persistence, rate limits, message dedupe, reconnect tokens) and a local Node room server.
 - Reconnecting browser client with queueing, heartbeats and duplicate-safe message ids.
@@ -108,15 +108,25 @@ Last updated: 2026-12-22
 - Live Supabase check re-run against `iffjfkopavklhjianjkd.supabase.co`: **40 passed, 0 failed, 7 skipped**. The previously failing `matches`/`match_players` RLS recursion and the missing `matches.external_id` are resolved (migrations 0002-0004 applied by the owner).
 - Cloudflare Worker bundle and Wrangler configuration validated locally (`worker:bundle` + `deploy --dry-run` for the default and production environments). No deployment or production inspection was possible: this machine has no Cloudflare login session.
 
+## Phase 12 - Next release: login, points-only, room lifecycle, friends (this pass)
+
+- **Login first**: a branded auth screen is now the first thing a visitor sees when Supabase is configured. It supports sign in, sign up, password reset, the existing email-confirmation page, and a clearly labelled guest seat. Signing out returns to it. The saved session is checked before the app renders, so there is no flash of the wrong identity.
+- **Points-only matches**: removed the round limit from the game rules, room settings, create-room form, lobby summaries, in-game header, admin room list and match summary. A match runs on points with a configurable target (default 300, editable in create room, room settings and the admin config screen). The server ends the match when the leading score reaches the target. Turn rotation, per-turn points, the scoreboard and the final podium stay. `roundEnd` remains an internal phase name only.
+- **Room lifecycle**: the public directory entry is removed the moment the last socket closes. A room with no players is deleted immediately (all Durable Object storage). A room whose players only disconnected keeps their seats for a 20-second reconnect grace, then its storage is deleted. The local development server does the same. A lifecycle test checks that leaving the last seat deletes the room.
+- **Friends and invitations**: real `room_invites` data (migration `0005`), Realtime updates, incoming-invite cards with Join/Dismiss, a global invite banner, invite buttons in the Friends page, lobby and room lobby, and a "join by code" flow. Search results now offer Accept when the other player already sent you a request.
+- **Mobile review**: the room page was checked at 390x844 and 360x740. The colour palette wraps instead of overflowing, the toolbar stays inside its card, and the page has no horizontal scroll. Drawing, fill bucket, undo, clear and chat were exercised at those sizes.
+- **Two independent browser clients** (isolated contexts) joined the same live room through the local WebSocket server: drawing synchronised to the watcher, a correct guess scored, the turn rotated, and the drawer reclaimed the same seat after a reload.
+- **Not verified**: applying `0005` to the live project and inviting between two real accounts needs the owner's Supabase credentials/two confirmed accounts. No Cloudflare deployment was possible here.
+
 ## Verification summary
 
 | Check | Result |
 | --- | --- |
 | TypeScript (frontend + server) | Pass |
 | Production build | Pass |
-| Test suite total (`npm test`) | 45/45 in 7 files |
+| Test suite total (`npm test`) | 50/50 in 8 files |
 | Engine unit tests (including fill validation and persistence) | 18/18 |
-| WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match) | 4/4 |
+| WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match, empty-room cleanup) | 5/5 |
 | Room state / canvas clearing rules | 6/6 |
 | JWT verification tests | 7/7 |
 | Lobby directory tests | 3/3 |
@@ -128,16 +138,17 @@ Last updated: 2026-12-22
 | Arabic RTL layout | Verified at 1440 and 390, no overflow |
 | Cloudflare deploy | Not run - needs the user's account |
 | Supabase frontend connection | Connected - live queries answered |
-| Supabase live schema check | 40 passed, 0 failed, 7 skipped (need a confirmed account / service key) |
-| Supabase migrations | 0001-0004 applied (owner ran the pending ones) |
+| Supabase live schema check | 40 passed, 1 failed (`room_invites` missing until 0005 is applied), 7 skipped (need a confirmed account / service key) |
+| Supabase migrations | 0001-0004 applied; 0005 prepared for room invitations |
 | Worker bundle + Wrangler config | Validated locally (dry run, staging and production bindings) |
-| Cross-device manual play | Not run in this session |
+| Two-client browser play (isolated contexts, local room server) | Pass - join, draw sync, guess, scoring, turn rotation, reload reconnect |
+| Cross-device play over the internet | Not run in this session |
 
 ## Known limits
 
 - Practice bots only draw-guess (the human is always the drawer); they never take a drawing turn.
 - The admin achievements and game-config screens still use local state; user, report, audit, word-pack and room screens use the live API when configured.
-- Match history stays unreadable (and friend updates non-live) until the owner runs migrations 0002 and 0004; the live project currently has the recursive RLS policy from 0001.
+- Migration `0005` (room invitations) is not applied to the live project yet: the invite UI exists, but online invites fail with a clear error until the owner runs it. Inviting between two real accounts is therefore untested.
 - Authenticated flows (profile creation, avatar upload, friends, reports, settings writes) are unverified against the live project: email confirmation is on and no confirmed test account exists. Without a Cloudflare Worker the app stays in practice/demo mode for rooms.
 - UI translations cover the main navigation, landing and game labels; deeper admin/demo copy stays in English.
 - No load test at 20-50 players has been run.
