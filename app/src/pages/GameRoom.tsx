@@ -610,7 +610,7 @@ export function GameRoom({ code }: { code: string }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <RoomTopBar room={room} session={session} onShare={share} />
+      <RoomTopBar room={room} onShare={share} />
 
       <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
         <div className="flex min-w-0 flex-col gap-3">
