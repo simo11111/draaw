@@ -1,28 +1,55 @@
 {
   "name": "mimo-draw-api",
-  "main": "worker.ts",
-  "compatibility_date": "2026-01-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
+  "main": "../dist-worker/worker.js",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "observability": {
+    "enabled": true
+  },
   "durable_objects": {
     "bindings": [
-      { "name": "ROOMS", "class_name": "RoomDO" },
-      { "name": "LOBBY", "class_name": "LobbyDO" }
+      {
+        "name": "ROOMS",
+        "class_name": "RoomDO"
+      },
+      {
+        "name": "LOBBY",
+        "class_name": "LobbyDO"
+      }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["RoomDO"] },
-    { "tag": "v2", "new_sqlite_classes": ["LobbyDO"] }
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "RoomDO"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "LobbyDO"
+      ]
+    }
   ],
   "vars": {
-    "ENVIRONMENT": "development"
+    "ENVIRONMENT": "development",
+    "SUPABASE_URL": "https://iffjfkopavklhjianjkd.supabase.co"
   },
   "env": {
     "staging": {
-      "vars": { "ENVIRONMENT": "staging" }
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "SUPABASE_URL": "https://iffjfkopavklhjianjkd.supabase.co"
+      }
     },
     "production": {
-      "vars": { "ENVIRONMENT": "production" }
+      "vars": {
+        "ENVIRONMENT": "production",
+        "SUPABASE_URL": "https://iffjfkopavklhjianjkd.supabase.co"
+      }
     }
   }
 }
