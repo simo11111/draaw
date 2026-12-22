@@ -166,6 +166,7 @@ export function useRoomSession(code: string): RoomSession {
         setRoomState((prev) =>
           prev ? { ...message.room, messages: mergeMessages(prev.messages, message.room.messages) } : message.room,
         );
+        setStrokes(message.room.strokes ?? []);
         break;
       case 'stroke':
         setStrokes((prev) => applyStroke(prev, message.event));
