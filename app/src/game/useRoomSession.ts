@@ -95,8 +95,8 @@ export function useRoomSession(code: string): RoomSession {
   const { profile, pendingRoom, recordMatch, toast, cloudUser, refreshCloudProfile } = useApp();
   const initialProfile = useRef(profile).current;
   const initialPending = useRef(pendingRoom).current;
-  const [mode, setMode] = useState<'practice' | 'online'>(isRealtimeConfigured ? 'online' : 'practice');
-  const [status, setStatus] = useState<SessionStatus>(isRealtimeConfigured ? 'connecting' : 'local');
+  const [mode, setMode] = useState<'practice' | 'online'>('online');
+  const [status, setStatus] = useState<SessionStatus>(isRealtimeConfigured ? 'connecting' : 'error');
   const [room, setRoomState] = useState<RoomView | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [serverPlayerId, setServerPlayerId] = useState<string | null>(null);
@@ -187,6 +187,11 @@ export function useRoomSession(code: string): RoomSession {
 
   useEffect(() => {
     if (mode !== 'online') return;
+    if (!isRealtimeConfigured) {
+      setStatus('error');
+      setJoinError({ code: 'server_unconfigured', message: 'The live room service is temporarily unavailable.' });
+      return;
+    }
     const saved = loadReconnect(code);
     const socket = new RoomSocket(
       buildWsUrl(code),
