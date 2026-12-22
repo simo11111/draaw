@@ -228,27 +228,27 @@ function matchRowsToHistory(rows: CloudMatchRow[]): MatchRecord[] {
 }
 
 const PROFILE_SEED: PlayerProfile = {
-  id: 'p_demo_you',
-  username: 'sketchfox',
-  displayName: 'Sketch Fox',
+  id: `guest_${crypto.randomUUID()}`,
+  username: 'player',
+  displayName: 'Player',
   avatar: 'fox',
-  avatarFrame: 'gold',
+  avatarFrame: 'none',
   background: 'crimson-halo',
-  bio: 'Doodler of curious creatures. I draw with my left hand and guess with my right.',
-  country: 'MA',
-  joinedAt: '2025-03-14',
-  level: 12,
-  xp: 5600,
-  points: 12840,
-  matches: 87,
-  wins: 31,
-  bestScore: 420,
-  streak: 3,
-  bestStreak: 7,
-  favoriteCategories: ['animals', 'food', 'culture'],
-  achievements: ['first-game', 'first-win', 'fast-guesser', 'daily-player', 'social-player'],
+  bio: '',
+  country: '',
+  joinedAt: new Date().toISOString().slice(0, 10),
+  level: 1,
+  xp: 0,
+  points: 0,
+  matches: 0,
+  wins: 0,
+  bestScore: 0,
+  streak: 0,
+  bestStreak: 0,
+  favoriteCategories: [],
+  achievements: [],
   privacy: 'public',
-  role: 'admin',
+  role: 'player',
 };
 
 const SETTINGS_SEED: UserSettings = {
@@ -261,38 +261,20 @@ const SETTINGS_SEED: UserSettings = {
   theme: 'crimson',
 };
 
-const FRIENDS_SEED: Friend[] = [
-  { id: 'f1', username: 'nova', displayName: 'Nova Lin', avatar: 'owl', level: 18, online: true, status: 'In a room', country: 'FR' },
-  { id: 'f2', username: 'kito', displayName: 'Kito Benali', avatar: 'cat', level: 9, online: true, status: 'Browsing rooms', country: 'MA' },
-  { id: 'f3', username: 'lumi', displayName: 'Lumi Sato', avatar: 'ghost', level: 24, online: false, status: 'Last seen 2h ago', country: 'JP' },
-  { id: 'f4', username: 'zaid', displayName: 'Zaid Haddad', avatar: 'robot', level: 15, online: true, status: 'Practising', country: 'AE' },
-  { id: 'f5', username: 'mina', displayName: 'Mina Costa', avatar: 'blob', level: 7, online: false, status: 'Last seen yesterday', country: 'BR' },
-  { id: 'f6', username: 'pixel', displayName: 'Pixel Amrani', avatar: 'frog', level: 21, online: true, status: 'In a room', country: 'MA' },
-];
+const FRIENDS_SEED: Friend[] = [];
+const REQUESTS_SEED: FriendRequest[] = [];
+const HISTORY_SEED: MatchRecord[] = [];
 
-const REQUESTS_SEED: FriendRequest[] = [
-  { id: 'r1', username: 'sora', displayName: 'Sora Idrissi', avatar: 'lion', level: 11, direction: 'in', sentAt: '2h ago' },
-  { id: 'r2', username: 'wren', displayName: 'Wren Okafor', avatar: 'fox', level: 16, direction: 'in', sentAt: '1d ago' },
-  { id: 'r3', username: 'ami', displayName: 'Ami Tanaka', avatar: 'owl', level: 4, direction: 'out', sentAt: '3d ago' },
-];
-
-const HISTORY_SEED: MatchRecord[] = [
-  { id: 'h1', date: '2026-12-20', room: 'Crimson Canvas', mode: 'practice', players: 4, points: 310, place: 1, won: true, rounds: 3 },
-  { id: 'h2', date: '2026-12-19', room: 'Darija Nights', mode: 'multiplayer', players: 8, points: 245, place: 2, won: false, rounds: 4 },
-  { id: 'h3', date: '2026-12-18', room: 'Paris Quickdraw', mode: 'multiplayer', players: 6, points: 280, place: 1, won: true, rounds: 3 },
-  { id: 'h4', date: '2026-12-17', room: 'Arabic Sketch Club', mode: 'multiplayer', players: 10, points: 190, place: 4, won: false, rounds: 3 },
-];
-
-const STORAGE_KEY = 'mimo-draw:v1';
+const STORAGE_KEY = 'mimo-draw:v2';
 
 function seed(): Persisted {
   return {
     profile: PROFILE_SEED,
     settings: SETTINGS_SEED,
-    friends: FRIENDS_SEED,
-    requests: REQUESTS_SEED,
-    history: HISTORY_SEED,
-    recentRoomCodes: ['K7M2QX', 'DARJ4', 'PARIS9'],
+    friends: [],
+    requests: [],
+    history: [],
+    recentRoomCodes: [],
   };
 }
 
@@ -303,12 +285,12 @@ function load(): Persisted {
     const parsed = JSON.parse(raw) as Partial<Persisted>;
     const base = seed();
     return {
-      profile: { ...base.profile, ...parsed.profile },
+      profile: parsed.profile?.id === 'p_demo_you' ? base.profile : { ...base.profile, ...parsed.profile },
       settings: { ...base.settings, ...parsed.settings },
-      friends: parsed.friends ?? base.friends,
-      requests: parsed.requests ?? base.requests,
-      history: parsed.history ?? base.history,
-      recentRoomCodes: parsed.recentRoomCodes ?? base.recentRoomCodes,
+      friends: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.friends ?? []),
+      requests: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.requests ?? []),
+      history: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.history ?? []),
+      recentRoomCodes: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.recentRoomCodes ?? []),
     };
   } catch {
     return seed();
