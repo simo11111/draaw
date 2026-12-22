@@ -78,7 +78,7 @@ Rule of thumb: only `VITE_*` values are visible to visitors. Everything else bel
    - `GET https://<worker-url>/lobby/rooms` → `{"rooms":[]}` until a room exists.
    - `GET https://<worker-url>/room/ABC123` → `{"code":"ABC123","exists":false,...}`.
    - `GET https://<worker-url>/admin/overview` → `401` without an admin token (this is correct).
-   - The WebSocket endpoint is `wss://<worker-url>/room/<CODE>`.
+   - The WebSocket endpoints are `wss://<worker-url>/room/<CODE>` and `wss://<worker-url>/lobby/ws` (live room browser).
 
 ### How WebSocket authentication works
 
@@ -186,7 +186,7 @@ The browser never sends scores or match results. Only the Durable Object's final
 - [ ] Two devices can join the same room code and see each other's strokes
 - [ ] Signed-in players join with verified tokens (no `bad_token` errors)
 - [ ] A room password rejects a wrong password
-- [ ] `/lobby/rooms` lists a public room while it is open
+- [ ] `/lobby/rooms` lists a public room while it is open, and `/lobby/ws` removes it as soon as it closes
 - [ ] A finished match appears in Supabase
 - [ ] Friend requests update in real time
 - [ ] A friend invitation arrives in real time and its Join button opens the room (needs 0005)

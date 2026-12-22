@@ -21,6 +21,8 @@ function withCors(response: Response): Response {
  *
  * Routes:
  *   GET  /health            - liveness probe
+ *   GET  /lobby/rooms       - the public room directory (one snapshot)
+ *   WS   /lobby/ws          - the same directory, pushed live on every change
  *   GET  /room/:code        - public room summary (no secrets)
  *   WS   /room/:code        - the authoritative room connection
  *
