@@ -59,7 +59,7 @@ export function sanitizeSummary(input: unknown, now = Date.now()): RoomSummary |
 
 export function liveRooms(rooms: Record<string, RoomSummary>, now = Date.now()): RoomSummary[] {
   return Object.values(rooms)
-    .filter((room) => now - room.updatedAt < ROOM_STALE_MS)
+    .filter((room) => room.players > 0 && now - room.updatedAt < ROOM_STALE_MS)
     .sort((a, b) => b.players - a.players || a.code.localeCompare(b.code));
 }
 
