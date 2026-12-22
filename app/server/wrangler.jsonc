@@ -49,6 +49,18 @@
       "vars": {
         "ENVIRONMENT": "production",
         "SUPABASE_URL": "https://iffjfkopavklhjianjkd.supabase.co"
+      },
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "ROOMS",
+            "class_name": "RoomDO"
+          },
+          {
+            "name": "LOBBY",
+            "class_name": "LobbyDO"
+          }
+        ]
       }
     }
   }
