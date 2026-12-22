@@ -12,7 +12,6 @@ import { submitReport } from '../lib/supabase';
 
 const COLORS = ['#F8F2F3', '#E54858', '#F5C66B', '#4FD1A1', '#8FC9FF', '#F0A6FF', '#FF9A76', '#211219'];
 const BRUSHES = [4, 10, 20, 34];
-const REACTIONS = ['❤️', '😂', '😮', '👏', '🔥'];
 
 function roomInvite(code: string): string {
   return `${window.location.origin}${window.location.pathname}#/room/${code}`;
@@ -73,9 +72,8 @@ function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, onRepor
 }
 
 function MessageLine({ message }: { message: ChatMessage }) {
-  if (message.kind === 'system' || message.kind === 'join' || message.kind === 'leave') {
-    return <div className="py-0.5 text-center text-[10px] italic text-muted/80">{message.text}</div>;
-  }
+  if (message.kind === 'join' || message.kind === 'leave') return null;
+  if (message.kind === 'system') return <div className="py-1 text-center text-[10px] text-muted/80">{message.text}</div>;
   if (message.kind === 'correct') {
     return (
       <div className="flex items-center gap-1.5 py-0.5 text-[11px] font-semibold text-success">
@@ -90,9 +88,6 @@ function MessageLine({ message }: { message: ChatMessage }) {
       </div>
     );
   }
-  if (message.kind === 'reaction') {
-    return <div className="py-0.5 text-lg leading-none">{message.text} <span className="align-middle text-[9px] text-muted">{message.name}</span></div>;
-  }
   return (
     <div className="flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
       <span className="shrink-0 font-semibold text-accent/90">{message.name}</span>
@@ -101,12 +96,11 @@ function MessageLine({ message }: { message: ChatMessage }) {
   );
 }
 
-function ChatPanel({ room, myId, onGuess, onChat, onReaction }: {
+function ChatPanel({ room, myId, onGuess, onChat }: {
   room: RoomView;
   myId: string;
   onGuess: (text: string) => void;
   onChat: (text: string) => void;
-  onReaction: (emoji: string) => void;
 }) {
   const [text, setText] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -133,22 +127,12 @@ function ChatPanel({ room, myId, onGuess, onChat, onReaction }: {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> chat</span>
-        <span className="text-[9px] text-muted/60">{'live'}</span>
       </div>
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
         {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? 'Chat with your guessers while you draw.' : 'Be the first to guess!') : 'Say hi to the room.'}</p>}
         {room.messages.slice(-60).map((message) => <MessageLine key={message.id} message={message} />)}
         <div ref={bottomRef} />
       </div>
-      {drawing && (
-        <div className="flex items-center gap-1 border-t border-line/50 px-2 py-1.5">
-          {REACTIONS.map((emoji) => (
-            <button key={emoji} onClick={() => onReaction(emoji)} className="grid h-7 w-7 place-items-center rounded-lg text-sm transition hover:scale-110 hover:bg-white/5" aria-label={`React ${emoji}`}>
-              {emoji}
-            </button>
-          ))}
-        </div>
-      )}
       <form onSubmit={submit} className="flex items-center gap-1.5 border-t border-line/60 p-2">
         <input
           value={text}
@@ -337,7 +321,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
           </Card>
 
           <Card className="flex h-64 flex-col overflow-hidden md:h-80">
-            <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} onReaction={session.reaction} />
+            <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />
           </Card>
         </div>
       </div>
@@ -788,8 +772,6 @@ export function GameRoom({ code }: { code: string }) {
 
 function RoomTopBar({ room, session, onShare }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onShare: () => void }) {
   const { tr } = useApp();
-  const statusTone = session.status === 'open' ? 'success' : session.status === 'reconnecting' || session.status === 'error' ? 'danger' : 'neutral';
-  const statusLabel = session.status === 'open' ? 'Live' : session.status === 'reconnecting' ? 'Reconnecting' : session.status === 'connecting' ? 'Connecting' : 'Offline';
   return (
     <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-3 px-3 sm:px-4">
@@ -803,12 +785,6 @@ function RoomTopBar({ room, session, onShare }: { room: RoomView; session: Retur
               <span className="hidden sm:inline">·</span>
               <span className="hidden items-center gap-0.5 sm:inline-flex"><Icon name="users" size={8} /> {room.players.length}</span>
             </div>
-          </div>
-          <div className="hidden sm:block">
-            <Badge tone={statusTone}>
-              <span className={`h-1.5 w-1.5 rounded-full ${statusTone === 'success' ? 'bg-success' : statusTone === 'danger' ? 'bg-danger' : 'bg-muted'}`} />
-              {statusLabel}
-            </Badge>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
