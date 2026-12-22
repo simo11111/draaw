@@ -263,7 +263,7 @@ export async function signUpWithEmail(email: string, password: string, username:
   }
   const taken = await fetchProfileByUsername(clean);
   if (taken) return { error: 'That username is already taken.' };
-  const emailRedirectTo = `${window.location.origin}/`;
+  const emailRedirectTo = `${window.location.origin}/#/confirm`;
   const { error } = await supabase.auth.signUp({
     email,
     password,
