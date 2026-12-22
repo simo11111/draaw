@@ -117,6 +117,7 @@ export interface LadderRow {
     username: string;
     display_name: string;
     avatar_seed: string;
+    avatar_url?: string | null;
     level: number;
     xp: number;
     country: string | null;
@@ -133,7 +134,7 @@ export async function fetchLeaderboard(
   if (options.userIds && options.userIds.length === 0) return [];
   let query = supabase
     .from('rankings')
-    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,level,xp,country)')
+    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,avatar_url,level,xp,country)')
     .eq('period', period)
     .order('points', { ascending: false })
     .order('wins', { ascending: false })
