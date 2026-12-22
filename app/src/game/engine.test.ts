@@ -189,3 +189,51 @@ describe('authoritative game flow', () => {
     expect(restored.snapshot(drawer).word).toBe(word);
   });
 });
+
+describe('fair drawing rotation', () => {
+  it('gives every player exactly one turn per round', () => {
+    const engine = makeEngine({ rounds: 2 });
+    let now = Date.now();
+    engine.startGame('a', now);
+    const seen: string[][] = [[], []];
+    let guard = 0;
+    while (engine.phase !== 'gameEnd' && guard < 40) {
+      if (engine.phase === 'choosing' && engine.drawerId) {
+        const turned = seen[engine.round - 1];
+        if (turned && !turned.includes(engine.drawerId)) turned.push(engine.drawerId);
+        engine.chooseWord(engine.drawerId, engine.wordChoices[0], now);
+      } else if (engine.phase === 'drawing') {
+        for (const id of ['a', 'b', 'c']) if (id !== engine.drawerId) engine.guess(id, engine.word, now);
+      }
+      now += 7000;
+      engine.tick(now);
+      guard++;
+    }
+    expect(engine.phase).toBe('gameEnd');
+    expect(seen[0]).toHaveLength(3);
+    expect(new Set(seen[0]).size).toBe(3);
+    expect(seen[1]).toHaveLength(3);
+    expect(new Set(seen[1]).size).toBe(3);
+  });
+
+  it('emits an explicit canvas reset when a turn starts and a word is chosen', () => {
+    const engine = makeEngine();
+    const now = Date.now();
+    const isReset = (event: { type: string; event?: { op?: string } }) => event.type === 'stroke' && event.event?.op === 'reset';
+    expect(engine.startGame('a', now).some(isReset)).toBe(true);
+    const drawer = engine.drawerId as string;
+    expect(engine.chooseWord(drawer, engine.wordChoices[0], now + 1000).some(isReset)).toBe(true);
+  });
+
+  it('keeps the drawing when the drawer disconnects and comes back', () => {
+    const engine = makeEngine();
+    const { drawer } = startTurn(engine);
+    const stroke = { id: 'stroke_abc123', tool: 'pen' as const, color: '#E54858', width: 8, point: [0.2, 0.2] as [number, number] };
+    engine.beginStroke(drawer, stroke);
+    engine.addStrokePoints(drawer, 'stroke_abc123', [0.3, 0.3]);
+    engine.removePlayer(drawer);
+    engine.addPlayer(drawer, 'Alice', 'fox');
+    expect(engine.strokes).toHaveLength(1);
+    expect(engine.snapshot(drawer).strokes).toHaveLength(1);
+  });
+});

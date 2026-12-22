@@ -17,7 +17,9 @@ export interface JoinError {
 function applyStroke(strokes: Stroke[], event: StrokeEvent): Stroke[] {
   switch (event.op) {
     case 'start':
-      return [...strokes, event.stroke];
+      // A repeated start (reconnect replay, duplicated event) must not
+      // create a second copy of the same stroke.
+      return strokes.some((stroke) => stroke.id === event.stroke.id) ? strokes : [...strokes, event.stroke];
     case 'points':
       return strokes.map((stroke) =>
         stroke.id === event.strokeId ? { ...stroke, points: [...stroke.points, ...event.points] } : stroke,

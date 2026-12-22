@@ -96,8 +96,15 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(rect.width));
       const h = Math.max(1, Math.round(rect.height));
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      const bitmapW = Math.round(w * dpr);
+      const bitmapH = Math.round(h * dpr);
+      // Assigning canvas.width/height clears the bitmap, so do it only when
+      // the size really changed. A ResizeObserver can fire with the same
+      // size (mobile address bar, keyboard, orientation) and used to wipe
+      // the drawing while the strokes state stayed intact.
+      if (canvas.width === bitmapW && canvas.height === bitmapH && canvas.style.width === `${w}px`) return;
+      canvas.width = bitmapW;
+      canvas.height = bitmapH;
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       const ctx = canvas.getContext('2d');
@@ -144,10 +151,9 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
     };
   }, [strokes, size]);
 
-  const toNormalized = useCallback((event: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height)));
+  const normalize = useCallback((clientX: number, clientY: number, rect: DOMRect): [number, number] => {
+    const x = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const y = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
     return [Number(x.toFixed(4)), Number(y.toFixed(4))];
   }, []);
 
@@ -165,7 +171,7 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
     if (!canDraw || drawingRef.current) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const point = toNormalized(event);
+    const point = normalize(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
     const id = makeStrokeId();
     drawingRef.current = { id, pending: [], lastSent: performance.now(), total: 1 };
     onBegin({ id, tool, color, width, point });
@@ -175,9 +181,15 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const drawing = drawingRef.current;
     if (!drawing) return;
-    const point = toNormalized(event);
-    drawing.pending.push(point[0], point[1]);
-    drawing.total++;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const native = event.nativeEvent;
+    const coalesced = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : [];
+    const samples = coalesced.length ? coalesced : [native];
+    for (const sample of samples) {
+      const point = normalize(sample.clientX, sample.clientY, rect);
+      drawing.pending.push(point[0], point[1]);
+      drawing.total++;
+    }
     flush();
     event.preventDefault();
   };
@@ -203,6 +215,7 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
         onPointerMove={onPointerMove}
         onPointerUp={finish}
         onPointerCancel={finish}
+        onLostPointerCapture={finish}
         onPointerLeave={(event) => {
           if (drawingRef.current && event.buttons === 0) finish(event);
         }}

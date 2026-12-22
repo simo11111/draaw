@@ -2129,3 +2129,23 @@
 05:15:29 done  execute: Error: Invalid arguments for tool "craft-anything_core_handoff_write": - text: Missing key Expected input: { text: string } Arguments provided: { "note": "State: MIMO DRAW in app/ is connected to
 05:15:36 start execute
 05:15:36 done  execute: {"result":{"revision":14}}
+05:15:47 said  MIMO DRAW is now pointing at your Supabase project, and I checked every table, column and lookup the website and the Cloudflare room server use against the live database. The production build passes, all 34 automated tests pass, and 36 live database checks pass; four live checks still fail, all because three existing database updates have not been run in your Supabase project yet (they fix match history, add the server-side match-saving function, and close a friend-request loophole). Nothing was deployed and no data was changed. I could not test signing in, profile creation, avatar upload, friends or settings because email confirmation is on and there is no confirmed test account, and I had no server-only key to exercise match saving; the live check now accepts both whenever you can provide them. Next step: run the three database updates in Supabase and give me a confirmed test account, and I will finish the live verification.
+05:15:47 note  The builder's turn ended (3455246 tokens in, 39382 out)
+05:15:47 stage Checking the build against the original…
+05:15:47 stage Checking the build (1 of 1): web-visual…
+05:15:47 note  Preview at http://127.0.0.1:57753/
+05:15:47 start web site open
+05:15:50 done  web site open (3 s)
+05:15:50 start web site capture
+05:15:54 done  web site capture (4 s)
+05:15:54 start web pixels compare
+05:15:54 done  web pixels compare
+05:15:54 start web pixels compare
+05:15:54 done  web pixels compare
+05:15:54 start web pixels compare
+05:15:54 done  web pixels compare
+05:15:54 done  Check web-visual: 1440 px: 99% alike (layout 100%, detail 97%; page height 1021 vs 1021 px); 768 px: 98% alike (layout 99%, detail 97%; page height 900 vs 900 px); 390 px: 89% alike (layout 98%, detail 81%; page height 1065 vs 1064 px); text 100% alike; structure 71% alike
+05:15:54 note  Preview at http://127.0.0.1:57753/
+05:15:54 stage Ready: about 95% like the original, 3 of 3 claims hold. 2 questions about the original are still open.
+05:15:54 stage What a build made of plain files can't carry over, from the capture of 1 page(s): - Seen: no forms, sign-ins, payments or bookings. - Not seen: sign-ins, payments, bookings. The capture looked at 1 page(s) in one state, without using them, so that isn't proof the site has none. - Pictures: none seen in the captured pages.
+05:15:54 stage Ready: about 95% like the original, 3 of 3 claims hold. 2 questions about the original are still open.

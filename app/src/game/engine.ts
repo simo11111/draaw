@@ -281,14 +281,17 @@ export class RoomEngine {
   private startTurn(now: number): EngineEvent[] {
     const pool = this.drawPool();
     if (!pool.length) return this.endGame();
-    this.turnOrder = this.turnOrder.filter((id) => this.players.get(id)?.connected && !this.players.get(id)?.isBot);
+    // The round's turn list stays fixed while it runs: filtering it by who is
+    // connected used to shift the indices and could skip one player while
+    // giving another two turns. Disconnected players are stepped over below.
     if (!this.turnOrder.length) this.turnOrder = pool.map((p) => p.id);
     if (this.turnIndex < 0 || this.turnIndex >= this.turnOrder.length) this.turnIndex = 0;
-    const drawerId = this.turnOrder[this.turnIndex];
-    if (!this.players.get(drawerId)) {
-      this.turnIndex++;
-      return this.startTurn(now);
+    let guard = 0;
+    while (guard++ < this.turnOrder.length && !this.players.get(this.turnOrder[this.turnIndex])?.connected) {
+      this.turnIndex = (this.turnIndex + 1) % this.turnOrder.length;
     }
+    const drawerId = this.turnOrder[this.turnIndex];
+    if (!this.players.get(drawerId)?.connected) return this.endGame();
     this.drawerId = drawerId;
     this.drawerDisconnectedAt = null;
     this.strokes = [];
@@ -306,7 +309,9 @@ export class RoomEngine {
     this.deadline = now + 12_000;
     const drawer = this.players.get(drawerId);
     this.system(`Round ${this.round} of ${this.settings.rounds} - ${drawer?.name ?? 'Someone'} is drawing`, 'system');
-    return this.state();
+    // Every client clears its canvas on an explicit reset, never as a side
+    // effect of an unrelated state update.
+    return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }, ...this.state()];
   }
 
   private pickWordChoices(): string[] {
@@ -339,7 +344,7 @@ export class RoomEngine {
     this.timeLeft = this.settings.roundSeconds;
     this.deadline = now + this.settings.roundSeconds * 1000;
     this.roundStartedAt = now;
-    return this.state();
+    return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }, ...this.state()];
   }
 
   private timeRatio(now: number): number {
@@ -459,7 +464,10 @@ export class RoomEngine {
         this.turnIndex = 0;
         this.round++;
         const previousDrawer = this.drawerId;
-        this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
+        // Shuffle the whole roster, not just who is online right now: a
+        // player who reconnects mid-round keeps their place in the order.
+        const roster = [...this.players.values()].filter((p) => !p.isBot).map((p) => p.id);
+        this.turnOrder = shuffle(roster, this.rng);
         if (this.turnOrder.length > 1 && this.turnOrder[0] === previousDrawer) {
           const nextFirst = this.turnOrder.findIndex((id) => id !== previousDrawer);
           if (nextFirst > 0) this.turnOrder = [...this.turnOrder.slice(nextFirst), ...this.turnOrder.slice(0, nextFirst)];
@@ -500,14 +508,14 @@ export class RoomEngine {
       p.correctGuesses = 0;
       p.drawerPoints = 0;
     }
-    return this.state();
+    return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }, ...this.state()];
   }
 
   tick(now = Date.now()): EngineEvent[] {
     if (this.phase === 'choosing') {
       if (this.drawerId && this.drawerDisconnectedAt && now - this.drawerDisconnectedAt > 20_000) {
         this.drawerDisconnectedAt = null;
-        return this.startTurn(now);
+        return this.nextTurn(now);
       }
       if (this.drawerId && !this.players.get(this.drawerId)?.connected && !this.drawerDisconnectedAt) {
         this.drawerDisconnectedAt = now;

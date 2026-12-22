@@ -10,7 +10,13 @@ import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomView, WordCategory } from '../game/types';
 import { submitReport } from '../lib/supabase';
 
-const COLORS = ['#F8F2F3', '#E54858', '#F5C66B', '#4FD1A1', '#8FC9FF', '#F0A6FF', '#FF9A76', '#211219'];
+const COLORS = [
+  '#000000', '#211219', '#404040', '#808080', '#C0C0C0', '#FFFFFF',
+  '#7A1020', '#A3162D', '#E54858', '#FF6B6B', '#FF9A76', '#FFB347',
+  '#F5C66B', '#FFE066', '#B8E986', '#4FD1A1', '#2BB673', '#0E8A6A',
+  '#8FC9FF', '#4A90D9', '#2B5FD9', '#8B5CF6', '#B366FF', '#F0A6FF',
+  '#FF66C4', '#A0522D', '#D2A679', '#FFD1DC',
+];
 const BRUSHES = [4, 10, 20, 34];
 
 function roomInvite(code: string): string {
@@ -390,6 +396,19 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
             aria-label={`Colour ${swatch}`}
           />
         ))}
+        <label
+          className="relative grid h-6 w-6 cursor-pointer place-items-center overflow-hidden rounded-full border border-white/20 sm:h-7 sm:w-7"
+          style={{ background: color }}
+          aria-label="Custom colour"
+          title="Custom colour"
+        >
+          <input
+            type="color"
+            value={color}
+            onChange={(event) => { setColor(event.target.value); setTool('pen'); }}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
       </div>
       <div className="mx-1 h-6 w-px bg-line" />
       <div className="flex items-center gap-1">
@@ -775,7 +794,11 @@ export function GameRoom({ code }: { code: string }) {
 }
 
 function RoomTopBar({ room, onShare }: { room: RoomView; onShare: () => void }) {
-  const { tr } = useApp();
+  const { tr, toast } = useApp();
+  const copyCode = async () => {
+    if (await copyText(room.code)) toast('Room code copied', 'success');
+    else toast('Could not copy the code', 'error');
+  };
   return (
     <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-3 px-3 sm:px-4">
@@ -785,7 +808,7 @@ function RoomTopBar({ room, onShare }: { room: RoomView; onShare: () => void }) 
           <div className="min-w-0">
             <div className="hidden truncate text-xs font-semibold text-cream sm:block">{room.settings.name}</div>
             <div className="flex items-center gap-1 text-[9px] text-muted">
-              <span className="font-mono tracking-widest">{room.code}</span>
+              <button onClick={copyCode} className="font-mono tracking-widest transition hover:text-cream" title="Copy room code" aria-label="Copy room code">{room.code} ⧉</button>
               <span className="hidden sm:inline">·</span>
               <span className="hidden items-center gap-0.5 sm:inline-flex"><Icon name="users" size={8} /> {room.players.length}</span>
             </div>
