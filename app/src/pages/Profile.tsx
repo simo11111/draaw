@@ -18,7 +18,7 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
     id: cloud.id,
     username: cloud.username,
     displayName: cloud.display_name,
-    avatar: cloud.avatar_seed || base.avatar,
+    avatar: cloud.avatar_url || cloud.avatar_seed || base.avatar,
     avatarUrl: cloud.avatar_url ?? undefined,
     avatarFrame: FRAMES.includes(cloud.avatar_frame as PlayerProfile['avatarFrame'])
       ? (cloud.avatar_frame as PlayerProfile['avatarFrame'])
