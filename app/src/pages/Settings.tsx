@@ -276,7 +276,7 @@ export function Settings() {
             </div>
             <div className="rounded-xl border border-line/60 bg-ink-2/40 p-3 text-[11px] leading-relaxed text-muted">
               <Icon name="shield" size={12} className="me-1 inline text-success" />
-              Scores, XP and rankings can only be changed by the authoritative game server - never from the browser. Real authorization is enforced by Supabase row-level security once connected.
+              Scores, XP and rankings can only be changed by the authoritative game server - never from the browser. Access controls protect player data and game results.
             </div>
           </SectionCard>
 
