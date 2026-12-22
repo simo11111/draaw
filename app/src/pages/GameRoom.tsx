@@ -72,7 +72,7 @@ function PlayerRow({ player, drawerId, hostId, guessed, onKick, canKick, onRepor
 }
 
 function MessageLine({ message }: { message: ChatMessage }) {
-  if (message.kind === 'join' || message.kind === 'leave') return null;
+  if (message.kind === 'join' || message.kind === 'leave' || message.kind === 'reaction') return null;
   if (message.kind === 'system') return <div className="py-1 text-center text-[10px] text-muted/80">{message.text}</div>;
   if (message.kind === 'correct') {
     return (
@@ -224,6 +224,10 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
   const [categories, setCategories] = useState<WordCategory[]>(room.settings.categories);
   const invite = roomInvite(room.code);
 
+  const copyRoomCode = async () => {
+    if (room && await copyText(room.code)) toast('Room code copied', 'success');
+  };
+
   const share = async () => {
     if (navigator.share) {
       try {
@@ -268,7 +272,7 @@ function RoomLobby({ room, session }: { room: RoomView; session: ReturnType<type
           <div className="relative flex h-36 items-center justify-between overflow-hidden border-b border-line bg-[radial-gradient(130%_130%_at_0%_0%,rgba(163,22,45,0.45),rgba(25,13,18,0.3))] px-6">
             <div className="relative z-10">
               <div className="text-[10px] uppercase tracking-[0.24em] text-muted">Room code</div>
-              <div className="mt-1 font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</div>
+              <div className="mt-1 flex items-center gap-2"><span className="font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</span><button type="button" onClick={() => void copyRoomCode()} className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-ink-2 text-muted hover:border-accent/50 hover:text-cream" aria-label="Copy room ID" title="Copy room ID"><Icon name="copy" size={15} /></button></div>
               <button onClick={share} className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:underline"><Icon name="link" size={11} /> copy invite link</button>
             </div>
             <RoomDoodle variant={room.code.charCodeAt(0) % 4} className="relative z-10 h-24 w-28 opacity-90" />
