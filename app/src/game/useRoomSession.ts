@@ -98,6 +98,7 @@ export function useRoomSession(code: string): RoomSession {
   const [mode, setMode] = useState<'practice' | 'online'>('online');
   const [status, setStatus] = useState<SessionStatus>(isRealtimeConfigured ? 'connecting' : 'error');
   const [room, setRoomState] = useState<RoomView | null>(null);
+  const roomRef = useRef<RoomView | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [serverPlayerId, setServerPlayerId] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<JoinError | null>(null);
@@ -106,7 +107,7 @@ export function useRoomSession(code: string): RoomSession {
   const recordedRef = useRef(false);
   const autoStartedRef = useRef(false);
 
-  const commitRoom = useCallback((next: RoomView) => setRoomState(next), []);
+  const commitRoom = useCallback((next: RoomView) => { roomRef.current = next; setRoomState(next); }, []);
 
   const applyPracticeEvents = useCallback((events: EngineEvent[]) => {
     const practice = practiceRef.current;
@@ -160,13 +161,22 @@ export function useRoomSession(code: string): RoomSession {
       case 'welcome':
         setJoinError(null);
         commitRoom(message.room);
-        setStrokes(message.room.strokes);
+        setStrokes(message.room.strokes ?? []);
         break;
       case 'state':
-        setRoomState((prev) =>
-          prev ? { ...message.room, messages: mergeMessages(prev.messages, message.room.messages) } : message.room,
-        );
-        setStrokes(message.room.strokes ?? []);
+        {
+          const previous = roomRef.current;
+          const next = previous
+            ? { ...message.room, messages: mergeMessages(previous.messages, message.room.messages) }
+            : message.room;
+          const newTurn = Boolean(previous && (previous.round !== next.round || previous.drawerId !== next.drawerId));
+          roomRef.current = next;
+          setRoomState(next);
+          // Room snapshots intentionally omit the large stroke payload. Keep the
+          // live canvas on ordinary timer/chat/guess updates, and clear only at a turn boundary.
+          if (newTurn || next.phase === 'lobby' || next.phase === 'gameEnd') setStrokes([]);
+        }
+
         break;
       case 'stroke':
         setStrokes((prev) => applyStroke(prev, message.event));
