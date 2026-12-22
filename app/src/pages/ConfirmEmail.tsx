@@ -41,7 +41,7 @@ export function ConfirmEmail() {
     <PageShell className="max-w-xl">
       <Card className="p-7 text-center">
         <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-ink-2 text-accent">
-          <Icon name={state === 'checking' ? 'loader' : state === 'success' ? 'check' : 'alert'} size={24} />
+          <Icon name={state === 'checking' ? 'clock' : state === 'success' ? 'check' : 'alert'} size={24} />
         </div>
         <h1 className="font-display text-xl font-bold">
           {state === 'checking' ? 'Confirming your email' : state === 'success' ? 'Email confirmed' : 'Confirmation failed'}
