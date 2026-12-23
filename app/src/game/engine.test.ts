@@ -70,6 +70,34 @@ describe('room membership', () => {
     expect(engine.turnOrder).not.toContain('bot');
   });
 
+  it('keeps a kicked player out until the host allows them back', () => {
+    const engine = makeEngine();
+    engine.kick('a', 'b');
+    expect(engine.players.has('b')).toBe(false);
+    expect(engine.isKicked('b')).toBe(true);
+    expect(engine.snapshot('a').kickedPlayers).toEqual([{ id: 'b', name: 'Bob' }]);
+    // Only the host sees the removed list.
+    expect(engine.snapshot('c').kickedPlayers).toBeUndefined();
+
+    expect(engine.addPlayer('b', 'Bob', 'owl')).toHaveLength(0);
+    expect(engine.players.has('b')).toBe(false);
+
+    // A non-host cannot undo it; the host can, from the lobby.
+    expect(engine.unkick('c', 'b')).toHaveLength(0);
+    expect(engine.unkick('a', 'b').length).toBeGreaterThan(0);
+    expect(engine.isKicked('b')).toBe(false);
+    expect(engine.addPlayer('b', 'Bob', 'owl').length).toBeGreaterThan(0);
+    expect(engine.players.has('b')).toBe(true);
+  });
+
+  it('persists the kicked list with the room', () => {
+    const engine = makeEngine();
+    engine.kick('a', 'b');
+    const restored = RoomEngine.deserialize(engine.serialize());
+    expect(restored.isKicked('b')).toBe(true);
+    expect(restored.addPlayer('b', 'Bob', 'owl')).toHaveLength(0);
+  });
+
   it('reconnects a player without losing their score', () => {
     const engine = makeEngine();
     const { drawer, word } = startTurn(engine);
@@ -120,7 +148,7 @@ describe('authoritative game flow', () => {
     expect(scored).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1]);
   });
 
-  it('skips a drawer who does not choose a word in time', () => {
+  it('skips a drawer who does not choose a word in time, silently', () => {
     const engine = makeEngine();
     const now = Date.now();
     engine.startGame('a', now);
@@ -129,6 +157,49 @@ describe('authoritative game flow', () => {
     expect(engine.phase).toBe('choosing');
     expect(engine.drawerId).not.toBe(firstDrawer);
     expect(engine.word).toBe('');
+    // The skipped choice is shown on the canvas, never written to chat.
+    expect(engine.messages.some((message) => /did not choose|is drawing/i.test(message.text))).toBe(false);
+  });
+
+  it('auto-picks a word after a full cycle of missed choices', () => {
+    const engine = makeEngine();
+    const now = Date.now();
+    engine.startGame('a', now);
+    let at = now;
+    for (let index = 0; index < 3; index++) {
+      at += 13_000;
+      engine.tick(at);
+    }
+    // Three connected players timed out once each: the server picks instead.
+    expect(engine.phase).toBe('drawing');
+    expect(engine.word).toBeTruthy();
+    expect(engine.wordChoices).toContain(engine.word);
+  });
+
+  it('offers the drawer exactly two words and nobody else any choice', () => {
+    const engine = makeEngine();
+    const now = Date.now();
+    engine.startGame('a', now);
+    const drawer = engine.drawerId as string;
+    const guesser = ['a', 'b', 'c'].find((id) => id !== drawer) as string;
+    expect(engine.wordChoices).toHaveLength(2);
+    expect(engine.snapshot(drawer).wordChoices).toHaveLength(2);
+    expect(engine.snapshot(guesser).wordChoices).toBeUndefined();
+  });
+
+  it('hides the word in the recap and the chat when nobody guessed it', () => {
+    const engine = makeEngine({ roundSeconds: 30 });
+    const now = Date.now();
+    engine.startGame('a', now);
+    const drawer = engine.drawerId as string;
+    const word = engine.wordChoices[0];
+    engine.chooseWord(drawer, word, now + 500);
+    engine.tick(now + 31_000);
+    expect(engine.phase).toBe('roundEnd');
+    expect(engine.lastRound?.word).toBe('');
+    expect(engine.lastRound?.guesses).toHaveLength(0);
+    expect(engine.messages.some((message) => message.text.includes(word))).toBe(false);
+    expect(engine.messages.some((message) => message.text.includes('Nobody guessed'))).toBe(true);
   });
 
   it('lets the drawer skip a turn with a system message and no drawer bonus', () => {
@@ -265,6 +336,33 @@ describe('authoritative game flow', () => {
     expect(restored.phase).toBe(engine.phase);
     expect(restored.players.size).toBe(3);
     expect(restored.snapshot(drawer).word).toBe(word);
+  });
+});
+
+describe('room settings', () => {
+  it('applies one validated snapshot for every field', () => {
+    const engine = makeEngine();
+    expect(engine.setSettings('b', { pointsGoal: 500 })).toHaveLength(0);
+    engine.setSettings('a', { pointsGoal: 500, roundSeconds: 45, maxPlayers: 6, language: 'fr', password: 'secret42', categories: ['food'] });
+    expect(engine.settings).toMatchObject({ pointsGoal: 500, roundSeconds: 45, maxPlayers: 6, language: 'fr', password: 'secret42', categories: ['food'] });
+    const view = engine.snapshot('a');
+    expect(view.settings.pointsGoal).toBe(500);
+    expect(view.settings.roundSeconds).toBe(45);
+    expect(view.hasPassword).toBe(true);
+    // The password never leaves the server.
+    expect(JSON.stringify(view)).not.toContain('secret42');
+
+    engine.setSettings('a', { password: '' });
+    expect(engine.settings.password).toBeUndefined();
+    expect(engine.snapshot('a').hasPassword).toBe(false);
+  });
+
+  it('clamps out-of-range values and never drops below the current players', () => {
+    const engine = makeEngine();
+    engine.setSettings('a', { maxPlayers: 1, roundSeconds: 5, pointsGoal: 99_999 });
+    expect(engine.settings.maxPlayers).toBe(3);
+    expect(engine.settings.roundSeconds).toBe(30);
+    expect(engine.settings.pointsGoal).toBe(5000);
   });
 });
 

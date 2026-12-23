@@ -3,7 +3,7 @@
  * Every effect is a short Web Audio envelope, so the whole soundscape costs
  * nothing to download and obeys the player's sound setting and group volumes.
  */
-export type SoundGroup = 'game' | 'social' | 'tools';
+export type SoundGroup = 'game' | 'social' | 'tools' | 'ambient';
 
 export type SoundName =
   | 'join'
@@ -27,6 +27,7 @@ export const SOUND_GROUPS: { id: SoundGroup; label: string; description: string 
   { id: 'game', label: 'Game feedback', description: 'Guesses, hints, round starts and results' },
   { id: 'social', label: 'Social', description: 'Players joining, invites and chat' },
   { id: 'tools', label: 'Drawing tools', description: 'Fill bucket, undo and clear' },
+  { id: 'ambient', label: 'Ambient', description: 'The soft background pad in rooms and the lobby' },
 ];
 
 export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
@@ -50,7 +51,7 @@ export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
 
 export type SoundVolumes = Record<SoundGroup, number>;
 
-export const DEFAULT_SOUND_VOLUMES: SoundVolumes = { game: 0.8, social: 0.6, tools: 0.5 };
+export const DEFAULT_SOUND_VOLUMES: SoundVolumes = { game: 0.8, social: 0.6, tools: 0.5, ambient: 0.35 };
 
 /** Clamped group volume for one effect (0 when the group is muted). */
 export function volumeForSound(name: SoundName, volumes: SoundVolumes = DEFAULT_SOUND_VOLUMES): number {
@@ -79,13 +80,19 @@ export function unlockAudio(): void {
   try {
     const ac = audioContext();
     if (!ac) return;
-    if (ac.state === 'suspended') void ac.resume();
+    const resumed = ac.state === 'suspended' ? ac.resume() : Promise.resolve();
     // One silent sample is enough to satisfy iOS Safari.
     const buffer = ac.createBuffer(1, 1, 22_050);
     const source = ac.createBufferSource();
     source.buffer = buffer;
     source.connect(ac.destination);
     source.start(0);
+    // A page that asked for ambient before the first tap can start it now.
+    if (ambientRequest) {
+      void resumed.then(() => {
+        if (ambientRequest) ensureAmbient(ac, ambientRequest.volume);
+      }).catch(() => {});
+    }
   } catch {
     /* audio is a nice-to-have; never break the game for it */
   }
@@ -170,4 +177,106 @@ export function playSound(name: SoundName, enabled = true, volumes: SoundVolumes
   } catch {
     /* audio is a nice-to-have; never break the game for it */
   }
+}
+
+// ---------------------------------------------------------------- ambient pad
+
+interface AmbientNode {
+  gain: GainNode;
+  stop: () => void;
+}
+
+let ambient: AmbientNode | null = null;
+/** What the current page wants to hear; kept so the first tap can start it. */
+let ambientRequest: { volume: number } | null = null;
+
+/**
+ * A very quiet three-voice pad with a slow filter sweep. No audio file, so it
+ * loops forever without a seam and costs nothing to download.
+ */
+function buildAmbient(ac: AudioContext, volume: number): AmbientNode {
+  const master = ac.createGain();
+  master.gain.setValueAtTime(0.0001, ac.currentTime);
+  master.connect(ac.destination);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 520;
+  filter.Q.value = 0.6;
+  filter.connect(master);
+  const oscillators: OscillatorNode[] = [];
+  const voices: { freq: number; type: OscillatorType; level: number; detune: number }[] = [
+    { freq: 110, type: 'sine', level: 0.5, detune: -4 },
+    { freq: 164.81, type: 'sine', level: 0.3, detune: 3 },
+    { freq: 220, type: 'triangle', level: 0.1, detune: 0 },
+  ];
+  for (const voice of voices) {
+    const osc = ac.createOscillator();
+    const amp = ac.createGain();
+    osc.type = voice.type;
+    osc.frequency.value = voice.freq;
+    osc.detune.value = voice.detune;
+    amp.gain.value = voice.level;
+    osc.connect(amp).connect(filter);
+    osc.start();
+    oscillators.push(osc);
+  }
+  const lfo = ac.createOscillator();
+  lfo.frequency.value = 0.07;
+  const lfoGain = ac.createGain();
+  lfoGain.gain.value = 160;
+  lfo.connect(lfoGain).connect(filter.frequency);
+  lfo.start();
+  master.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.03 * volume), ac.currentTime + 2);
+
+  return {
+    gain: master,
+    stop: () => {
+      try {
+        const now = ac.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+        for (const osc of oscillators) osc.stop(now + 1);
+        lfo.stop(now + 1);
+      } catch {
+        /* already stopped */
+      }
+    },
+  };
+}
+
+function ensureAmbient(ac: AudioContext, volume: number): void {
+  if (volume <= 0) {
+    stopAmbient();
+    return;
+  }
+  if (!ambient) {
+    ambient = buildAmbient(ac, volume);
+    return;
+  }
+  ambient.gain.gain.setTargetAtTime(Math.max(0.0001, 0.03 * volume), ac.currentTime, 0.5);
+}
+
+/**
+ * Starts or retunes the looping ambient sound (room and lobby). It respects
+ * the master mute and the ambient volume group, and only sounds after the
+ * first tap: `unlockAudio` starts the pending pad once the browser allows it.
+ */
+export function setAmbient(enabled: boolean, volumes: SoundVolumes = DEFAULT_SOUND_VOLUMES): void {
+  const volume = Math.max(0, Math.min(1, volumes.ambient ?? 0));
+  if (!enabled || volume <= 0) {
+    stopAmbient();
+    return;
+  }
+  const ac = audioContext();
+  if (!ac) return;
+  ambientRequest = { volume };
+  if (ac.state === 'running') ensureAmbient(ac, volume);
+}
+
+/** Fades the ambient pad out and forgets it (called when leaving a page). */
+export function stopAmbient(): void {
+  ambientRequest = null;
+  ambient?.stop();
+  ambient = null;
 }

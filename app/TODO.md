@@ -54,6 +54,17 @@
 - [x] Live indicators: connection badges, online dots, drawing-now pulse, live counts, animated chat/invites/scores.
 - [x] TypeScript, 71 tests and the production build pass; the expired-session and drawer-chat flows were checked in a real browser.
 
+## Done in the room polish round (2026-12-23)
+
+- [x] Kicked players stay out of the room (persisted kicked list, close reason 4003, clear message, host "Allow back" in the lobby).
+- [x] The drawer gets two word choices instead of three.
+- [x] No word reveal in the recap or chat when nobody guessed.
+- [x] One source of truth for room settings (engine snapshot) with maximum players and password set/clear in the lobby form.
+- [x] Quiet chat: no "is drawing" / "did not choose a word" lines; the canvas shows the status and the server auto-picks after a full cycle.
+- [x] Ambient looping pad in rooms and the lobby, with a dedicated volume group, mute/music respect, stop on leave and first-tap unlock.
+- [x] Grapheme-safe text truncation, bidi/control stripping and `<bdi>` chat rendering for mixed Arabic/Latin/emoji lines.
+- [x] TypeScript, 84 tests and the production build pass; two isolated browser contexts verified kick/rejoin, settings, two choices, quiet chat, no reveal and the 390 px room.
+
 ## Still blocked on credentials
 
 - [ ] Apply `0005_room_invites.sql` and `0006_editable_username.sql` to the live Supabase project. No management credential (service-role key, database password or CLI login) is available in this session; the publishable key cannot run DDL.

@@ -144,13 +144,23 @@ Last updated: 2026-12-23
 - **Live feel**: connection badge (Live / Reconnecting / Offline / Practice) in the room bar, lobby and Friends page; online dots on friends and room players; pulsing "drawing now" marker; live player counts; animated chat messages, invites, player cards and score changes.
 - **Blocked on the owner's access**: no Supabase management credential exists in this session (only the publishable key), so migrations `0005` and `0006` could not be applied and the two-account tests could not be run. Nothing was deployed.
 
+## Phase 15 - Room polish round (2026-12-23)
+
+- **Kicked players stay out**: the authoritative `RoomEngine` keeps a kicked list (persisted with the room; the Durable Object and the local dev server both enforce it). A removed player's socket is closed with reason `4003`, a rejoin is refused with "You were removed from this room" instead of a silent reconnect, and the host can undo it from the room lobby ("Allow back").
+- **Two word choices**: the drawer receives exactly two words (engine, snapshot, practice fallback, UI and tests).
+- **No word reveal**: when nobody guessed, the round recap and the chat never show the word. The chat says "Nobody guessed the word this time" and the recap says "Nobody guessed it".
+- **Settings apply everywhere**: `setSettings` is the single validator (points goal, turn time, max players never below the people present, language, categories, password set/clear). The lobby form follows the room snapshot, adds maximum players and password fields, and only reports "Room settings updated" once the authoritative snapshot changed. Header, footer and the lobby directory card all read that snapshot.
+- **Quiet chat**: "X is drawing" and "X did not choose a word in time" are gone from chat; the status stays on the canvas. After one full cycle of missed choices the server auto-picks a word, so the room never loops on "choosing" forever.
+- **Ambient sound**: a synthesized looping pad (no audio files) in rooms and the lobby, following the master mute, the music toggle and a new Ambient volume group; it stops on leaving and starts after the first tap.
+- **Garbled chat lines**: player text is cleaned and truncated at grapheme boundaries (never through an emoji or surrogate pair), bidi overrides and control characters are stripped, and chat names/text are bidi-isolated (`<bdi>`), so Arabic, Latin and emoji in one line keep their order.
+
 ## Verification summary
 
 | Check | Result |
 | --- | --- |
 | TypeScript (frontend + server) | Pass |
 | Production build | Pass |
-| Test suite total (`npm test`) | 71/71 in 11 files |
+| Test suite total (`npm test`) | 84/84 in 12 files |
 | Engine unit tests (including fill validation, persistence, order scoring, word-choice timeout and skip) | 21/21 |
 | WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match, skip, drawer chat guard, live lobby directory, empty-room cleanup) | 8/8 |
 | Room state / canvas clearing rules | 6/6 |
@@ -172,6 +182,12 @@ Last updated: 2026-12-23
 | Browser check: drawer chat | Pass - chat-only field, secret word masked as bullets |
 | Browser check: mobile room at 390 px | Pass - no sideways scroll with drawing toolbar |
 | Browser check: sound groups and username edit | Pass - sliders update the stored setting; username change updates the profile |
+| Browser check: kick / stay out / allow back / password rejoin (two isolated contexts) | Pass - removed screen, reload still out, host undo, password prompt, rejoin |
+| Browser check: settings change (points, turn time, max players, language, password) | Pass - both clients and the room header/footer show the new values |
+| Browser check: two word choices, quiet chat, auto-pick after a full cycle, no word reveal | Pass - no "is drawing"/"did not choose" chat lines; recap and chat hide the unguessed word |
+| Browser check: emoji + Arabic + Latin chat round-trip | Pass - line intact on both clients |
+| Browser check: room at 390 px | Pass - no sideways scroll (390 = 390) |
+| Ambient audio | Code path only - a headless browser cannot be listened to |
 | Cross-device play over the internet | Not run in this session |
 
 ## Known limits

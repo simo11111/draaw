@@ -64,6 +64,7 @@ export interface RoomSession {
   chat: (text: string) => void;
   reaction: (emoji: string) => void;
   kick: (playerId: string) => void;
+  unkick: (playerId: string) => void;
   updateRoomSettings: (patch: Partial<RoomSettings>) => void;
   beginStroke: (stroke: StrokeStart) => void;
   addPoints: (strokeId: string, points: number[]) => void;
@@ -167,7 +168,8 @@ export function useRoomSession(code: string): RoomSession {
         );
         break;
       case 'error':
-        toast(message.message, 'error');
+        // A kicked player gets a full explanation on the room screen.
+        if (message.code !== 'kicked') toast(message.message, 'error');
         break;
       case 'roundEnd':
       case 'gameEnd':
@@ -217,7 +219,16 @@ export function useRoomSession(code: string): RoomSession {
         onStatus: setStatus,
         onPlayerId: setServerPlayerId,
         onToken: (token, playerId) => saveReconnect(code, playerId, token),
-        onJoinError: (errorCode, message) => setJoinError({ code: errorCode, message }),
+        onJoinError: (errorCode, message) => {
+          setJoinError({ code: errorCode, message });
+          if (errorCode === 'kicked') {
+            // Drop the stale room so the "removed from this room" screen shows
+            // instead of the last snapshot with a dead connection.
+            roomRef.current = null;
+            setRoomState(null);
+            setStrokes([]);
+          }
+        },
       },
     );
     socketRef.current = socket;
@@ -351,6 +362,15 @@ export function useRoomSession(code: string): RoomSession {
     }
   }, [isPractice, applyPracticeEvents, myId]);
 
+  const unkick = useCallback((playerId: string) => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.unkick(myId, playerId));
+    } else {
+      socketRef.current?.unkick(playerId);
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
   const updateRoomSettings = useCallback((patch: Partial<RoomSettings>) => {
     if (isPractice) {
       const practice = practiceRef.current;
@@ -437,6 +457,7 @@ export function useRoomSession(code: string): RoomSession {
     chat,
     reaction,
     kick,
+    unkick,
     updateRoomSettings,
     beginStroke,
     addPoints,

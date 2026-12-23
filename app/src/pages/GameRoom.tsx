@@ -7,9 +7,9 @@ import { RoomDoodle, LoadingMark } from '../components/Art';
 import { navigate } from '../router';
 import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
-import type { ChatMessage, Language, PlayerView, RoomView, WordCategory } from '../game/types';
+import type { ChatMessage, Language, PlayerView, RoomSettings, RoomView, WordCategory } from '../game/types';
 import { submitReport } from '../lib/supabase';
-import { playSound } from '../lib/audio';
+import { playSound, setAmbient, stopAmbient } from '../lib/audio';
 
 const COLORS = [
   '#000000', '#211219', '#404040', '#808080', '#C0C0C0', '#FFFFFF',
@@ -95,8 +95,8 @@ function MessageLine({ message }: { message: ChatMessage }) {
   }
   return (
     <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
-      <span className="shrink-0 font-semibold text-accent/90">{message.name}</span>
-      <span className="min-w-0 break-words text-cream/85">{message.text}</span>
+      <bdi className="shrink-0 font-semibold text-accent/90">{message.name}</bdi>
+      <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
     </div>
   );
 }
@@ -237,7 +237,42 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
   const [goal, setGoal] = useState(room.settings.pointsGoal);
   const [language, setLanguage] = useState<Language>(room.settings.language);
   const [categories, setCategories] = useState<WordCategory[]>(room.settings.categories);
+  const [maxPlayers, setMaxPlayers] = useState(room.settings.maxPlayers);
+  const [password, setPassword] = useState('');
+  const [removePassword, setRemovePassword] = useState(false);
+  // Used to confirm that the server really applied a save before saying so.
+  const savedFrom = useRef<string | null>(null);
+  const saveTimer = useRef<number | null>(null);
   const invite = roomInvite(room.code);
+
+  // The room snapshot is the single source of truth: whenever the engine
+  // settings change (this host or another tab), the form follows.
+  useEffect(() => {
+    // Never overwrite what the host is typing while the form is open.
+    if (settingsOpen) return;
+    setSeconds(room.settings.roundSeconds);
+    setGoal(room.settings.pointsGoal);
+    setLanguage(room.settings.language);
+    setCategories(room.settings.categories);
+    setMaxPlayers(room.settings.maxPlayers);
+    setPassword('');
+    setRemovePassword(false);
+  }, [room.settings, settingsOpen]);
+
+  // Confirm a save only once the applied snapshot differs from the old one.
+  useEffect(() => {
+    if (!savedFrom.current) return;
+    const now = JSON.stringify([room.settings, room.hasPassword]);
+    if (now === savedFrom.current) return;
+    savedFrom.current = null;
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    toast('Room settings updated', 'success');
+  }, [room.settings, room.hasPassword, toast]);
+
+  useEffect(() => () => {
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+  }, []);
 
   const copyRoomCode = async () => {
     if (room && await copyText(room.code)) toast('Room code copied', 'success');
@@ -257,9 +292,30 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
   };
 
   const saveSettings = () => {
-    session.updateRoomSettings({ roundSeconds: seconds, pointsGoal: goal, language, categories });
+    const patch: Partial<RoomSettings> = { roundSeconds: seconds, pointsGoal: goal, language, categories, maxPlayers };
+    if (password.trim()) patch.password = password.trim();
+    else if (removePassword) patch.password = '';
+    const unchanged =
+      seconds === room.settings.roundSeconds &&
+      goal === room.settings.pointsGoal &&
+      language === room.settings.language &&
+      maxPlayers === room.settings.maxPlayers &&
+      JSON.stringify(categories) === JSON.stringify(room.settings.categories) &&
+      patch.password === undefined;
     setSettingsOpen(false);
-    toast('Room settings updated', 'success');
+    if (unchanged) {
+      toast('No changes to save', 'success');
+      return;
+    }
+    // Say "updated" only after the authoritative snapshot changed.
+    savedFrom.current = JSON.stringify([room.settings, room.hasPassword]);
+    session.updateRoomSettings(patch);
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      if (!savedFrom.current) return;
+      savedFrom.current = null;
+      toast('The room settings did not change - check the limits.', 'error');
+    }, 4000);
   };
 
   const toggleCategory = (category: WordCategory) => {
@@ -273,6 +329,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
           <div className="flex items-center gap-2">
             <h1 className="font-display text-2xl font-bold sm:text-3xl">{room.settings.name}</h1>
             <Badge tone={room.settings.isPublic ? 'accent' : 'neutral'}>{room.settings.isPublic ? 'public' : 'private'}</Badge>
+            {room.hasPassword && <Badge tone="neutral"><Icon name="lock" size={9} /> locked</Badge>}
           </div>
           <p className="mt-1 text-xs text-muted">Hosted by {room.players.find((p) => p.id === room.hostId)?.name ?? 'someone'} · {room.settings.pointsGoal ? `first to ${room.settings.pointsGoal} pts` : 'endless'} · {room.settings.roundSeconds}s turns</p>
         </div>
@@ -366,6 +423,23 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
               )}
             </div>
           </Card>
+
+          {session.isHost && room.kickedPlayers && room.kickedPlayers.length > 0 && (
+            <Card className="p-4">
+              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="x" size={13} /> Removed players</h3>
+              <p className="mt-1 text-[10px] text-muted">They cannot rejoin this room unless you allow them back.</p>
+              <div className="mt-2 space-y-1">
+                {room.kickedPlayers.map((player) => (
+                  <div key={player.id} className="flex items-center gap-2 rounded-lg px-1 py-1">
+                    <span className="min-w-0 flex-1 truncate text-[11px] text-cream">{player.name}</span>
+                    <Button size="sm" variant="secondary" className="h-7 px-2 text-[10px]" icon="undo" onClick={() => session.unkick(player.id)}>
+                      Allow back
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
       </div>
 
@@ -383,10 +457,30 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
             <option value={0}>Endless</option>
             {[200, 300, 500, 800, 1200].map((n) => <option key={n} value={n}>{n} pts</option>)}
           </Select>
+          <Select label={`Maximum players (${room.players.length} in the room)`} value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))}>
+            {[2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50].filter((n, i, all) => all.indexOf(n) === i && n >= room.players.length).map((n) => <option key={n} value={n}>{n} players</option>)}
+          </Select>
+          <Select label="Language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+            {(Object.keys(LANGUAGE_LABELS) as Language[]).map((id) => <option key={id} value={id}>{LANGUAGE_LABELS[id].native} - {LANGUAGE_LABELS[id].name}</option>)}
+          </Select>
           <div className="sm:col-span-2">
-            <Select label="Language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-              {(Object.keys(LANGUAGE_LABELS) as Language[]).map((id) => <option key={id} value={id}>{LANGUAGE_LABELS[id].native} - {LANGUAGE_LABELS[id].name}</option>)}
-            </Select>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Room password</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                maxLength={40}
+                placeholder={room.hasPassword ? 'A password is set - type a new one' : 'No password (open room)'}
+                className="h-10 w-full rounded-xl border border-line bg-ink-2 px-3 text-sm text-cream placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
+              />
+            </label>
+            {room.hasPassword && (
+              <label className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+                <input type="checkbox" checked={removePassword} onChange={(event) => setRemovePassword(event.target.checked)} />
+                Remove the current password
+              </label>
+            )}
           </div>
           <div className="sm:col-span-2">
             <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Word categories</div>
@@ -569,6 +663,12 @@ export function GameRoom({ code }: { code: string }) {
 
   // ------------------------------------------------------------ sound effects
   const volumes = settings.soundVolumes;
+  // Ambient pad for the room and its lobby; muted by the master toggle or the
+  // music toggle, and stopped when the room page is left.
+  useEffect(() => {
+    setAmbient(settings.sound && settings.music, volumes);
+    return () => stopAmbient();
+  }, [settings.sound, settings.music, volumes]);
   const lastMessageRef = useRef<string | null>(null);
   useEffect(() => {
     const messages = room?.messages;
@@ -740,7 +840,7 @@ export function GameRoom({ code }: { code: string }) {
           {joinError ? (
             <>
               <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-line bg-card text-accent">
-                <Icon name={joinError.code === 'bad_password' ? 'lock' : joinError.code === 'room_full' ? 'users' : 'alert'} size={24} />
+                <Icon name={joinError.code === 'bad_password' ? 'lock' : joinError.code === 'room_full' ? 'users' : joinError.code === 'kicked' ? 'x' : 'alert'} size={24} />
               </div>
               <h1 className="mt-3 font-display text-xl font-bold">
                 {joinError.code === 'bad_password'
@@ -749,9 +849,14 @@ export function GameRoom({ code }: { code: string }) {
                     ? 'This room is full'
                     : joinError.code === 'already_connected'
                       ? 'Already open in another tab'
-                      : 'Could not join the room'}
+                      : joinError.code === 'kicked'
+                        ? 'You were removed from this room'
+                        : 'Could not join the room'}
               </h1>
-              <p className="mt-1 text-sm text-muted">{joinError.message}</p>
+              {joinError.code !== 'kicked' && <p className="mt-1 text-sm text-muted">{joinError.message}</p>}
+              {joinError.code === 'kicked' && (
+                <p className="mt-1 text-sm text-muted">The host removed you. Ask them to allow you back from the room lobby, or join another room.</p>
+              )}
               {joinError.code === 'bad_password' && (
                 <form
                   className="mx-auto mt-4 flex max-w-xs items-center gap-2"
@@ -888,10 +993,15 @@ export function GameRoom({ code }: { code: string }) {
               {room.phase === 'roundEnd' && room.lastRound && (
                 <div className="absolute inset-0 grid place-items-center bg-ink/50 p-4 backdrop-blur-[1px]">
                   <div className="animate-pop w-full max-w-xs rounded-2xl border border-line bg-ink-2/95 p-4 text-center shadow-2xl">
-                    <div className="text-[10px] uppercase tracking-[0.2em] text-muted">the word was</div>
-                    <div className="mt-1 font-display text-2xl font-extrabold text-cream">{room.lastRound.word}</div>
+                    {room.lastRound.word ? (
+                      <>
+                        <div className="text-[10px] uppercase tracking-[0.2em] text-muted">the word was</div>
+                        <div className="mt-1 font-display text-2xl font-extrabold text-cream">{room.lastRound.word}</div>
+                      </>
+                    ) : (
+                      <div className="mt-1 font-display text-xl font-extrabold text-cream">Nobody guessed it</div>
+                    )}
                     <div className="mt-3 space-y-1">
-                      {room.lastRound.guesses.length === 0 && <div className="text-[11px] text-muted">Nobody guessed it this time.</div>}
                       {room.lastRound.guesses.map((guess) => (
                         <div key={guess.playerId} className="flex items-center justify-between text-[11px]">
                           <span className="text-cream">{guess.name}</span>

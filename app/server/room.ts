@@ -1,6 +1,7 @@
 import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
 import type { ClientMessage, EngineEvent, PlayerState, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
 import { verifySupabaseJwt, type AuthEnv } from './auth';
+import { cleanText } from '../src/lib/text';
 
 export interface Env extends AuthEnv {
   ROOMS: DurableObjectNamespace;
@@ -41,15 +42,16 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   if (!input || typeof input !== 'object') return undefined;
   const raw = input as Record<string, unknown>;
   const out: Partial<RoomSettings> = {};
-  if (typeof raw.name === 'string') out.name = raw.name.trim().slice(0, 40) || 'MIMO Room';
+  if (typeof raw.name === 'string') out.name = cleanText(raw.name, 40).trim() || 'MIMO Room';
   if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
   if (typeof raw.maxPlayers === 'number') out.maxPlayers = clamp(Math.floor(raw.maxPlayers), 2, MAX_PLAYERS);
   if (typeof raw.roundSeconds === 'number') out.roundSeconds = clamp(Math.floor(raw.roundSeconds), 30, 180);
   if (typeof raw.pointsGoal === 'number') out.pointsGoal = clamp(Math.floor(raw.pointsGoal), 0, 5000);
   if (typeof raw.language === 'string' && LANGUAGES.has(raw.language)) out.language = raw.language as RoomSettings['language'];
   if (Array.isArray(raw.categories)) out.categories = raw.categories.filter((c): c is RoomSettings['categories'][number] => typeof c === 'string' && CATEGORIES.has(c));
-  if (typeof raw.password === 'string' && raw.password.trim()) out.password = raw.password.trim().slice(0, 40);
-  if (Array.isArray(raw.customWords)) out.customWords = raw.customWords.filter((w): w is string => typeof w === 'string').map((w) => w.trim().slice(0, 30)).filter(Boolean).slice(0, 100);
+  // An empty string clears the room lock; the engine turns '' into "no password".
+  if (typeof raw.password === 'string') out.password = cleanText(raw.password, 40).trim();
+  if (Array.isArray(raw.customWords)) out.customWords = raw.customWords.filter((w): w is string => typeof w === 'string').map((w) => cleanText(w, 30).trim()).filter(Boolean).slice(0, 100);
   return out;
 }
 
@@ -464,22 +466,25 @@ export class RoomDO {
         events = engine.playAgain(att.playerId);
         break;
       case 'choose':
-        events = engine.chooseWord(att.playerId, String(message.word ?? '').slice(0, 40));
+        events = engine.chooseWord(att.playerId, cleanText(message.word, 40));
         break;
       case 'skip':
         events = engine.skipTurn(att.playerId);
         break;
       case 'guess':
-        events = engine.guess(att.playerId, String(message.text ?? '').slice(0, 120));
+        events = engine.guess(att.playerId, cleanText(message.text, 120));
         break;
       case 'chat':
-        events = engine.chat(att.playerId, String(message.text ?? '').slice(0, 160));
+        events = engine.chat(att.playerId, cleanText(message.text, 160));
         break;
       case 'reaction':
-        events = engine.reaction(att.playerId, String(message.emoji ?? '').slice(0, 8));
+        events = engine.reaction(att.playerId, cleanText(message.emoji, 16));
         break;
       case 'kick':
         events = engine.kick(att.playerId, String(message.playerId ?? '').slice(0, 64));
+        break;
+      case 'unkick':
+        events = engine.unkick(att.playerId, String(message.playerId ?? '').slice(0, 64));
         break;
       case 'settings':
         events = engine.setSettings(att.playerId, sanitizeSettings(message.settings) ?? {});
@@ -518,6 +523,20 @@ export class RoomDO {
     }
 
     this.dispatch(events);
+    // A kicked player's live sockets are closed with an explicit reason; the
+    // engine's kicked list keeps them out of future joins.
+    if (message.t === 'kick') {
+      const targetId = String(message.playerId ?? '');
+      for (const socket of this.ctx.getWebSockets()) {
+        if (this.attachment(socket)?.playerId === targetId) {
+          try {
+            socket.close(4003, 'kicked');
+          } catch {
+            /* already closed */
+          }
+        }
+      }
+    }
     if (events.length) {
       if (phaseBefore === 'lobby' && engine.phase !== 'lobby') this.matchStartedAt = Date.now();
       if (engine.phase === 'lobby' && phaseBefore !== 'lobby') this.matchStartedAt = null;
@@ -560,7 +579,7 @@ export class RoomDO {
       this.send(ws, { t: 'error', code: 'bad_identity', message: 'That player id is reserved for signed-in accounts.' });
       return;
     }
-    const name = String(message.name ?? '').trim().slice(0, 24);
+    const name = cleanText(message.name, 24).trim();
     const avatar = String(message.avatar ?? 'fox').slice(0, 20);
     if (!/^[a-zA-Z0-9_-]{3,64}$/.test(playerId) || name.length < 1) {
       this.send(ws, { t: 'error', code: 'bad_identity', message: 'Choose a name and try again.' });
@@ -585,6 +604,16 @@ export class RoomDO {
       this.engine = engine;
     }
 
+    // A player removed by the host cannot come back while the room lives.
+    if (engine.isKicked(playerId)) {
+      this.send(ws, { t: 'error', code: 'kicked', message: 'You were removed from this room.' });
+      try {
+        ws.close(4003, 'kicked');
+      } catch {
+        /* already closed */
+      }
+      return;
+    }
     const existing = engine.players.get(playerId);
     const token = String(message.reconnectToken ?? '');
     const canReconnect = Boolean(existing && token && this.tokens.get(token) === playerId);

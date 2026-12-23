@@ -95,6 +95,7 @@ describe('multiplayer room over WebSockets', () => {
     const drawerState = drawerClient === a ? chooserA : chooserB;
     const word = drawerState.room.wordChoices?.[0];
     expect(word).toBeTruthy();
+    expect(drawerState.room.wordChoices).toHaveLength(2);
 
     drawerClient.send({ t: 'choose', word });
     const drawingState = await drawerClient.waitFor((m) => m.t === 'state' && m.room.phase === 'drawing');
@@ -375,4 +376,103 @@ describe('multiplayer room over WebSockets', () => {
     intruder.close();
     friend.close();
   }, 15_000);
+
+  it('keeps a kicked player out and lets the host allow them back', async () => {
+    const code = 'KICK01';
+    const host = await TestClient.connect(server.port, code);
+    const guest = await TestClient.connect(server.port, code);
+    host.send({ t: 'join', code, playerId: 'player_host', name: 'Host', avatar: 'cat', settings: { name: 'Kick room', maxPlayers: 8 } });
+    await host.waitFor((m) => m.t === 'welcome');
+    guest.send({ t: 'join', code, playerId: 'player_guest', name: 'Guest', avatar: 'owl' });
+    const guestWelcome = await guest.waitFor((m) => m.t === 'welcome');
+    if (guestWelcome.t !== 'welcome') throw new Error('expected welcome');
+
+    const closed = new Promise<number>((resolve) => guest.ws.once('close', (closeCode) => resolve(closeCode)));
+    host.send({ t: 'kick', playerId: 'player_guest' });
+    expect(await closed).toBe(4003);
+
+    const retry = await TestClient.connect(server.port, code);
+    retry.send({ t: 'join', code, playerId: 'player_guest', name: 'Guest', avatar: 'owl', reconnectToken: guestWelcome.reconnectToken });
+    const refused = await retry.waitFor((m) => m.t === 'error');
+    if (refused.t !== 'error') throw new Error('expected error');
+    expect(refused.code).toBe('kicked');
+    expect(refused.message).toContain('removed');
+
+    host.send({ t: 'unkick', playerId: 'player_guest' });
+    const back = await TestClient.connect(server.port, code);
+    back.send({ t: 'join', code, playerId: 'player_guest', name: 'Guest', avatar: 'owl' });
+    const welcomeBack = await back.waitFor((m) => m.t === 'welcome');
+    if (welcomeBack.t !== 'welcome') throw new Error('expected welcome after unkick');
+    expect(welcomeBack.room.players.length).toBe(2);
+
+    host.close();
+    retry.close();
+    back.close();
+  }, 15_000);
+
+  it('applies room settings changes for every client and the lobby card', async () => {
+    interface LobbyFrame { rooms?: { code: string; pointsGoal: number; maxPlayers: number; language: string; hasPassword: boolean }[] }
+    const frames: LobbyFrame[] = [];
+    const lobby = new WebSocket(`ws://127.0.0.1:${server.port}/lobby/ws`);
+    lobby.on('message', (data) => {
+      try {
+        frames.push(JSON.parse(data.toString()) as LobbyFrame);
+      } catch {
+        /* ignore */
+      }
+    });
+    await new Promise<void>((resolve, reject) => {
+      lobby.once('open', () => resolve());
+      lobby.once('error', reject);
+    });
+
+    const code = 'SETT01';
+    const host = await TestClient.connect(server.port, code);
+    const guest = await TestClient.connect(server.port, code);
+    host.send({ t: 'join', code, playerId: 'player_host', name: 'Host', avatar: 'cat', settings: { name: 'Settings room', pointsGoal: 300, roundSeconds: 80, language: 'en', maxPlayers: 8 } });
+    await host.waitFor((m) => m.t === 'welcome');
+    guest.send({ t: 'join', code, playerId: 'player_guest', name: 'Guest', avatar: 'owl' });
+    await guest.waitFor((m) => m.t === 'welcome');
+
+    host.send({ t: 'settings', settings: { pointsGoal: 500, roundSeconds: 45, maxPlayers: 6, language: 'fr', password: 'lock42' } });
+    const hostState = await host.waitFor((m) => m.t === 'state' && m.room.settings.pointsGoal === 500);
+    const guestState = await guest.waitFor((m) => m.t === 'state' && m.room.settings.pointsGoal === 500 && m.room.hasPassword);
+    if (hostState.t !== 'state' || guestState.t !== 'state') throw new Error('expected state');
+    expect(guestState.room.settings.roundSeconds).toBe(45);
+    expect(guestState.room.settings.maxPlayers).toBe(6);
+    expect(guestState.room.settings.language).toBe('fr');
+    expect(JSON.stringify(guestState.room)).not.toContain('lock42');
+
+    const waitForSummary = async (check: (room: NonNullable<LobbyFrame['rooms']>[number]) => boolean) => {
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline) {
+        const found = frames[frames.length - 1]?.rooms?.find((room) => room.code === code);
+        if (found && check(found)) return found;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error('the lobby card never showed the new settings');
+    };
+    const summary = await waitForSummary((room) => room.pointsGoal === 500 && room.maxPlayers === 6 && room.language === 'fr' && room.hasPassword);
+    expect(summary.pointsGoal).toBe(500);
+
+    // The new password is enforced, then cleared.
+    const locked = await TestClient.connect(server.port, code);
+    locked.send({ t: 'join', code, playerId: 'player_locked', name: 'Locked', avatar: 'ghost' });
+    const refused = await locked.waitFor((m) => m.t === 'error');
+    if (refused.t !== 'error') throw new Error('expected error');
+    expect(refused.code).toBe('bad_password');
+
+    host.send({ t: 'settings', settings: { password: '' } });
+    await guest.waitFor((m) => m.t === 'state' && !m.room.hasPassword);
+    const unlocked = await TestClient.connect(server.port, code);
+    unlocked.send({ t: 'join', code, playerId: 'player_locked', name: 'Locked', avatar: 'ghost' });
+    const welcome = await unlocked.waitFor((m) => m.t === 'welcome');
+    if (welcome.t !== 'welcome') throw new Error('expected welcome once the password is cleared');
+
+    host.close();
+    guest.close();
+    locked.close();
+    unlocked.close();
+    lobby.close();
+  }, 20_000);
 });

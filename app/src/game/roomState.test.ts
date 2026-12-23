@@ -9,6 +9,7 @@ function room(overrides: Partial<RoomView> = {}): RoomView {
   return {
     code: 'TEST01',
     settings: { name: 'Test', isPublic: true, maxPlayers: 8, roundSeconds: 60, pointsGoal: 300, language: 'en', categories: [] },
+    hasPassword: false,
     phase: 'drawing',
     hostId: 'a',
     turnsPlayed: 1,

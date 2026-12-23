@@ -14,6 +14,7 @@ import type {
   WordEntry,
 } from './types';
 import { wordPool } from './words';
+import { cleanText } from '../lib/text';
 
 export const DEFAULT_SETTINGS: RoomSettings = {
   name: 'Crimson Canvas',
@@ -154,6 +155,9 @@ interface EngineSerialized {
   guessOrder: number;
   seq: number;
   drawerDisconnectedAt: number | null;
+  /** Players the host removed from this room: they cannot rejoin while it lives. */
+  kicked?: [string, string][];
+  wordPickTimeouts?: number;
 }
 
 export class RoomEngine {
@@ -182,6 +186,10 @@ export class RoomEngine {
   guessOrder = 0;
   seq = 0;
   drawerDisconnectedAt: number | null = null;
+  /** player id -> name for players the host removed; kept until the room dies. */
+  kicked = new Map<string, string>();
+  /** Consecutive word-choice timeouts, used to auto-pick after a full cycle. */
+  wordPickTimeouts = 0;
 
   private rng: () => number;
 
@@ -194,6 +202,8 @@ export class RoomEngine {
   // ---------------------------------------------------------------- players
 
   addPlayer(id: string, name: string, avatar: string, opts: JoinOptions = {}): EngineEvent[] {
+    // A kicked player stays out while the room lives. The host can undo it.
+    if (this.kicked.has(id)) return [];
     const existing = this.players.get(id);
     if (existing) {
       existing.connected = true;
@@ -201,7 +211,7 @@ export class RoomEngine {
       this.drawerDisconnectedAt = existing.id === this.drawerId ? null : this.drawerDisconnectedAt;
       return this.state();
     }
-    const clean = name.trim().slice(0, 24) || 'Player';
+    const clean = cleanText(name, 24).trim() || 'Player';
     const player: PlayerState = {
       id,
       name: clean,
@@ -248,6 +258,7 @@ export class RoomEngine {
     if (byId !== this.hostId || targetId === byId) return [];
     const target = this.players.get(targetId);
     if (!target) return [];
+    this.kicked.set(targetId, target.name);
     this.players.delete(targetId);
     this.turnOrder = this.turnOrder.filter((pid) => pid !== targetId);
     if (this.turnIndex >= this.turnOrder.length) this.turnIndex = 0;
@@ -256,6 +267,21 @@ export class RoomEngine {
       return [...this.endRound(Date.now(), 'drawer-left'), ...this.state()];
     }
     this.ensureHost();
+    return this.state();
+  }
+
+  isKicked(playerId: string): boolean {
+    return this.kicked.has(playerId);
+  }
+
+  kickedPlayers(): { id: string; name: string }[] {
+    return [...this.kicked.entries()].map(([id, name]) => ({ id, name }));
+  }
+
+  /** Undoes a kick from the room lobby. Only the host can do it. */
+  unkick(byId: string, targetId: string): EngineEvent[] {
+    if (byId !== this.hostId || this.phase !== 'lobby') return [];
+    if (!this.kicked.delete(targetId)) return [];
     return this.state();
   }
 
@@ -269,12 +295,40 @@ export class RoomEngine {
 
   // ---------------------------------------------------------------- settings
 
+  /**
+   * The one place room settings change. Every field is validated here, so the
+   * engine, the snapshot and every connected client see the same values no
+   * matter how a patch was built (lobby form, reconnect, dev server).
+   */
   setSettings(byId: string, patch: Partial<RoomSettings>): EngineEvent[] {
-    if (byId !== this.hostId || this.phase !== 'lobby') return [];
-    this.settings = { ...this.settings, ...patch };
-    this.settings.maxPlayers = Math.min(MAX_PLAYERS, Math.max(2, this.settings.maxPlayers));
-    this.settings.roundSeconds = Math.min(180, Math.max(30, this.settings.roundSeconds));
-    this.settings.pointsGoal = Math.min(5000, Math.max(0, Math.floor(this.settings.pointsGoal)));
+    if (byId !== this.hostId || this.phase !== 'lobby' || !patch || typeof patch !== 'object') return [];
+    const next: RoomSettings = { ...this.settings };
+    if (typeof patch.name === 'string') next.name = cleanText(patch.name, 40).trim() || next.name;
+    if (typeof patch.isPublic === 'boolean') next.isPublic = patch.isPublic;
+    if (typeof patch.maxPlayers === 'number' && Number.isFinite(patch.maxPlayers)) {
+      // Never below the people already in the room.
+      next.maxPlayers = Math.min(MAX_PLAYERS, Math.max(2, this.players.size, Math.floor(patch.maxPlayers)));
+    }
+    if (typeof patch.roundSeconds === 'number' && Number.isFinite(patch.roundSeconds)) {
+      next.roundSeconds = Math.min(180, Math.max(30, Math.floor(patch.roundSeconds)));
+    }
+    if (typeof patch.pointsGoal === 'number' && Number.isFinite(patch.pointsGoal)) {
+      next.pointsGoal = Math.min(5000, Math.max(0, Math.floor(patch.pointsGoal)));
+    }
+    if (patch.language && LANGUAGE_CYCLE.includes(patch.language)) next.language = patch.language;
+    if (Array.isArray(patch.categories)) {
+      next.categories = patch.categories.filter((category, index, all) => ALL_CATEGORY_IDS.includes(category) && all.indexOf(category) === index);
+    }
+    if (Array.isArray(patch.customWords)) {
+      next.customWords = patch.customWords.map((word) => cleanText(word, 30).trim()).filter(Boolean).slice(0, 100);
+    }
+    // An empty password clears the lock instead of silently keeping the old one.
+    if (patch.password !== undefined) {
+      const password = cleanText(patch.password, 40).trim();
+      if (password) next.password = password;
+      else delete next.password;
+    }
+    this.settings = next;
     return this.state();
   }
 
@@ -288,6 +342,7 @@ export class RoomEngine {
     this.phase = 'choosing';
     this.round = 1;
     this.turnsPlayed = 0;
+    this.wordPickTimeouts = 0;
     this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
     this.turnIndex = -1;
     this.lastRound = null;
@@ -334,8 +389,8 @@ export class RoomEngine {
     this.phase = 'choosing';
     this.timeLeft = 12;
     this.deadline = now + 12_000;
-    const drawer = this.players.get(drawerId);
-    this.system(`${drawer?.name ?? 'Someone'} is drawing`, 'system');
+    // The "X is choosing a word" status is shown on the canvas, not in chat:
+    // chat keeps only real events (joins, leaves, kicks, guesses, results).
     // Every client clears its canvas on an explicit reset, never as a side
     // effect of an unrelated state update.
     return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }, ...this.state()];
@@ -344,7 +399,7 @@ export class RoomEngine {
   private pickWordChoices(): string[] {
     let pool = wordPool(this.settings.language, this.settings.categories, this.settings.customWords);
     let fresh = pool.filter((w) => !this.usedWords.has(w.word));
-    if (fresh.length < 3) {
+    if (fresh.length < 2) {
       this.usedWords.clear();
       fresh = pool;
     }
@@ -353,7 +408,7 @@ export class RoomEngine {
     for (const entry of bag) {
       if (choices.includes(entry.word)) continue;
       choices.push(entry.word);
-      if (choices.length >= 3) break;
+      if (choices.length >= 2) break;
     }
     if (!choices.length) choices.push('star');
     for (const choice of choices) this.usedWords.add(choice);
@@ -363,6 +418,7 @@ export class RoomEngine {
   chooseWord(playerId: string, word: string, now = Date.now()): EngineEvent[] {
     if (this.phase !== 'choosing' || playerId !== this.drawerId) return [];
     if (!this.wordChoices.includes(word)) return [];
+    this.wordPickTimeouts = 0;
     this.word = word;
     this.phase = 'drawing';
     this.revealed = new Set();
@@ -393,7 +449,7 @@ export class RoomEngine {
 
   guess(playerId: string, text: string, now = Date.now()): EngineEvent[] {
     const player = this.players.get(playerId);
-    const clean = text.trim().slice(0, 120);
+    const clean = cleanText(text, 120).trim();
     if (!player || !clean) return [];
     if (this.phase !== 'drawing' || playerId === this.drawerId || player.guessed) {
       return this.chat(playerId, clean, now);
@@ -432,7 +488,7 @@ export class RoomEngine {
 
   chat(playerId: string, text: string, now = Date.now()): EngineEvent[] {
     const player = this.players.get(playerId);
-    const clean = text.trim().slice(0, 160);
+    const clean = cleanText(text, 160).trim();
     if (!player || !clean) return [];
     if (this.phase === 'drawing') {
       const answer = normalizeAnswer(this.word);
@@ -483,8 +539,10 @@ export class RoomEngine {
       drawer.roundPoints = drawerPoints;
       drawer.drawerPoints += drawerPoints;
     }
+    // Nobody found the word: keep it secret in the recap and in the chat.
+    const reveal = guesses.length > 0;
     const result: RoundResult = {
-      word: this.word || this.wordChoices[0] || '',
+      word: reveal ? this.word : '',
       drawerId: this.drawerId ?? '',
       drawerName: drawer?.name ?? 'Someone',
       drawerPoints,
@@ -495,7 +553,8 @@ export class RoomEngine {
     this.phase = 'roundEnd';
     this.deadline = now + 6000;
     this.timeLeft = 6;
-    this.system(`The word was "${result.word}"`, 'system');
+    if (reveal) this.system(`The word was "${result.word}"`, 'system');
+    else if (this.word) this.system('Nobody guessed the word this time', 'system');
     const events: EngineEvent[] = [{ type: 'roundEnd', result }];
     return [...events, ...this.state()];
   }
@@ -543,6 +602,7 @@ export class RoomEngine {
     this.phase = 'lobby';
     this.round = 1;
     this.turnsPlayed = 0;
+    this.wordPickTimeouts = 0;
     this.turnIndex = -1;
     this.drawerId = null;
     this.word = '';
@@ -571,10 +631,14 @@ export class RoomEngine {
       if (left !== this.timeLeft) {
         this.timeLeft = left;
         if (left <= 0) {
-          // Nobody is forced to draw: a drawer who does not pick a word in
-          // time is skipped and the turn passes to the next player.
-          const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
-          this.system(`${drawer?.name ?? 'The drawer'} did not choose a word in time`, 'system');
+          // Quiet skip: a missed word choice writes nothing to the chat. After
+          // one full cycle of timeouts the server picks a word itself, so the
+          // room can never loop on "choosing" forever.
+          this.wordPickTimeouts++;
+          const active = [...this.players.values()].filter((p) => p.connected && !p.isBot).length;
+          if (this.drawerId && this.wordChoices.length && this.wordPickTimeouts >= Math.max(1, active)) {
+            return this.chooseWord(this.drawerId, this.wordChoices[0], now);
+          }
           return this.nextTurn(now);
         }
         return this.state();
@@ -726,6 +790,8 @@ export class RoomEngine {
     return {
       code: this.code,
       settings: publicSettings,
+      hasPassword: Boolean(this.settings.password),
+      kickedPlayers: viewerId && viewerId === this.hostId ? this.kickedPlayers() : undefined,
       phase: this.phase,
       hostId: this.hostId,
       turnsPlayed: this.turnsPlayed,
@@ -797,6 +863,8 @@ export class RoomEngine {
       guessOrder: this.guessOrder,
       seq: this.seq,
       drawerDisconnectedAt: this.drawerDisconnectedAt,
+      kicked: [...this.kicked.entries()],
+      wordPickTimeouts: this.wordPickTimeouts,
     };
     return JSON.stringify(data);
   }
@@ -828,6 +896,8 @@ export class RoomEngine {
     engine.guessOrder = data.guessOrder;
     engine.seq = data.seq;
     engine.drawerDisconnectedAt = data.drawerDisconnectedAt;
+    engine.kicked = new Map(data.kicked ?? []);
+    engine.wordPickTimeouts = data.wordPickTimeouts ?? 0;
     return engine;
   }
 }

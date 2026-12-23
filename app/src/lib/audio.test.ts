@@ -9,8 +9,8 @@ describe('sound group volumes', () => {
   });
 
   it('reads the volume of the effect group', () => {
-    expect(volumeForSound('correct', { game: 0.5, social: 0.1, tools: 0.2 })).toBe(0.5);
-    expect(volumeForSound('invite', { game: 0.5, social: 0.1, tools: 0.2 })).toBe(0.1);
+    expect(volumeForSound('correct', { game: 0.5, social: 0.1, tools: 0.2, ambient: 0.3 })).toBe(0.5);
+    expect(volumeForSound('invite', { game: 0.5, social: 0.1, tools: 0.2, ambient: 0.3 })).toBe(0.1);
   });
 
   it('clamps bad values so a group can be muted but never amplified', () => {

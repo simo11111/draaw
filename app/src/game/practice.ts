@@ -119,6 +119,6 @@ export class PracticeRoom {
 
   choices(): string[] {
     const pool = wordPool(this.engine.settings.language, this.engine.settings.categories);
-    return this.engine.wordChoices.length ? this.engine.wordChoices : pool.slice(0, 3).map((w) => w.word);
+    return this.engine.wordChoices.length ? this.engine.wordChoices : pool.slice(0, 2).map((w) => w.word);
   }
 }

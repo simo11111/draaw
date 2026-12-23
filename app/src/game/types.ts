@@ -109,6 +109,10 @@ export interface PlayerView {
 export interface RoomView {
   code: string;
   settings: Omit<RoomSettings, 'password'>;
+  /** Whether the room has a password (the password itself never leaves the server). */
+  hasPassword: boolean;
+  /** Players removed by the host; only sent to the host so they can undo it. */
+  kickedPlayers?: { id: string; name: string }[];
   phase: Phase;
   hostId: string;
   /** How many turns have started in this match (a statistic, not a limit). */
@@ -157,6 +161,7 @@ export type ClientMessage =
   | { t: 'chat'; text: string; msgId: string }
   | { t: 'reaction'; emoji: string; msgId: string }
   | { t: 'kick'; playerId: string; msgId: string }
+  | { t: 'unkick'; playerId: string; msgId: string }
   | { t: 'settings'; settings: Partial<RoomSettings>; msgId: string }
   | { t: 'leave'; msgId: string }
   | { t: 'ping'; ts: number; msgId: string };

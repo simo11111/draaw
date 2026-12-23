@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
 import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
 import type { ClientMessage, EngineEvent, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
+import { cleanText } from '../src/lib/text';
 
 interface Peer {
   ws: WebSocket;
@@ -48,14 +49,15 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   if (!input || typeof input !== 'object') return undefined;
   const raw = input as Record<string, unknown>;
   const out: Partial<RoomSettings> = {};
-  if (typeof raw.name === 'string') out.name = raw.name.trim().slice(0, 40) || 'MIMO Room';
+  if (typeof raw.name === 'string') out.name = cleanText(raw.name, 40).trim() || 'MIMO Room';
   if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
   if (typeof raw.maxPlayers === 'number') out.maxPlayers = Math.min(MAX_PLAYERS, Math.max(2, Math.floor(raw.maxPlayers)));
   if (typeof raw.roundSeconds === 'number') out.roundSeconds = Math.min(180, Math.max(30, Math.floor(raw.roundSeconds)));
-  if (typeof raw.pointsGoal === 'number') out.pointsGoal = Math.max(0, Math.floor(raw.pointsGoal));
+  if (typeof raw.pointsGoal === 'number') out.pointsGoal = Math.min(5000, Math.max(0, Math.floor(raw.pointsGoal)));
   if (typeof raw.language === 'string' && LANGUAGES.has(raw.language)) out.language = raw.language as RoomSettings['language'];
   if (Array.isArray(raw.categories)) out.categories = raw.categories.filter((c): c is RoomSettings['categories'][number] => typeof c === 'string') as RoomSettings['categories'];
-  if (typeof raw.password === 'string' && raw.password.trim()) out.password = raw.password.trim().slice(0, 40);
+  // An empty string clears the room lock; the engine turns '' into "no password".
+  if (typeof raw.password === 'string') out.password = cleanText(raw.password, 40).trim();
   if (Array.isArray(raw.customWords)) out.customWords = raw.customWords.filter((w): w is string => typeof w === 'string').slice(0, 100);
   return out;
 }
@@ -196,10 +198,16 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         }
         const engine = room.engine;
         const playerId = String(message.playerId ?? '').slice(0, 64);
-        const name = String(message.name ?? '').trim().slice(0, 24);
+        const name = cleanText(message.name, 24).trim();
         const avatar = String(message.avatar ?? 'fox').slice(0, 20);
         if (!playerId || !name) {
           send(ws, { t: 'error', code: 'bad_identity', message: 'Choose a name first.' });
+          return;
+        }
+        // A player removed by the host cannot come back while the room lives.
+        if (engine.isKicked(playerId)) {
+          send(ws, { t: 'error', code: 'kicked', message: 'You were removed from this room.' });
+          ws.close(4003, 'kicked');
           return;
         }
         const existing = engine.players.get(playerId);
@@ -254,6 +262,7 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         case 'chat': events = engine.chat(peer.playerId, String(message.text ?? '')); break;
         case 'reaction': events = engine.reaction(peer.playerId, String(message.emoji ?? '')); break;
         case 'kick': events = engine.kick(peer.playerId, String(message.playerId ?? '')); break;
+        case 'unkick': events = engine.unkick(peer.playerId, String(message.playerId ?? '')); break;
         case 'settings': events = engine.setSettings(peer.playerId, sanitizeSettings(message.settings) ?? {}); break;
         case 'ping': send(ws, { t: 'pong', ts: Date.now() }); break;
         case 'leave': events = engine.removePlayer(peer.playerId); ws.close(1000, 'left'); break;
@@ -277,6 +286,14 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         default: break;
       }
       dispatch(room, events);
+      // The removed player's socket is told why and closed; they stay out
+      // until the host undoes it (the engine keeps the kicked list).
+      if (message.t === 'kick') {
+        const targetId = String(message.playerId ?? '');
+        for (const other of room.peers) {
+          if (other !== peer && other.playerId === targetId) other.ws.close(4003, 'kicked');
+        }
+      }
       if (events.length) broadcastLobby();
     });
 

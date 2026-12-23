@@ -309,7 +309,7 @@ export function Settings() {
               </div>
               {SOUND_GROUPS.map((group) => {
                 const volume = settings.soundVolumes[group.id] ?? 0;
-                const testSound = group.id === 'game' ? 'correct' : group.id === 'social' ? 'invite' : 'fill';
+                const testSound = group.id === 'game' ? 'correct' : group.id === 'social' ? 'invite' : group.id === 'tools' ? 'fill' : null;
                 return (
                   <div key={group.id} className={`rounded-xl border border-line/60 bg-ink-2/40 p-3 ${settings.sound ? '' : 'opacity-60'}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -319,7 +319,7 @@ export function Settings() {
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] tabular-nums text-muted">{Math.round(volume * 100)}%</span>
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => playSound(testSound, settings.sound, settings.soundVolumes)}>Test</Button>
+                        {testSound && <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => playSound(testSound, settings.sound, settings.soundVolumes)}>Test</Button>}
                       </div>
                     </div>
                     <input

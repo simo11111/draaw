@@ -83,15 +83,23 @@ export class RoomSocket {
         this.handlers.onStatus('open');
         this.flush();
       }
-      if (message.t === 'error') this.handlers.onJoinError?.(message.code, message.message);
+      if (message.t === 'error') {
+        this.handlers.onJoinError?.(message.code, message.message);
+        // A kicked player must not be reconnected silently.
+        if (message.code === 'kicked') {
+          this.closedByUser = true;
+          this.ws?.close(4003, 'kicked');
+        }
+      }
       if (message.t === 'pong') this.lastPong = Date.now();
       this.handlers.onMessage(message);
     };
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       this.ws = null;
       this.joined = false;
       this.stopPing();
-      if (this.closedByUser) {
+      if (event.code === 4003) this.handlers.onJoinError?.('kicked', 'You were removed from this room.');
+      if (this.closedByUser || event.code === 4003) {
         this.handlers.onStatus('closed');
         return;
       }
@@ -183,6 +191,7 @@ export class RoomSocket {
   chat(text: string): void { this.raw({ t: 'chat', text }); }
   reaction(emoji: string): void { this.raw({ t: 'reaction', emoji }); }
   kick(playerId: string): void { this.raw({ t: 'kick', playerId }); }
+  unkick(playerId: string): void { this.raw({ t: 'unkick', playerId }); }
   updateSettings(settings: Partial<RoomSettings>): void { this.raw({ t: 'settings', settings }); }
   /** Retries the join handshake, for example with the password the player just typed. */
   retryJoin(password?: string): void {
