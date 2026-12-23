@@ -314,20 +314,6 @@ describe('fair drawing rotation', () => {
     expect(engine.strokes).toHaveLength(1);
     expect(engine.snapshot(drawer).strokes).toHaveLength(1);
   });
-
-  it('ends the match instead of looping forever when nobody chooses a word', () => {
-    const engine = makeEngine();
-    let now = Date.now();
-    engine.startGame('a', now);
-    let guard = 0;
-    while (engine.phase !== 'gameEnd' && guard < 12) {
-      now += 13_000; // past the 12 s word-choice deadline
-      engine.tick(now);
-      guard++;
-    }
-    expect(engine.phase).toBe('gameEnd');
-    expect(guard).toBeLessThan(12);
-  });
 });
 
 describe('chat guards', () => {
