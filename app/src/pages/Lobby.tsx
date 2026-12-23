@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, LevelBadge, Progress } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, LevelBadge } from '../components/ui';
 import { RoomDoodle } from '../components/Art';
-import { DEMO_ROOMS, LADDER, type DemoRoom } from '../data/demo';
+import { DEMO_ROOMS, type DemoRoom } from '../data/demo';
 import { CATEGORY_META } from '../game/words';
-import { config, isRealtimeConfigured, isSupabaseConfigured } from '../config';
-import { fetchLeaderboard } from '../lib/supabase';
+import { config, isRealtimeConfigured } from '../config';
+import { setAmbient, stopAmbient } from '../lib/audio';
 
 interface LiveRoom {
   code: string;
@@ -49,7 +49,12 @@ function toDemoRoom(room: LiveRoom): DemoRoom {
 }
 
 export function Lobby() {
-  const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
+  const { profile, friends, settings, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
+  // A quiet ambient pad while browsing the lobby, gone when the page closes.
+  useEffect(() => {
+    setAmbient(settings.sound && settings.music, settings.soundVolumes);
+    return () => stopAmbient();
+  }, [settings.sound, settings.music, settings.soundVolumes]);
   const [langFilter, setLangFilter] = useState('all');
   const [themeFilter, setThemeFilter] = useState('all');
   const [query, setQuery] = useState('');
@@ -64,7 +69,6 @@ export function Lobby() {
     roomsSignature.current = signature;
     setLiveRooms(filtered.map(toDemoRoom));
   };
-  const [topPlayers, setTopPlayers] = useState(() => (isSupabaseConfigured ? [] : LADDER.slice(0, 3)));
 
   // The room directory is pushed over a WebSocket, so a room that closes
   // disappears from every browser immediately instead of after a poll.
@@ -140,31 +144,6 @@ export function Lobby() {
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    let cancelled = false;
-    void fetchLeaderboard('weekly', 3).then((rows) => {
-      if (cancelled || !rows) return;
-      setTopPlayers(
-        rows.map((row) => ({
-          id: row.user_id,
-          username: row.profiles?.username ?? 'player',
-          displayName: row.profiles?.display_name ?? 'Player',
-          avatar: row.profiles?.avatar_seed ?? 'fox',
-          country: row.profiles?.country ?? row.country ?? '',
-          level: row.profiles?.level ?? 1,
-          xp: row.profiles?.xp ?? 0,
-          wins: row.wins,
-          points: row.points,
-          trend: (row.previous_rank ?? row.rank ?? 0) - (row.rank ?? 0),
-        })),
-      );
-    });
-    return () => {
-      cancelled = true;
     };
   }, []);
 
@@ -418,22 +397,6 @@ export function Lobby() {
           </Card>
 
           <Card className="p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold">{tr('Your progress', 'Progression', 'تقدمك')}</h2>
-              <Badge tone="gold">{profile.level}</Badge>
-            </div>
-            <div className="mt-3 flex items-center gap-3">
-              <Avatar seed={profile.avatar} name={profile.displayName} size={46} frame={profile.avatarFrame} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{profile.displayName}</div>
-                <div className="text-[10px] text-muted">{profile.matches} {t('matches')} · {profile.wins} {t('wins')}</div>
-              </div>
-            </div>
-            <Progress className="mt-3" value={profile.xp % 500} max={500} />
-            <div className="mt-1.5 flex justify-between text-[10px] text-muted"><span>{profile.xp % 500}/500 XP</span><span>{profile.points.toLocaleString()} pts</span></div>
-          </Card>
-
-          <Card className="p-4">
             <h2 className="font-display text-sm font-bold">{tr('Recent rooms', 'Salons récents', 'غرف حديثة')}</h2>
             <div className="mt-2 space-y-1">
               {recentRoomCodes.slice(0, 4).map((recentCode) => (
@@ -450,25 +413,6 @@ export function Lobby() {
                 </button>
               ))}
             </div>
-          </Card>
-
-          <Card className="p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold">{tr('Top this week', 'Top de la semaine', 'الأفضل هذا الأسبوع')}</h2>
-              {!isSupabaseConfigured && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-muted">{tr('preview', 'aperçu', 'معاينة')}</span>}
-            </div>
-            <div className="mt-2 space-y-2">
-              {topPlayers.map((player, index) => (
-                <div key={player.id} className="flex items-center gap-2">
-                  <span className={`w-3 text-[10px] font-bold ${index === 0 ? 'text-gold' : 'text-muted'}`}>{index + 1}</span>
-                  <Avatar seed={player.avatar} size={24} />
-                  <span className="min-w-0 flex-1 truncate text-xs text-cream">{player.displayName}</span>
-                  <span className="font-display text-[10px] font-bold text-muted">{player.points.toLocaleString()}</span>
-                </div>
-              ))}
-              {topPlayers.length === 0 && <p className="text-xs text-muted">{tr('No ranked players yet.', 'Aucun joueur classé.', 'لا لاعبين مصنفين بعد.')}</p>}
-            </div>
-            <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => go('/rankings')}>{t('rankings')}</Button>
           </Card>
         </aside>
       </div>
