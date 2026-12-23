@@ -222,7 +222,8 @@ describe('authoritative game flow', () => {
     for (const guesser of guessers) engine.guess(guesser, word);
     expect(engine.phase).toBe('roundEnd');
     expect(engine.lastRound?.guesses.length).toBe(2);
-    expect(engine.players.get(drawer)?.score).toBeGreaterThan(0);
+    // Guessing is the only way to score: the drawer earns no bonus.
+    expect(engine.players.get(drawer)?.score).toBe(0);
 
     const next = engine.tick(Date.now() + 6500);
     expect(next.length).toBeGreaterThan(0);

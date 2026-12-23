@@ -143,7 +143,7 @@ describe('multiplayer room over WebSockets', () => {
     if (roundEnd.t !== 'roundEnd') throw new Error('expected round end');
     expect(roundEnd.result.word).toBe(word);
     expect(roundEnd.result.guesses.length).toBe(1);
-    expect(roundEnd.result.drawerPoints).toBeGreaterThan(0);
+    expect(roundEnd.result.drawerPoints).toBe(0);
 
     a.close();
     b.close();
@@ -187,7 +187,7 @@ describe('multiplayer room over WebSockets', () => {
     const a = await TestClient.connect(server.port, 'FULL01');
     const b = await TestClient.connect(server.port, 'FULL01');
 
-    a.send({ t: 'join', code: 'FULL01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Full match', pointsGoal: 50, roundSeconds: 30, language: 'en', maxPlayers: 8 } });
+    a.send({ t: 'join', code: 'FULL01', playerId: 'player_A', name: 'Alice', avatar: 'fox', settings: { name: 'Full match', pointsGoal: 20, roundSeconds: 30, language: 'en', maxPlayers: 8 } });
     await a.waitFor((m) => m.t === 'welcome');
     b.send({ t: 'join', code: 'FULL01', playerId: 'player_B', name: 'Bob', avatar: 'owl' });
     await b.waitFor((m) => m.t === 'welcome');
@@ -197,7 +197,7 @@ describe('multiplayer room over WebSockets', () => {
     let choosingB = await b.waitFor((m) => m.t === 'state' && m.room.phase === 'choosing', 8000);
     if (choosingA.t !== 'state' || choosingB.t !== 'state') throw new Error('expected choosing state');
 
-    for (let turn = 0; turn < 2; turn++) {
+    for (let turn = 0; turn < 6; turn++) {
       const drawerIsA = choosingA.room.drawerId === 'player_A';
       const drawer = drawerIsA ? a : b;
       const guesser = drawerIsA ? b : a;
@@ -228,7 +228,7 @@ describe('multiplayer room over WebSockets', () => {
 
     a.close();
     b.close();
-  }, 30_000);
+  }, 45_000);;
 
   it('restores the in-progress drawing when the drawer reconnects', async () => {
     const code = 'RECON1';

@@ -1004,13 +1004,13 @@ export function GameRoom({ code }: { code: string }) {
                       ))}
                     </div>
                     {room.lastRound.reason === 'skipped' ? (
-                      <div className="mt-3 border-t border-line/60 pt-2 text-[11px] text-muted">The drawer skipped this turn - no drawer bonus.</div>
-                    ) : (
+                      <div className="mt-3 border-t border-line/60 pt-2 text-[11px] text-muted">The drawer skipped this turn.</div>
+                    ) : room.lastRound.drawerPoints > 0 ? (
                       <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2 text-[11px]">
                         <span className="text-muted">Drawer bonus</span>
                         <span className="font-bold text-gold">+{room.lastRound.drawerPoints}</span>
                       </div>
-                    )}
+                    ) : null}
                     <div className="mt-2 text-[10px] text-muted">Next turn in {room.timeLeft}s…</div>
                   </div>
                 </div>

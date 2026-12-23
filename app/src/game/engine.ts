@@ -540,7 +540,9 @@ export class RoomEngine {
       .map((p, index) => ({ playerId: p.id, name: p.name, points: p.roundPoints, order: index + 1 }));
     // A skipped turn earns the drawer nothing; otherwise the drawer is paid
     // for every successful guess plus a small bonus for a fully solved round.
-    const drawerPoints = reason === 'skipped' ? 0 : guesses.length * 25 + (reason === 'all-guessed' ? 20 : 0);
+    // No drawer bonus: players earn points only by guessing. The drawer's
+    // round is tracked for the recap but never paid.
+    const drawerPoints = 0;
     if (drawer) {
       drawer.score += drawerPoints;
       drawer.roundPoints = drawerPoints;
