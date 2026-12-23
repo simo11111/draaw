@@ -162,11 +162,14 @@ export interface CloudPublicProfile {
   country: string | null;
 }
 
-/** Public player search. RLS hides private profiles of people you do not know. */
+/** Public player search. The definer lookup finds people whose profile is
+ * friend-private; the direct read stays for databases that predate it. */
 export async function searchCloudProfiles(term: string, limit = 8): Promise<CloudPublicProfile[] | null> {
   if (!supabase) return null;
   const safe = term.trim().replace(/[%_,()"\\]/g, ' ').replace(/\s+/g, ' ').slice(0, 40);
   if (safe.length < 2) return [];
+  const viaLookup = await supabase.rpc('lookup_players', { term: safe, max_rows: limit });
+  if (!viaLookup.error) return (viaLookup.data ?? []) as CloudPublicProfile[];
   const { data, error } = await supabase
     .from('profiles')
     .select('id,username,display_name,avatar_seed,level,country')
@@ -174,6 +177,19 @@ export async function searchCloudProfiles(term: string, limit = 8): Promise<Clou
     .limit(limit);
   if (error) return null;
   return (data ?? []) as CloudPublicProfile[];
+}
+
+/**
+ * Finds the account behind a username even when their profile is hidden by
+ * privacy. Returns only the same minimal fields the search shows.
+ */
+export async function findPlayerByUsername(username: string): Promise<CloudPublicProfile | null> {
+  if (!supabase) return null;
+  const clean = username.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(clean)) return null;
+  const { data, error } = await supabase.rpc('lookup_players', { term: clean, max_rows: 20 });
+  if (error || !Array.isArray(data)) return null;
+  return (data as CloudPublicProfile[]).find((row) => row.username === clean) ?? null;
 }
 
 export interface CloudMatchRow {
@@ -387,6 +403,14 @@ export async function fetchCloudSocial(userId: string): Promise<CloudSocial | nu
       ).data ?? []
     : [];
   const byId = new Map((requestProfiles as CloudSocialProfile[]).map((profile) => [profile.id, profile]));
+  // A request from someone whose profile is friend-private is still a real
+  // request: resolve the missing rows through the minimal definer lookup
+  // instead of dropping them silently.
+  const missing = [...new Set(otherIds.filter((id) => !byId.has(id)))];
+  if (missing.length) {
+    const { data: extra } = await supabase.rpc('public_profiles', { ids: missing });
+    for (const profile of (extra ?? []) as CloudSocialProfile[]) byId.set(profile.id, profile);
+  }
   const incoming: CloudRequest[] = [];
   const outgoing: CloudRequest[] = [];
   for (const request of requests ?? []) {
@@ -426,7 +450,7 @@ export async function sendCloudFriendRequest(username: string): Promise<{ error:
   if (!supabase) return { error: 'Supabase is not configured yet.' };
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) return { error: 'Sign in to add friends.' };
-  const target = await fetchProfileByUsername(username);
+  const target = (await findPlayerByUsername(username)) ?? (await fetchProfileByUsername(username));
   if (!target) return { error: 'No player with that username.' };
   if (target.id === userData.user.id) return { error: 'That is your own profile.' };
   const { error } = await supabase

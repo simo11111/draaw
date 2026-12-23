@@ -442,3 +442,29 @@ describe('chat guards', () => {
     expect(message?.kind).toBe('system');
   });
 });
+
+describe('a room that empties ends its match', () => {
+  it('ends the match when a kick leaves a single player', () => {
+    const engine = makeEngine();
+    engine.startGame('a', Date.now());
+    engine.kick('a', 'b');
+    expect(engine.phase).not.toBe('gameEnd');
+    engine.kick('a', 'c');
+    expect(engine.phase).toBe('gameEnd');
+    expect(engine.messages.some((message) => message.text.includes('ending the match'))).toBe(true);
+  });
+
+  it('ends the match after the last other player stays away past the grace period', () => {
+    const engine = makeEngine();
+    let now = Date.now();
+    engine.startGame('a', now);
+    const host = engine.hostId;
+    for (const id of ['a', 'b', 'c']) if (id !== host) engine.removePlayer(id, now);
+    now += 1000;
+    engine.tick(now); // starts the grace window
+    expect(engine.phase).not.toBe('gameEnd');
+    now += 21_000;
+    engine.tick(now);
+    expect(engine.phase).toBe('gameEnd');
+  });
+});

@@ -186,6 +186,8 @@ export class RoomEngine {
   guessOrder = 0;
   seq = 0;
   drawerDisconnectedAt: number | null = null;
+  /** When the room first dropped below two connected players. */
+  loneSince: number | null = null;
   /** player id -> name for players the host removed; kept until the room dies. */
   kicked = new Map<string, string>();
   /** Consecutive word-choice timeouts, used to auto-pick after a full cycle. */
@@ -263,10 +265,15 @@ export class RoomEngine {
     this.turnOrder = this.turnOrder.filter((pid) => pid !== targetId);
     if (this.turnIndex >= this.turnOrder.length) this.turnIndex = 0;
     this.system(`${target.name} was removed by the host`, 'system');
+    this.ensureHost();
+    // A kick is deliberate: if it leaves nobody to play against, the match ends.
+    if (this.phase !== 'lobby' && this.phase !== 'gameEnd' && this.drawPool().length < MIN_PLAYERS) {
+      this.system('Not enough players left - ending the match', 'system');
+      return this.endGame();
+    }
     if (targetId === this.drawerId && (this.phase === 'drawing' || this.phase === 'choosing')) {
       return [...this.endRound(Date.now(), 'drawer-left'), ...this.state()];
     }
-    this.ensureHost();
     return this.state();
   }
 
@@ -619,6 +626,19 @@ export class RoomEngine {
   }
 
   tick(now = Date.now()): EngineEvent[] {
+    // One player alone cannot play: after a short grace for reconnects the
+    // match ends instead of skipping turns forever.
+    if ((this.phase === 'choosing' || this.phase === 'drawing') && this.drawPool().length < MIN_PLAYERS) {
+      if (this.loneSince === null) {
+        this.loneSince = now;
+      } else if (now - this.loneSince > 20_000) {
+        this.loneSince = null;
+        this.system('Not enough players left - ending the match', 'system');
+        return this.endGame();
+      }
+    } else {
+      this.loneSince = null;
+    }
     if (this.phase === 'choosing') {
       if (this.drawerId && this.drawerDisconnectedAt && now - this.drawerDisconnectedAt > 20_000) {
         this.drawerDisconnectedAt = null;

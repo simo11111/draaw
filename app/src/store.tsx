@@ -13,6 +13,7 @@ import {
   fetchCloudSettings,
   fetchCloudSocial,
   fetchProfileByUsername,
+  findPlayerByUsername,
   fetchRoomInvites,
   removeCloudFriendship,
   respondCloudRequest,
@@ -908,7 +909,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     if (clean === data.profile.username) return null;
     if (supabase && cloudUser) {
-      const taken = await fetchProfileByUsername(clean);
+      const taken = (await findPlayerByUsername(clean)) ?? (await fetchProfileByUsername(clean));
       if (taken && taken.id !== cloudUser.id) return 'That username is already taken. Try another one.';
       const { error } = await saveCloudProfile({ username: clean });
       if (error) return error;
