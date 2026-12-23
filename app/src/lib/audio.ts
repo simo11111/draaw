@@ -101,10 +101,12 @@ export function unlockAudio(): void {
 /** Installs the one-time audio unlock listeners. Returns a cleanup function. */
 export function installAudioUnlock(): () => void {
   if (typeof window === 'undefined') return () => {};
-  const events = ['pointerdown', 'touchstart', 'keydown'] as const;
+  const events = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
   const handler = () => {
     unlockAudio();
-    for (const event of events) window.removeEventListener(event, handler);
+    if (context?.state === 'running') {
+      for (const event of events) window.removeEventListener(event, handler);
+    }
   };
   for (const event of events) window.addEventListener(event, handler, { passive: true });
   return () => {
@@ -190,6 +192,11 @@ let ambient: AmbientNode | null = null;
 /** What the current page wants to hear; kept so the first tap can start it. */
 let ambientRequest: { volume: number } | null = null;
 
+const MUSIC_LEVEL = 0.18;
+const BEAT = 0.42;
+/** A minor pentatonic phrase; 0 is a rest. */
+const MELODY = [440, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25, 392, 0, 440, 523.25, 440, 0, 0, 0];
+
 /**
  * A very quiet three-voice pad with a slow filter sweep. No audio file, so it
  * loops forever without a seam and costs nothing to download.
@@ -226,11 +233,28 @@ function buildAmbient(ac: AudioContext, volume: number): AmbientNode {
   lfoGain.gain.value = 160;
   lfo.connect(lfoGain).connect(filter.frequency);
   lfo.start();
-  master.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.03 * volume), ac.currentTime + 2);
+  master.gain.exponentialRampToValueAtTime(Math.max(0.0001, MUSIC_LEVEL * volume), ac.currentTime + 2);
+
+  // A soft original loop: one note per beat, scheduled slightly ahead.
+  let step = 0;
+  let next = ac.currentTime + 0.1;
+  const schedule = () => {
+    if (ac.state !== 'running') return;
+    if (next < ac.currentTime) next = ac.currentTime + 0.1;
+    while (next < ac.currentTime + 2) {
+      const freq = MELODY[step % MELODY.length];
+      if (freq) tone(ac, master, { freq, start: next - ac.currentTime, duration: BEAT * 1.6, type: 'triangle', gain: 0.45 });
+      next += BEAT;
+      step += 1;
+    }
+  };
+  schedule();
+  const timer = setInterval(schedule, 500);
 
   return {
     gain: master,
     stop: () => {
+      clearInterval(timer);
       try {
         const now = ac.currentTime;
         master.gain.cancelScheduledValues(now);
@@ -254,7 +278,7 @@ function ensureAmbient(ac: AudioContext, volume: number): void {
     ambient = buildAmbient(ac, volume);
     return;
   }
-  ambient.gain.gain.setTargetAtTime(Math.max(0.0001, 0.03 * volume), ac.currentTime, 0.5);
+  ambient.gain.gain.setTargetAtTime(Math.max(0.0001, MUSIC_LEVEL * volume), ac.currentTime, 0.5);
 }
 
 /**

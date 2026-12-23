@@ -9,7 +9,7 @@ import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomSettings, RoomView, WordCategory } from '../game/types';
 import { submitReport } from '../lib/supabase';
-import { playSound, setAmbient, stopAmbient } from '../lib/audio';
+import { playSound } from '../lib/audio';
 
 const COLORS = [
   '#000000', '#211219', '#404040', '#808080', '#C0C0C0', '#FFFFFF',
@@ -663,12 +663,6 @@ export function GameRoom({ code }: { code: string }) {
 
   // ------------------------------------------------------------ sound effects
   const volumes = settings.soundVolumes;
-  // Ambient pad for the room and its lobby; muted by the master toggle or the
-  // music toggle, and stopped when the room page is left.
-  useEffect(() => {
-    setAmbient(settings.sound && settings.music, volumes);
-    return () => stopAmbient();
-  }, [settings.sound, settings.music, volumes]);
   const lastMessageRef = useRef<string | null>(null);
   useEffect(() => {
     const messages = room?.messages;
