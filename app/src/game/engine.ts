@@ -154,6 +154,7 @@ interface EngineSerialized {
   guessOrder: number;
   seq: number;
   drawerDisconnectedAt: number | null;
+  skipsInARow?: number;
 }
 
 export class RoomEngine {
@@ -182,6 +183,8 @@ export class RoomEngine {
   guessOrder = 0;
   seq = 0;
   drawerDisconnectedAt: number | null = null;
+  /** Turns in a row that ended without anyone choosing a word. */
+  skipsInARow = 0;
 
   private rng: () => number;
 
@@ -288,6 +291,7 @@ export class RoomEngine {
     this.phase = 'choosing';
     this.round = 1;
     this.turnsPlayed = 0;
+    this.skipsInARow = 0;
     this.turnOrder = shuffle(pool.map((p) => p.id), this.rng);
     this.turnIndex = -1;
     this.lastRound = null;
@@ -364,6 +368,7 @@ export class RoomEngine {
     if (this.phase !== 'choosing' || playerId !== this.drawerId) return [];
     if (!this.wordChoices.includes(word)) return [];
     this.word = word;
+    this.skipsInARow = 0;
     this.phase = 'drawing';
     this.revealed = new Set();
     this.strokes = [];
@@ -543,6 +548,7 @@ export class RoomEngine {
     this.phase = 'lobby';
     this.round = 1;
     this.turnsPlayed = 0;
+    this.skipsInARow = 0;
     this.turnIndex = -1;
     this.drawerId = null;
     this.word = '';
@@ -572,9 +578,15 @@ export class RoomEngine {
         this.timeLeft = left;
         if (left <= 0) {
           // Nobody is forced to draw: a drawer who does not pick a word in
-          // time is skipped and the turn passes to the next player.
+          // time is skipped and the turn passes to the next player - but a
+          // whole cycle of skips ends the match instead of looping forever.
           const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
           this.system(`${drawer?.name ?? 'The drawer'} did not choose a word in time`, 'system');
+          this.skipsInARow++;
+          if (this.skipsInARow >= Math.max(2, this.drawPool().length)) {
+            this.system('Nobody chose a word - ending the match', 'system');
+            return this.endGame();
+          }
           return this.nextTurn(now);
         }
         return this.state();
@@ -780,6 +792,7 @@ export class RoomEngine {
       phase: this.phase,
       round: this.round,
       turnsPlayed: this.turnsPlayed,
+      skipsInARow: this.skipsInARow,
       turnOrder: this.turnOrder,
       turnIndex: this.turnIndex,
       drawerId: this.drawerId,
@@ -811,6 +824,7 @@ export class RoomEngine {
     engine.phase = data.phase;
     engine.round = data.round;
     engine.turnsPlayed = data.turnsPlayed ?? 0;
+    engine.skipsInARow = data.skipsInARow ?? 0;
     engine.turnOrder = data.turnOrder;
     engine.turnIndex = data.turnIndex;
     engine.drawerId = data.drawerId;
