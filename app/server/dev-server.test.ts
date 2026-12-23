@@ -143,7 +143,7 @@ describe('multiplayer room over WebSockets', () => {
     if (roundEnd.t !== 'roundEnd') throw new Error('expected round end');
     expect(roundEnd.result.word).toBe(word);
     expect(roundEnd.result.guesses.length).toBe(1);
-    expect(roundEnd.result.drawerPoints).toBe(0);
+    expect(roundEnd.result.drawerPoints).toBe(1);
 
     a.close();
     b.close();
