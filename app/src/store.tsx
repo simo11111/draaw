@@ -463,6 +463,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const localProfileRef = useRef<PlayerProfile | null>(null);
   const toastId = useRef(0);
 
+  /**
+   * A cloud write refused because there is no signed-in user means the local
+   * session is dead. Instead of a toast the player cannot act on, drop the
+   * session and show the sign-in screen - signing in again loads everything.
+   */
+  const endDeadSession = useCallback(() => {
+    setSessionNotice(SESSION_EXPIRED_MESSAGE);
+    setIsGuest(false);
+    writeGuest(false);
+    if (supabase) void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -870,6 +882,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (Object.keys(cloud).length) {
       void saveCloudProfile(cloud).then(({ error }) => {
         if (!error) return;
+        if (/sign in/i.test(error)) {
+          endDeadSession();
+          return;
+        }
         toast(
           error.includes('profiles_country_check')
             ? 'That country code is not accepted. Pick a country from the list.'
@@ -878,7 +894,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         );
       });
     }
-  }, [cloudUser, toast]);
+  }, [cloudUser, toast, endDeadSession]);
 
   /**
    * Changes the username (the public handle, not the display name). It is
@@ -908,9 +924,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const cloudPatch = settingsToCloud(patch);
     if (!Object.keys(cloudPatch).length) return;
     void saveCloudSettings(cloudPatch).then(({ error }) => {
-      if (error) toast(error, 'error');
+      if (!error) return;
+      if (/sign in/i.test(error)) {
+        endDeadSession();
+        return;
+      }
+      toast(error, 'error');
     });
-  }, [cloudUser, toast]);
+  }, [cloudUser, toast, endDeadSession]);
 
   const sendFriendRequest = useCallback((username: string) => {
     const clean = username.trim().toLowerCase();
