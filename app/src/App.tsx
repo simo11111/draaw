@@ -2,11 +2,10 @@ import { useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
-import { Button, Icon, ToastViewport } from './components/ui';
+import { AchievementCelebration, Button, Icon, ToastViewport } from './components/ui';
 import { playSound, setMusic } from './lib/audio';
 import { Landing } from './pages/Landing';
 import { Lobby } from './pages/Lobby';
-import { CreateRoom } from './pages/CreateRoom';
 import { GameRoom } from './pages/GameRoom';
 import { Profile } from './pages/Profile';
 import { Rankings } from './pages/Rankings';
@@ -20,10 +19,16 @@ import { ConfirmEmail } from './pages/ConfirmEmail';
 import { Auth } from './pages/Auth';
 import { isSupabaseConfigured, config } from './config';
 
+function CreateRoomRedirect() {
+  const { go } = useApp();
+  useEffect(() => { go('/lobby?create=1'); }, [go]);
+  return null;
+}
+
 function Screens() {
   const path = useRoute();
   const { page, param } = matchRoute(path);
-  const { toasts, cloudUser, isGuest, roomInvites, joinInvite, dismissInvite, settings } = useApp();
+  const { toasts, cloudUser, isGuest, roomInvites, joinInvite, dismissInvite, settings, achievementCelebration, dismissAchievementCelebration } = useApp();
   const immersive = page === 'room' || page === 'blocked';
   const latestInvite = roomInvites[0];
   const playedInvites = useRef<Set<string>>(new Set());
@@ -52,7 +57,8 @@ function Screens() {
     return (
       <div className="min-h-screen">
         <Auth />
-        <ToastViewport toasts={toasts} />
+        <AchievementCelebration achievement={achievementCelebration} onClose={dismissAchievementCelebration} />
+      <ToastViewport toasts={toasts} />
       </div>
     );
   }
@@ -65,7 +71,7 @@ function Screens() {
         {page === 'confirm' && <ConfirmEmail />}
         {page === 'home' && <Landing />}
         {page === 'lobby' && <Lobby />}
-        {page === 'create' && <CreateRoom />}
+        {page === 'create-redirect' && <CreateRoomRedirect />}
         {page === 'room' && <GameRoom code={param ?? 'DEMO1'} />}
         {page === 'profile' && <Profile username={param} />}
         {page === 'rankings' && <Rankings />}

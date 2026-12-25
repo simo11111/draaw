@@ -228,21 +228,22 @@ export function Friends() {
             <Card key={friend.id} className="group animate-message-in p-4 transition hover:border-accent/40">
               <div className="flex items-start gap-3">
                 <div className="relative">
-                  <Avatar seed={friend.avatar} name={friend.displayName} size={48} frame={friend.online ? 'crimson' : 'none'} />
-                  <span className={`absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
+                  <Avatar seed={friend.avatar} imageUrl={friend.avatarUrl} name={friend.displayName} size={56} frame={friend.online ? 'crimson' : 'none'} />
+                  <span className={`absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{friend.displayName}</span><LevelBadge level={friend.level} size="sm" /></div>
-                  <div className="text-[10px] text-muted">@{friend.username}</div>
-                  <div className={`mt-1 flex items-center gap-1 text-[10px] ${friend.online ? 'text-success' : 'text-muted'}`}>
-                    <span className={`h-1 w-1 rounded-full ${friend.online ? 'bg-success' : 'bg-muted'}`} /> {friend.online ? friend.status : 'Offline'}
+                  <div className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold text-cream">{friend.displayName}</span><LevelBadge level={friend.level} size="sm" /></div>
+                  <div className="text-[11px] text-muted">@{friend.username}</div>
+                  <div className={`mt-1.5 flex items-center gap-1.5 text-[11px] ${friend.online ? 'text-success' : 'text-muted'}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${friend.online ? 'bg-success' : 'bg-muted'}`} />
+                    <span>{friend.online ? friend.status : tr('Offline', 'Hors ligne', 'غير متصل')}</span>
                   </div>
                 </div>
               </div>
-              <div className="mt-3 flex items-center gap-1.5">
-                <Button size="sm" variant="secondary" className="flex-1" icon="play" onClick={() => invite(friend)}>{tr('Invite', 'Inviter', 'دعوة')}</Button>
-                <Button size="sm" variant="ghost" onClick={() => go('/profile/' + friend.username)} aria-label="View profile"><Icon name="user" size={14} /></Button>
-                <Button size="sm" variant="ghost" onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })} aria-label="Remove friend"><Icon name="trash" size={14} /></Button>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <Button size="sm" variant="secondary" icon="play" onClick={() => invite(friend)}>{tr('Invite', 'Inviter', 'دعوة')}</Button>
+                <Button size="sm" variant="secondary" icon="chat" onClick={() => { go('/profile/' + friend.username); }}>{tr('Message', 'Message', 'رسالة')}</Button>
+                <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })}>{tr('Remove', 'Retirer', 'إزالة')}</Button>
               </div>
             </Card>
           ))}

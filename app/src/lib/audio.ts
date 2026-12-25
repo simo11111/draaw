@@ -418,9 +418,17 @@ function showFailedBadge(code: number | null): void {
   if (ytWrap) ytWrap.style.display = 'block';
   if (ytFailedBadge) {
     ytFailedBadge.style.display = 'flex';
+    const hint = code === 101 || code === 150
+      ? 'embedding blocked for this video'
+      : code === 153 ? 'player configuration error'
+      : code === 100 ? 'video not found'
+      : code === 2 ? 'invalid parameter'
+      : code === 5 ? 'HTML5 player error'
+      : 'playback error';
     ytFailedBadge.textContent = code
-      ? `♪ Music failed (${code}) — tap to retry`
-      : '♪ Music failed — tap to retry';
+      ? `Music failed (${code}: ${hint}) - tap to retry`
+      : 'Music failed (network/load) - tap to retry';
+    ytFailedBadge.title = `Music error ${code ?? 'unknown'}: ${hint}. If embedding is blocked, set VITE_MUSIC_URL to an embeddable YouTube link or a direct audio file.`;
   }
 }
 

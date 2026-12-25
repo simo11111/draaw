@@ -473,7 +473,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
           </Select>
           <Select label="Points to win" value={goal} onChange={(e) => setGoal(Number(e.target.value))}>
             <option value={0}>Endless</option>
-            {[200, 300, 500, 800, 1200].map((n) => <option key={n} value={n}>{n} pts</option>)}
+            {[200, 300, 500, 800, 1200, 1500, 2000, 3000, 4000, 5000, 6000, 7000].map((n) => <option key={n} value={n}>{n} pts</option>)}
           </Select>
           <Select label={`Maximum players (${room.players.length} in the room)`} value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))}>
             {[2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50].filter((n, i, all) => all.indexOf(n) === i && n >= room.players.length).map((n) => <option key={n} value={n}>{n} players</option>)}
@@ -512,7 +512,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       </Modal>
 
       <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-muted">
-        <Avatar seed={profile.avatar} size={14} /> you are {profile.displayName} · {room.hostId === session.myId ? 'host' : 'guest'}
+        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} size={14} /> you are {profile.displayName} · {room.hostId === session.myId ? 'host' : 'guest'}
       </div>
     </div>
   );

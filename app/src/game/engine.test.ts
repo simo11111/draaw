@@ -216,7 +216,7 @@ describe('authoritative game flow', () => {
   });
 
   it('ends the turn when every guesser has guessed and awards the drawer', () => {
-    const engine = makeEngine();
+    const engine = makeEngine({ pointsGoal: 0 });
     const { drawer, word } = startTurn(engine);
     const guessers = ['a', 'b', 'c'].filter((id) => id !== drawer);
     for (const guesser of guessers) engine.guess(guesser, word);

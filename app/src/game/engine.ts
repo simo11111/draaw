@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   isPublic: true,
   maxPlayers: 20,
   roundSeconds: 80,
-  pointsGoal: 7000,
+  pointsGoal: 300,
   language: 'en',
   categories: [],
 };

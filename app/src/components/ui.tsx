@@ -7,6 +7,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { RANK_TIERS, rankForLevel, type RankTier } from '../store';
+import { avatarPalette, avatarSeedOrHash, resolveAvatarImage } from '../lib/avatar';
 
 // ------------------------------------------------------------------ icons
 
@@ -131,25 +132,6 @@ export function Logo({ compact = false, size = 36 }: { compact?: boolean; size?:
 
 // ------------------------------------------------------------------ avatar
 
-const AVATAR_PALETTES = [
-  ['#E54858', '#7A1020'],
-  ['#F5C66B', '#A35B16'],
-  ['#7FE3D2', '#1F6E63'],
-  ['#8FC9FF', '#2A4E85'],
-  ['#F0A6FF', '#6F2C86'],
-  ['#4FD1A1', '#1E6B52'],
-  ['#FF9A76', '#8C3425'],
-  ['#C7C9D1', '#4A4F63'],
-];
-
-function hash(seed: string): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return h;
-}
-
-const MASCOTS = ['fox', 'cat', 'owl', 'ghost', 'robot', 'blob', 'frog', 'lion'] as const;
-
 function Mascot({ variant }: { variant: string }) {
   switch (variant) {
     case 'cat':
@@ -166,15 +148,40 @@ function Mascot({ variant }: { variant: string }) {
       return <><circle cx="21" cy="21" r="8" fill="#F8F2F3" /><circle cx="43" cy="21" r="8" fill="#F8F2F3" /><circle cx="21" cy="21" r="3.4" fill="#211219" /><circle cx="43" cy="21" r="3.4" fill="#211219" /><ellipse cx="32" cy="38" rx="18" ry="14" fill="#F8F2F3" /><path d="M21 40c3 5 8 7 11 7s8-2 11-7" stroke="#211219" strokeWidth="2.4" strokeLinecap="round" /><circle cx="27" cy="33" r="1.6" fill="#E54858" opacity=".6" /><circle cx="37" cy="33" r="1.6" fill="#E54858" opacity=".6" /></>;
     case 'lion':
       return <><circle cx="32" cy="36" r="22" fill="#F8F2F3" opacity=".28" /><circle cx="32" cy="36" r="17" fill="#F8F2F3" /><circle cx="26" cy="34" r="2.2" fill="#211219" /><circle cx="38" cy="34" r="2.2" fill="#211219" /><ellipse cx="32" cy="41" rx="4" ry="3" fill="#211219" /><path d="M25 45c2 1.5 4 2 7 2s5-.5 7-2" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /><path d="M13 26c2 4 4 6 6 7M51 26c-2 4-4 6-6 7M12 40c2 1 4 2 6 2M52 40c-2 1-4 2-6 2" stroke="#F8F2F3" strokeWidth="2" strokeLinecap="round" opacity=".7" /></>;
+    case 'panda':
+      return <><circle cx="17" cy="22" r="8" fill="#211219" /><circle cx="47" cy="22" r="8" fill="#211219" /><ellipse cx="32" cy="37" rx="18" ry="16" fill="#F8F2F3" /><ellipse cx="24" cy="33" rx="5" ry="6" fill="#211219" /><ellipse cx="40" cy="33" rx="5" ry="6" fill="#211219" /><circle cx="24" cy="33" r="1.8" fill="#F8F2F3" /><circle cx="40" cy="33" r="1.8" fill="#F8F2F3" /><ellipse cx="32" cy="41" rx="3.4" ry="2.4" fill="#211219" /></>;
+    case 'tiger':
+      return <><ellipse cx="32" cy="36" rx="18" ry="16" fill="#F8F2F3" /><path d="M17 28l-6-9 10 3M47 28l6-9-10 3" fill="#F8F2F3" /><circle cx="26" cy="34" r="2.2" fill="#211219" /><circle cx="38" cy="34" r="2.2" fill="#211219" /><ellipse cx="32" cy="40" rx="3.6" ry="2.6" fill="#E54858" /><path d="M28 46c2 1.6 6 1.6 8 0" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /><path d="M24 20v6M32 18v7M40 20v6" stroke="#E54858" strokeWidth="2.4" strokeLinecap="round" /></>;
+    case 'penguin':
+      return <><ellipse cx="32" cy="36" rx="16" ry="20" fill="#211219" /><ellipse cx="32" cy="40" rx="10" ry="13" fill="#F8F2F3" /><circle cx="27" cy="30" r="2" fill="#F8F2F3" /><circle cx="37" cy="30" r="2" fill="#F8F2F3" /><path d="m32 34-4 5h8z" fill="#F5C66B" /><path d="M14 42c-3 5-1 9 3 10M50 42c3 5 1 9-3 10" stroke="#211219" strokeWidth="2.4" strokeLinecap="round" /></>;
+    case 'bear':
+      return <><circle cx="18" cy="22" r="8" fill="#F8F2F3" /><circle cx="46" cy="22" r="8" fill="#F8F2F3" /><circle cx="18" cy="22" r="3.4" fill="#E54858" opacity=".65" /><circle cx="46" cy="22" r="3.4" fill="#E54858" opacity=".65" /><ellipse cx="32" cy="38" rx="18" ry="16" fill="#F8F2F3" /><ellipse cx="32" cy="42" rx="7" ry="5.5" fill="#E7D9DD" /><ellipse cx="32" cy="39" rx="2.8" ry="2" fill="#211219" /><circle cx="25" cy="32" r="2.1" fill="#211219" /><circle cx="39" cy="32" r="2.1" fill="#211219" /></>;
+    case 'unicorn':
+      return <><path d="m32 4 3 10h-6z" fill="#F5C66B" /><ellipse cx="32" cy="38" rx="17" ry="16" fill="#F8F2F3" /><path d="M17 28c-4-6-1-12 4-13-1 5 1 8 4 10M47 28c4-6 1-12-4-13 1 5-1 8-4 10" fill="#F0A6FF" /><circle cx="26" cy="35" r="2.2" fill="#211219" /><circle cx="38" cy="35" r="2.2" fill="#211219" /><ellipse cx="32" cy="42" rx="4" ry="3" fill="#E54858" /><path d="M28 47c2 1.4 6 1.4 8 0" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /></>;
+    case 'dragon':
+      return <><path d="M15 24c-4-7 0-14 7-14l-2 7M49 24c4-7 0-14-7-14l2 7" fill="#4FD1A1" /><ellipse cx="32" cy="38" rx="18" ry="16" fill="#F8F2F3" /><path d="M22 26l3-6 3 6M36 26l3-6 3 6" fill="#E54858" /><circle cx="26" cy="36" r="2.2" fill="#211219" /><circle cx="38" cy="36" r="2.2" fill="#211219" /><ellipse cx="32" cy="43" rx="6" ry="4" fill="#E7D9DD" /><circle cx="29.5" cy="43" r="1.1" fill="#211219" /><circle cx="34.5" cy="43" r="1.1" fill="#211219" /><path d="m28 50 4 4 4-4" fill="#F8F2F3" /></>;
+    case 'koala':
+      return <><circle cx="14" cy="32" r="9" fill="#F8F2F3" /><circle cx="50" cy="32" r="9" fill="#F8F2F3" /><circle cx="14" cy="32" r="4.4" fill="#E54858" opacity=".55" /><circle cx="50" cy="32" r="4.4" fill="#E54858" opacity=".55" /><ellipse cx="32" cy="37" rx="17" ry="16" fill="#F8F2F3" /><ellipse cx="32" cy="39" rx="4.6" ry="5.6" fill="#211219" /><circle cx="24" cy="31" r="2" fill="#211219" /><circle cx="40" cy="31" r="2" fill="#211219" /><path d="M27 47c2.5 2 7.5 2 10 0" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /></>;
+    case 'whale':
+      return <><path d="M12 38c10-14 28-16 40-6-1 12-14 18-26 16-8-1-13-5-14-10z" fill="#F8F2F3" /><path d="M50 30c5-5 10-5 12-1-3 1-4 3-4 6" fill="#F8F2F3" /><ellipse cx="24" cy="36" rx="5" ry="6" fill="#F8F2F3" opacity=".9" /><circle cx="22" cy="34" r="2" fill="#211219" /><path d="M18 44c6 3 13 3 18-1" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /><path d="M28 50c1 3 4 4 7 3" stroke="#8FC9FF" strokeWidth="2.4" strokeLinecap="round" /></>;
+    case 'pig':
+      return <><ellipse cx="32" cy="37" rx="18" ry="16" fill="#F8F2F3" /><path d="M19 25l-4-9 9 3M45 25l4-9-9 3" fill="#F8F2F3" /><circle cx="26" cy="34" r="2.1" fill="#211219" /><circle cx="38" cy="34" r="2.1" fill="#211219" /><ellipse cx="32" cy="42" rx="6" ry="4.4" fill="#FF9A76" /><circle cx="29.8" cy="42" r="1.2" fill="#211219" /><circle cx="34.2" cy="42" r="1.2" fill="#211219" /><path d="M27 48c2.5 1.8 7.5 1.8 10 0" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /></>;
+    case 'bee':
+      return <><ellipse cx="32" cy="38" rx="17" ry="16" fill="#F8F2F3" /><path d="M22 26c-3 8-3 16 0 24M42 26c3 8 3 16 0 24" stroke="#211219" strokeWidth="3" /><ellipse cx="20" cy="20" rx="9" ry="6" fill="#8FC9FF" opacity=".75" /><ellipse cx="44" cy="20" rx="9" ry="6" fill="#8FC9FF" opacity=".75" /><circle cx="27" cy="34" r="2" fill="#211219" /><circle cx="37" cy="34" r="2" fill="#211219" /><path d="M28 43c2 2 6 2 8 0" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /></>;
+    case 'monkey':
+      return <><circle cx="15" cy="30" r="7" fill="#F8F2F3" /><circle cx="49" cy="30" r="7" fill="#F8F2F3" /><ellipse cx="32" cy="36" rx="18" ry="17" fill="#F8F2F3" /><ellipse cx="32" cy="41" rx="10" ry="8" fill="#E7D9DD" /><circle cx="26" cy="33" r="2.1" fill="#211219" /><circle cx="38" cy="33" r="2.1" fill="#211219" /><ellipse cx="32" cy="39" rx="2.8" ry="2" fill="#211219" /><path d="M27 46c2.5 2.2 7.5 2.2 10 0" stroke="#211219" strokeWidth="1.8" strokeLinecap="round" /></>;
+    case 'squid':
+      return <><path d="M16 38c0-14 7-22 16-22s16 8 16 22l-4-3-4 5-4-5-4 5-4-5z" fill="#F8F2F3" /><circle cx="26" cy="32" r="2.4" fill="#211219" /><circle cx="38" cy="32" r="2.4" fill="#211219" /><ellipse cx="32" cy="39" rx="3.4" ry="4" fill="#211219" /><ellipse cx="20" cy="38" rx="2.6" ry="1.8" fill="#E54858" opacity=".55" /><ellipse cx="44" cy="38" rx="2.6" ry="1.8" fill="#E54858" opacity=".55" /></>;
     default:
       return <><path d="M17 22 19 9l9 7M47 22 45 9l-9 7" fill="#F8F2F3" /><ellipse cx="32" cy="37" rx="17" ry="15" fill="#F8F2F3" /><path d="M25 33 20 35l5 2M39 33l5 2-5 2" fill="#211219" /><circle cx="27" cy="35" r="2" fill="#211219" /><circle cx="37" cy="35" r="2" fill="#211219" /><path d="M29 42h6" stroke="#211219" strokeWidth="2" strokeLinecap="round" /></>;
   }
 }
 
-export function Avatar({ seed, name, size = 44, frame = 'none', className = '' }: { seed: string; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; className?: string }) {
+export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', className = '' }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; className?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const palette = AVATAR_PALETTES[hash(seed) % AVATAR_PALETTES.length];
-  const mascot = MASCOTS.includes(seed as (typeof MASCOTS)[number]) ? seed : MASCOTS[hash(seed) % MASCOTS.length];
+  const image = resolveAvatarImage(seed, imageUrl);
+  const palette = avatarPalette(seed, bg);
+  const mascot = avatarSeedOrHash(seed);
   const frameStyle: Record<string, string> = {
     none: '0 0 0 1px rgba(248,242,243,0.16)',
     bronze: '0 0 0 2px #b87b52, 0 0 0 4px rgba(184,123,82,0.25)',
@@ -190,7 +197,7 @@ export function Avatar({ seed, name, size = 44, frame = 'none', className = '' }
       aria-label={name}
       title={name}
     >
-      {seed.startsWith("http://") || seed.startsWith("https://") ? <img src={seed} alt={name ?? "Player avatar"} className="h-full w-full object-cover" /> : (
+      {image ? <img src={image} alt={name ?? "Player avatar"} className="h-full w-full object-cover" /> : (
       <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
         <defs>
           <linearGradient id={`av-${uid}`} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
@@ -545,6 +552,46 @@ export function EmptyState({ title, text, action, icon = 'pencil' }: { title: st
 }
 
 // ------------------------------------------------------------------ toasts
+
+export interface AchievementCelebrationData {
+  id: string;
+  title: string;
+  desc: string;
+  icon: IconName;
+  color: string;
+  xp: number;
+}
+
+/** Center-screen celebration shown the moment an achievement unlocks. */
+export function AchievementCelebration({ achievement, onClose }: { achievement: AchievementCelebrationData | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!achievement) return;
+    const timer = window.setTimeout(onClose, 6000);
+    return () => window.clearTimeout(timer);
+  }, [achievement, onClose]);
+  if (!achievement) return null;
+  return (
+    <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label={`Achievement unlocked: ${achievement.title}`}>
+      <div className="card-surface animate-pop w-full max-w-sm overflow-hidden text-center shadow-glow" style={{ borderColor: `${achievement.color}88` }}>
+        <div className="relative px-6 pb-6 pt-8">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: `radial-gradient(60% 100% at 50% 0%, ${achievement.color}33, transparent 70%)` }} aria-hidden="true" />
+          <p className="relative text-[11px] font-bold uppercase tracking-[0.28em] text-accent">Achievement unlocked</p>
+          <div className="relative mt-4 flex justify-center">
+            <span className="animate-float-slow"><AchievementMedallion icon={achievement.icon} color={achievement.color} size={104} /></span>
+          </div>
+          <span className="absolute left-8 top-16 text-gold animate-float-slow" aria-hidden="true"><Icon name="sparkles" size={20} /></span>
+          <span className="absolute right-8 top-24 text-accent animate-float" aria-hidden="true"><Icon name="star" size={18} /></span>
+          <h2 className="relative mt-4 font-display text-2xl font-extrabold text-cream">{achievement.title}</h2>
+          <p className="relative mx-auto mt-1.5 max-w-xs text-sm leading-relaxed text-muted">{achievement.desc}</p>
+          <p className="relative mt-3 inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold/10 px-3 py-1 text-xs font-bold text-gold">
+            <Icon name="sparkles" size={13} /> +{achievement.xp} XP
+          </p>
+          <Button className="relative mt-5 w-full" icon="check" onClick={onClose}>Awesome</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function ToastViewport({ toasts }: { toasts: { id: number; text: string; tone: 'info' | 'success' | 'error' }[] }) {
   return (

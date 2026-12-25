@@ -117,7 +117,7 @@ export function CreateRoom() {
               </Select>
               <Select label={t('pointsGoal')} value={pointsGoal} onChange={(e) => setPointsGoal(Number(e.target.value))}>
                 <option value={0}>{tr('No limit', 'Sans limite', 'بلا حد')}</option>
-                {[200, 300, 500, 800, 1200].map((n) => <option key={n} value={n}>{n} pts</option>)}
+                {[200, 300, 500, 800, 1200, 1500, 2000, 3000, 4000, 5000, 6000, 7000].map((n) => <option key={n} value={n}>{n} pts</option>)}
               </Select>
             </div>
             <div className="mt-4 rounded-xl border border-line/60 bg-ink-2/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
@@ -243,7 +243,7 @@ export function CreateRoom() {
           <Card className="p-4">
             <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="users" size={14} /> {tr('Who’s coming?', 'Qui vient ?', 'من سيأتي؟')}</h3>
             <div className="mt-3 flex items-center gap-2.5">
-              <Avatar seed={profile.avatar} size={32} frame={profile.avatarFrame} />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} size={32} frame={profile.avatarFrame} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-semibold">{profile.displayName} <Badge tone="gold" className="ms-1">{t('host')}</Badge></div>
                 <div className="text-[10px] text-muted">@{profile.username}</div>

@@ -19,7 +19,7 @@ const SCOPES: { id: Scope; label: string; icon: 'globe' | 'refresh' | 'clock' | 
 ];
 
 export function Rankings() {
-  const { profile, friends, tr } = useApp();
+  const { profile, friends, tr, go, sendFriendRequest } = useApp();
   const [scope, setScope] = useState<Scope>('global');
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState(profile.country);
@@ -146,7 +146,7 @@ export function Rankings() {
               const heights = ['h-16', 'h-24', 'h-12'];
               const rank = rankForLevel(player.level);
               return (
-                <div key={player.id} className="flex flex-col items-center">
+                <button type="button" key={player.id} onClick={() => go(`/profile/${player.username}`)} className="flex flex-col items-center rounded-2xl p-1 transition hover:bg-white/[0.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
                   {place === 1 && <Icon name="crown" size={22} className="mb-1 text-gold" />}
                   <div className="relative mb-1.5">
                     <Avatar seed={player.avatar} name={player.displayName} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
@@ -157,7 +157,7 @@ export function Rankings() {
                   <div className={`relative flex w-full items-start justify-center rounded-t-xl border border-b-0 pt-2 ${heights[index]} ${place === 1 ? 'border-gold/40 bg-gradient-to-b from-gold/15 to-transparent' : 'border-line bg-gradient-to-b from-accent/10 to-transparent'}`}>
                     <RankEmblem tier={rank} size={place === 1 ? 36 : 28} />
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -208,28 +208,37 @@ export function Rankings() {
             const isYou = player.id === profile.id;
             return (
               <div key={player.id} className={`flex items-center gap-2.5 px-3 py-2.5 transition hover:bg-white/[0.025] sm:gap-3 sm:px-4 ${isYou ? 'bg-accent/[0.06]' : ''}`}>
-                <span className={`w-8 text-center font-display text-sm font-bold ${place === 1 ? 'text-gold' : place <= 3 ? 'text-cream' : 'text-muted'}`}>{place}</span>
-                <div className="relative shrink-0">
-                  <Avatar seed={player.avatar} name={player.displayName} size={32} frame={isYou ? profile.avatarFrame : 'none'} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-xs font-semibold text-cream">{player.displayName}</span>
-                    {isYou && <Badge tone="accent">you</Badge>}
+                <button type="button" onClick={() => go(`/profile/${player.username}`)} className="flex min-w-0 flex-1 items-center gap-2.5 text-start sm:gap-3">
+                  <span className={`w-8 text-center font-display text-sm font-bold ${place === 1 ? 'text-gold' : place <= 3 ? 'text-cream' : 'text-muted'}`}>{place}</span>
+                  <div className="relative shrink-0">
+                    <Avatar seed={player.avatar} name={player.displayName} size={32} frame={isYou ? profile.avatarFrame : 'none'} />
                   </div>
-                  <div className="text-[10px] text-muted">@{player.username} · {flagEmoji(player.country)} {player.country}</div>
-                </div>
-                <div className="hidden items-center gap-1.5 sm:flex">
-                  <RankEmblem tier={rank} size={22} />
-                  <LevelBadge level={player.level} size="sm" />
-                </div>
-                <span className="hidden w-20 text-end text-[11px] text-muted sm:block">{player.xp.toLocaleString()}</span>
-                <span className="hidden w-16 text-end text-[11px] text-cream sm:block">{player.wins}</span>
-                <span className="w-20 text-end font-display text-xs font-bold text-cream">{player.points.toLocaleString()}</span>
-                <span className={`w-12 text-end text-[10px] font-semibold ${player.trend > 0 ? 'text-success' : player.trend < 0 ? 'text-danger' : 'text-muted'}`}>
-                  {player.trend > 0 ? `▲${player.trend}` : player.trend < 0 ? `▼${Math.abs(player.trend)}` : '–'}
-                </span>
-                <span className="sm:hidden"><LevelBadge level={player.level} size="sm" /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold text-cream">{player.displayName}</span>
+                      {isYou && <Badge tone="accent">you</Badge>}
+                    </div>
+                    <div className="text-[10px] text-muted">@{player.username} · {flagEmoji(player.country)} {player.country}</div>
+                  </div>
+                  <div className="hidden items-center gap-1.5 sm:flex">
+                    <RankEmblem tier={rank} size={22} />
+                    <LevelBadge level={player.level} size="sm" />
+                  </div>
+                  <span className="hidden w-20 text-end text-[11px] text-muted sm:block">{player.xp.toLocaleString()}</span>
+                  <span className="hidden w-16 text-end text-[11px] text-cream sm:block">{player.wins}</span>
+                  <span className="w-20 text-end font-display text-xs font-bold text-cream">{player.points.toLocaleString()}</span>
+                  <span className={`hidden w-12 text-end text-[10px] font-semibold sm:block ${player.trend > 0 ? 'text-success' : player.trend < 0 ? 'text-danger' : 'text-muted'}`}>
+                    {player.trend > 0 ? `+${player.trend}` : player.trend < 0 ? `-${Math.abs(player.trend)}` : '·'}
+                  </span>
+                  <span className="sm:hidden"><LevelBadge level={player.level} size="sm" /></span>
+                </button>
+                {!isYou ? (
+                  <Button size="sm" variant="secondary" icon="plus" onClick={() => sendFriendRequest(player.username)} className="shrink-0 !h-8 !px-2.5 !text-[10px]">
+                    <span className="hidden sm:inline">Add</span>
+                  </Button>
+                ) : (
+                  <span className="w-10 shrink-0" />
+                )}
               </div>
             );
           })}

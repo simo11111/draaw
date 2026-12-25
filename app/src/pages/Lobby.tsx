@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store';
+import { CreateRoom } from './CreateRoom';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, LevelBadge } from '../components/ui';
 import { RoomDoodle } from '../components/Art';
@@ -49,6 +50,7 @@ function toDemoRoom(room: LiveRoom): DemoRoom {
 
 export function Lobby() {
   const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
+  const createMode = window.location.hash.includes('create=1') || window.location.hash.includes('?create');
   const [langFilter, setLangFilter] = useState('all');
   const [themeFilter, setThemeFilter] = useState('all');
   const [query, setQuery] = useState('');
@@ -206,6 +208,10 @@ export function Lobby() {
 
   const onlineFriends = friends.filter((friend) => friend.online);
 
+  if (createMode) {
+    return <CreateRoom />;
+  }
+
   return (
     <PageShell>
       <PageHeader
@@ -243,7 +249,7 @@ export function Lobby() {
               <span className="mt-0.5 block text-[11px] text-white/65">{tr('Jump into a game', 'Lancez-vous', 'ابدأ اللعب فورًا')}</span>
             </button>
 
-            <button onClick={() => go('/create')} className="group rounded-2xl border border-line bg-card/80 p-4 text-start transition hover:border-accent/50 hover:bg-card-2">
+            <button onClick={() => { window.location.hash = '/lobby?create=1'; }} className="group rounded-2xl border border-line bg-card/80 p-4 text-start transition hover:border-accent/50 hover:bg-card-2">
               <span className="flex items-center justify-between">
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name="plus" size={18} /></span>
                 <Icon name="arrowRight" size={16} className="text-muted transition group-hover:translate-x-0.5 rtl:rotate-180" />
@@ -317,7 +323,7 @@ export function Lobby() {
                 icon="search"
                 title={tr('No rooms match those filters', 'Aucun salon ne correspond', 'لا توجد غرف مطابقة')}
                 text={tr('Try another language or theme, or open your own room.', 'Essayez une autre langue ou ouvrez votre salon.', 'جرّب لغة أو ثيمًا آخر، أو افتح غرفتك.')}
-                action={<Button size="sm" icon="plus" onClick={() => go('/create')}>{t('createRoom')}</Button>}
+                action={<Button size="sm" icon="plus" onClick={() => { window.location.hash = '/lobby?create=1'; }}>{t('createRoom')}</Button>}
               />
             ) : (
               <div className="grid gap-3 p-4 sm:grid-cols-2">

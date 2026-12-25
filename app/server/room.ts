@@ -46,7 +46,7 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
   if (typeof raw.maxPlayers === 'number') out.maxPlayers = clamp(Math.floor(raw.maxPlayers), 2, MAX_PLAYERS);
   if (typeof raw.roundSeconds === 'number') out.roundSeconds = clamp(Math.floor(raw.roundSeconds), 30, 180);
-  if (typeof raw.pointsGoal === 'number') out.pointsGoal = clamp(Math.floor(raw.pointsGoal), 0, 5000);
+  if (typeof raw.pointsGoal === 'number') out.pointsGoal = clamp(Math.floor(raw.pointsGoal), 0, 7000);
   if (typeof raw.language === 'string' && LANGUAGES.has(raw.language)) out.language = raw.language as RoomSettings['language'];
   if (Array.isArray(raw.categories)) out.categories = raw.categories.filter((c): c is RoomSettings['categories'][number] => typeof c === 'string' && CATEGORIES.has(c));
   // An empty string clears the room lock; the engine turns '' into "no password".

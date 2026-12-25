@@ -46,7 +46,7 @@ export function sanitizeSummary(input: unknown, now = Date.now()): RoomSummary |
     language,
     players: clamp(Number(raw.players) || 0, 0, 100),
     maxPlayers: clamp(Number(raw.maxPlayers) || 20, 2, 100),
-    pointsGoal: clamp(Number(raw.pointsGoal) || 300, 0, 5000),
+    pointsGoal: clamp(Number(raw.pointsGoal) || 300, 0, 7000),
     roundSeconds: clamp(Number(raw.roundSeconds) || 80, 10, 300),
     tags: Array.isArray(raw.tags)
       ? raw.tags.filter((tag): tag is string => typeof tag === 'string').map((tag) => tag.slice(0, 20)).slice(0, 6)

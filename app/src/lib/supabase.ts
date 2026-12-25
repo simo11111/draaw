@@ -32,6 +32,7 @@ export interface CloudProfile {
   display_name: string;
   avatar_url: string | null;
   avatar_seed: string;
+  avatar_color?: string | null;
   avatar_frame: string;
   country: string | null;
   bio: string | null;
@@ -55,7 +56,7 @@ export interface CloudProfile {
 
 /** Only columns the database lets a player edit. */
 export type CloudProfilePatch = Partial<
-  Pick<CloudProfile, 'username' | 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_frame' | 'country' | 'bio' | 'privacy'>
+  Pick<CloudProfile, 'username' | 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_color' | 'avatar_frame' | 'country' | 'bio' | 'privacy'>
 >;
 
 export async function fetchCloudProfile(userId: string): Promise<CloudProfile | null> {
@@ -91,6 +92,7 @@ export async function saveCloudProfile(patch: CloudProfilePatch): Promise<{ erro
     'display_name',
     'avatar_url',
     'avatar_seed',
+    'avatar_color',
     'avatar_frame',
     'country',
     'bio',

@@ -16,6 +16,18 @@ html.cf-doc::-webkit-scrollbar-thumb {
 html.cf-doc::-webkit-scrollbar-track {
   background: #f1f1f1;
 }
+html.cf-doc body {
+  margin: 0;
+  background: #ffffff;
+  color: #404040;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+html.cf-doc body::before,
+html.cf-doc body::after {
+  display: none !important;
+}
 
 .cf-page {
   --cf-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, "Helvetica Neue",
@@ -157,11 +169,11 @@ html.cf-doc::-webkit-scrollbar-track {
 .cf-section h2 {
   font-size: 30px;
   font-weight: 400;
-  line-height: 1.2;
+  line-height: 1.3;
   color: #404040;
 }
 .cf-section p {
-  margin-top: 18px;
+  margin-top: 15px;
   font-size: 15px;
   line-height: 1.5;
   color: #404040;

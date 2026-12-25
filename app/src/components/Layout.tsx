@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../store';
-import { useRoute } from '../router';
+import { goBack, openCreatePanel, useRoute } from '../router';
 import { Avatar, Button, Icon, IconButton, LevelBadge, Logo } from './ui';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
 
-const NAV: { path: string; labelKey: 'play' | 'rankings' | 'achievements' | 'friends' }[] = [
+const NAV: { path: string; labelKey: 'home' | 'play' | 'rankings' | 'achievements' | 'friends' }[] = [
+  { path: '/home', labelKey: 'home' },
   { path: '/lobby', labelKey: 'play' },
   { path: '/rankings', labelKey: 'rankings' },
   { path: '/achievements', labelKey: 'achievements' },
@@ -12,10 +13,10 @@ const NAV: { path: string; labelKey: 'play' | 'rankings' | 'achievements' | 'fri
 ];
 
 const MOBILE_NAV = [
+  { path: '/home', icon: 'home' as const, key: 'home' as const },
   { path: '/lobby', icon: 'play' as const, key: 'play' as const },
   { path: '/rankings', icon: 'trophy' as const, key: 'rankings' as const },
   { path: '/achievements', icon: 'medal' as const, key: 'achievements' as const },
-  { path: '/friends', icon: 'users' as const, key: 'friends' as const },
   { path: '/profile', icon: 'user' as const, key: 'profile' as const },
 ];
 
@@ -77,7 +78,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Profile menu"
       >
-        <Avatar seed={profile.avatar} name={profile.displayName} size={30} frame={profile.avatarFrame === 'none' ? 'none' : profile.avatarFrame} />
+        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} name={profile.displayName} size={30} frame={profile.avatarFrame === 'none' ? 'none' : profile.avatarFrame} />
         <span className="hidden max-w-24 truncate text-xs font-semibold text-cream sm:block">{profile.displayName}</span>
         <Icon name="chevronDown" size={12} className="text-muted" />
       </button>
@@ -207,7 +208,7 @@ export function Footer() {
       title: tr('Game', 'Jeu', 'اللعبة'),
       links: [
         { label: t('playNow'), action: () => go('/lobby') },
-        { label: t('createRoom'), action: () => go('/create') },
+        { label: t('createRoom'), action: () => openCreatePanel() },
         { label: t('howToPlay'), action: () => go('/how-to-play') },
       ],
     },
@@ -269,15 +270,28 @@ export function PageShell({ children, className = '' }: { children: ReactNode; c
   return <main className={`container-page pb-28 pt-8 lg:pb-16 ${className}`}>{children}</main>;
 }
 
-export function PageHeader({ kicker, title, subtitle, action }: { kicker?: string; title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
+export function PageHeader({ kicker, title, subtitle, action, back = true }: { kicker?: string; title: ReactNode; subtitle?: ReactNode; action?: ReactNode; back?: boolean }) {
+  const { t } = useApp();
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        {kicker && <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.24em] text-accent">{kicker}</p>}
-        <h1 className="font-display text-3xl font-bold text-cream sm:text-4xl">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{subtitle}</p>}
+    <div className="mb-8">
+      {back && (
+        <button
+          type="button"
+          onClick={() => goBack('/lobby')}
+          className="focus-ring mb-4 inline-flex items-center gap-2 rounded-xl border border-line/70 bg-card/50 px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/40 hover:text-cream"
+        >
+          <Icon name="arrowLeft" size={14} />
+          <span>{t('back')}</span>
+        </button>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          {kicker && <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.24em] text-accent">{kicker}</p>}
+          <h1 className="font-display text-3xl font-bold text-cream sm:text-4xl">{title}</h1>
+          {subtitle && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{subtitle}</p>}
+        </div>
+        {action}
       </div>
-      {action}
     </div>
   );
 }

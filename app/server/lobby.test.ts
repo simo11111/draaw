@@ -23,7 +23,7 @@ describe('lobby directory', () => {
       language: 'fr',
       players: 100,
       maxPlayers: 100,
-      pointsGoal: 5000,
+      pointsGoal: 7000,
       roundSeconds: 10,
       tags: ['food', 'animals'],
       hasPassword: true,

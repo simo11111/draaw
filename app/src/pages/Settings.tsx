@@ -3,6 +3,7 @@ import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Progress, Segmented, Select, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
+import { AVATAR_BACKGROUNDS, AVATAR_SEEDS } from '../lib/avatar';
 import { isSupabaseConfigured } from '../config';
 import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset } from '../lib/supabase';
 import { SOUND_GROUPS, playSound } from '../lib/audio';
@@ -128,11 +129,7 @@ function AccountConnection() {
           <div>
             <label className="mb-1.5 block text-[11px] font-semibold text-muted">Avatar image</label>
             <div className="flex items-center gap-3">
-              {profile.avatarUrl ? (
-                <img src={profile.avatarUrl} alt="Your avatar" className="h-12 w-12 rounded-xl border border-line object-cover" />
-              ) : (
-                <Avatar seed={profile.avatar} name={profile.displayName} size={48} frame={profile.avatarFrame} />
-              )}
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} name={profile.displayName} size={48} frame={profile.avatarFrame} />
               <label className="cursor-pointer rounded-lg border border-line bg-ink-2 px-3 py-2 text-[11px] text-cream transition hover:border-accent/50">
                 {busy ? 'Uploading…' : 'Choose image'}
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} disabled={busy} />
@@ -236,7 +233,7 @@ export function Settings() {
         <div className="min-w-0 space-y-4">
           <SectionCard id="account" title={tr('Account', 'Compte', 'الحساب')} subtitle="Your identity on MIMO DRAW" icon="user">
             <div className="flex flex-wrap items-center gap-4">
-              <Avatar seed={profile.avatar} name={profile.displayName} size={64} frame={profile.avatarFrame} />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} name={profile.displayName} size={64} frame={profile.avatarFrame} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-lg font-bold">{profile.displayName}</span>
@@ -271,6 +268,40 @@ export function Settings() {
                   </span>
                 </button>
               ))}
+            </div>
+            <div className="mt-5">
+              <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Avatar mascot</span>
+              <div className="flex flex-wrap gap-2">
+                {AVATAR_SEEDS.map((seed) => (
+                  <button
+                    key={seed}
+                    type="button"
+                    onClick={() => updateProfile({ avatar: seed })}
+                    className={`rounded-full p-0.5 transition ${profile.avatar === seed ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-line'}`}
+                    aria-label={`Avatar ${seed}`}
+                    title={seed}
+                  >
+                    <Avatar seed={seed} imageUrl={profile.avatarUrl} bg={profile.avatarColor} size={40} />
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] text-muted">Your uploaded photo (if any) stays on top. The mascot shows when there is no photo.</p>
+            </div>
+            <div className="mt-4">
+              <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Background color</span>
+              <div className="flex flex-wrap gap-2">
+                {AVATAR_BACKGROUNDS.map((bg) => (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    onClick={() => updateProfile({ avatarColor: bg.id })}
+                    className={`h-9 w-9 rounded-full border-2 transition ${(profile.avatarColor ?? 'auto') === bg.id ? 'border-accent scale-110' : 'border-line/60 hover:border-accent/40'}`}
+                    style={{ background: `linear-gradient(135deg, ${bg.from}, ${bg.to})` }}
+                    aria-label={`Background ${bg.label}`}
+                    title={bg.label}
+                  />
+                ))}
+              </div>
             </div>
             <div className="mt-4">
               <Select label="Avatar frame" value={profile.avatarFrame} onChange={(e) => updateProfile({ avatarFrame: e.target.value as typeof profile.avatarFrame })}>

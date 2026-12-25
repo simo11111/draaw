@@ -4,6 +4,8 @@ import { navigate } from './router';
 import { normalizeCountryCode } from './lib/countries';
 import { SESSION_EXPIRED_MESSAGE, sessionIsExpired } from './lib/session';
 import { DEFAULT_SOUND_VOLUMES, installAudioUnlock, type SoundVolumes } from './lib/audio';
+import { ACHIEVEMENTS } from './data/demo';
+import type { AchievementCelebrationData } from './components/ui';
 import {
   cancelCloudRequest,
   deleteCloudRoomInvite,
@@ -39,6 +41,8 @@ export interface PlayerProfile {
   displayName: string;
   avatar: string;
   avatarUrl?: string;
+  /** Mascot background colour id (see AVATAR_BACKGROUNDS). */
+  avatarColor?: string;
   avatarFrame: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson';
   background: string;
   bio: string;
@@ -76,6 +80,7 @@ export interface Friend {
   username: string;
   displayName: string;
   avatar: string;
+  avatarUrl?: string;
   level: number;
   online: boolean;
   status: string;
@@ -190,6 +195,7 @@ export function mergeCloudProfile(prev: PlayerProfile, cloud: CloudProfile): Pla
     displayName: cloud.display_name,
     avatar: cloud.avatar_seed || prev.avatar,
     avatarUrl: cloud.avatar_url ?? undefined,
+    avatarColor: cloud.avatar_color ?? prev.avatarColor,
     avatarFrame: (CLOUD_FRAMES as readonly string[]).includes(cloud.avatar_frame)
       ? (cloud.avatar_frame as PlayerProfile['avatarFrame'])
       : prev.avatarFrame,
@@ -267,6 +273,7 @@ export function dedupeFriends(friends: Friend[]): Friend[] {
       online: existing.online || friend.online,
       level: Math.max(existing.level, friend.level),
       avatar: friend.userId ? friend.avatar : existing.avatar,
+      avatarUrl: friend.userId ? (friend.avatarUrl ?? existing.avatarUrl) : (existing.avatarUrl ?? friend.avatarUrl),
       status: friend.userId ? friend.status : existing.status,
     };
     result[existingIndex] = merged;
@@ -422,6 +429,8 @@ interface AppStore {
   tr: (en: string, fr: string, ar: string) => string;
   toasts: Toast[];
   toast: (text: string, tone?: Toast['tone']) => void;
+  achievementCelebration: AchievementCelebrationData | null;
+  dismissAchievementCelebration: () => void;
   updateProfile: (patch: Partial<PlayerProfile>) => void;
   /** Validates, checks uniqueness and saves a new username (profile, friends, room). */
   changeUsername: (username: string) => Promise<string | null>;
@@ -451,6 +460,8 @@ const AppContext = createContext<AppStore | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Persisted>(load);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [achievementCelebration, setAchievementCelebration] = useState<AchievementCelebrationData | null>(null);
+  const celebrationQueue = useRef<AchievementCelebrationData[]>([]);
   const [pendingRoom, setPendingRoom] = useState<PendingRoom | null>(null);
   const [roomInvites, setRoomInvites] = useState<RoomInvite[]>([]);
   const [roomInvitesError, setRoomInvitesError] = useState(false);
@@ -463,6 +474,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signingOutRef = useRef(false);
   const localProfileRef = useRef<PlayerProfile | null>(null);
   const toastId = useRef(0);
+  const profileRef = useRef(data.profile);
+  profileRef.current = data.profile;
 
   /**
    * A cloud write refused because there is no signed-in user means the local
@@ -792,17 +805,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 3600);
   }, []);
 
-  const unlock = useCallback((id: string) => {
+  const dismissAchievementCelebration = useCallback(() => {
+    setAchievementCelebration(() => {
+      // show next queued celebration, if any
+      const next = celebrationQueue.current.shift() ?? null;
+      return next;
+    });
+  }, []);
+
+  const queueAchievementCelebration = useCallback((id: string) => {
+    const def = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!def) return;
+    const payload: AchievementCelebrationData = {
+      id: def.id,
+      title: def.title,
+      desc: def.desc,
+      icon: def.icon as AchievementCelebrationData['icon'],
+      color: def.color,
+      xp: def.xp,
+    };
+    setAchievementCelebration((current) => {
+      if (!current) return payload;
+      // avoid duplicates in queue/current
+      if (current.id === payload.id || celebrationQueue.current.some((q) => q.id === payload.id)) return current;
+      celebrationQueue.current.push(payload);
+      return current;
+    });
+    // play a sound cue (best-effort)
+    void (async () => {
+      try {
+        const { playSound } = await import('./lib/audio');
+        playSound('achievement', true);
+      } catch { /* ignore */ }
+    })();
+  }, []);
+
+  const unlockAchievement = useCallback((id: string) => {
+    if (profileRef.current.achievements.includes(id)) return;
     setData((prev) => {
       if (prev.profile.achievements.includes(id)) return prev;
       return { ...prev, profile: { ...prev.profile, achievements: [...prev.profile.achievements, id] } };
     });
-  }, []);
-
-  const unlockAchievement = useCallback((id: string) => {
-    unlock(id);
+    queueAchievementCelebration(id);
     toast(translate('en', 'achievements') + ': ' + id.replace(/-/g, ' '), 'success');
-  }, [unlock, toast]);
+  }, [queueAchievementCelebration, toast]);
 
   const addXp = useCallback((amount: number) => {
     setData((prev) => {
@@ -876,6 +922,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (normalized.displayName !== undefined) cloud.display_name = normalized.displayName;
     if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
     if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
+    if (normalized.avatarColor !== undefined) cloud.avatar_color = normalized.avatarColor;
     if (normalized.avatarFrame !== undefined) cloud.avatar_frame = normalized.avatarFrame;
     if (normalized.country !== undefined) cloud.country = normalized.country || null;
     if (normalized.bio !== undefined) cloud.bio = normalized.bio;
@@ -1139,6 +1186,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     tr: (en, fr, ar) => tri(lang, en, fr, ar),
     toasts,
     toast,
+    achievementCelebration,
+    dismissAchievementCelebration,
     updateProfile,
     changeUsername,
     updateSettings,

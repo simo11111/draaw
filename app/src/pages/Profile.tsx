@@ -10,7 +10,8 @@ import type { WordCategory } from '../game/types';
 import { isSupabaseConfigured } from '../config';
 import { fetchProfileByUsername, type CloudProfile } from '../lib/supabase';
 
-const AVATARS = ['fox', 'cat', 'owl', 'ghost', 'robot', 'blob', 'frog', 'lion'];
+import { AVATAR_BACKGROUNDS, AVATAR_SEEDS } from '../lib/avatar';
+const AVATARS = AVATAR_SEEDS;
 const FRAMES: PlayerProfile['avatarFrame'][] = ['none', 'bronze', 'silver', 'gold', 'crimson'];
 
 function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfile {
@@ -19,8 +20,9 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
     id: cloud.id,
     username: cloud.username,
     displayName: cloud.display_name,
-    avatar: cloud.avatar_url || cloud.avatar_seed || base.avatar,
+    avatar: cloud.avatar_seed || base.avatar,
     avatarUrl: cloud.avatar_url ?? undefined,
+    avatarColor: cloud.avatar_color ?? base.avatarColor,
     avatarFrame: FRAMES.includes(cloud.avatar_frame as PlayerProfile['avatarFrame'])
       ? (cloud.avatar_frame as PlayerProfile['avatarFrame'])
       : base.avatarFrame,
@@ -168,6 +170,7 @@ export function Profile({ username }: { username?: string }) {
       bio: draft.bio.slice(0, 180),
       country: country ?? '',
       avatar: draft.avatar,
+      avatarColor: draft.avatarColor ?? 'auto',
       avatarFrame: draft.avatarFrame,
       privacy: draft.privacy,
     });
@@ -201,7 +204,7 @@ export function Profile({ username }: { username?: string }) {
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
             <div className="flex items-end gap-4">
               <div className="rounded-full bg-card p-1">
-                <Avatar seed={subject.avatar} name={subject.displayName} size={92} frame={subject.avatarFrame} />
+                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} name={subject.displayName} size={92} frame={subject.avatarFrame} />
               </div>
               <div className="pb-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -219,7 +222,7 @@ export function Profile({ username }: { username?: string }) {
             </div>
             <div className="flex items-center gap-2 pb-1">
               {!isMe && <Button size="sm" icon="plus" onClick={() => sendFriendRequest(subject.username)}>{tr('Add friend', 'Ajouter', 'إضافة صديق')}</Button>}
-              <Button size="sm" variant="ghost" icon="chat" onClick={() => toast(tr('Direct messages are not available yet.', 'Les messages privés ne sont pas encore disponibles.', 'الرسائل الخاصة غير متاحة بعد.'))}>{tr('Message', 'Message', 'رسالة')}</Button>
+              {!isMe && <Button size="sm" variant="ghost" icon="chat" onClick={() => toast(tr('Direct messages are not available yet.', 'Les messages privés ne sont pas encore disponibles.', 'الرسائل الخاصة غير متاحة بعد.'))}>{tr('Message', 'Message', 'رسالة')}</Button>}
             </div>
           </div>
 
@@ -339,7 +342,7 @@ export function Profile({ username }: { username?: string }) {
                 {friends.slice(0, 5).map((friend) => (
                   <div key={friend.id} className="flex items-center gap-2.5">
                     <div className="relative">
-                      <Avatar seed={friend.avatar} size={28} />
+                      <Avatar seed={friend.avatar} imageUrl={(friend as any).avatarUrl} size={28} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -407,11 +410,27 @@ export function Profile({ username }: { username?: string }) {
             </div>
           </div>
           <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Background color</span>
+            <div className="flex flex-wrap gap-2">
+              {AVATAR_BACKGROUNDS.map((bg) => (
+                <button
+                  key={bg.id}
+                  type="button"
+                  onClick={() => setDraft({ ...draft, avatarColor: bg.id })}
+                  className={`h-9 w-9 rounded-full border-2 transition ${(draft.avatarColor ?? 'auto') === bg.id ? 'border-accent scale-110' : 'border-line/60 hover:border-accent/40'}`}
+                  style={{ background: `linear-gradient(135deg, ${bg.from}, ${bg.to})` }}
+                  aria-label={`Background ${bg.label}`}
+                  title={bg.label}
+                />
+              ))}
+            </div>
+          </div>
+          <div>
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Avatar frame</span>
             <div className="flex flex-wrap gap-3">
               {FRAMES.map((frame) => (
                 <button key={frame} onClick={() => setDraft({ ...draft, avatarFrame: frame })} className={`rounded-full p-0.5 transition ${draft.avatarFrame === frame ? 'ring-2 ring-accent' : ''}`} aria-label={`Frame ${frame}`}>
-                  <Avatar seed={draft.avatar} size={40} frame={frame} />
+                  <Avatar seed={draft.avatar} imageUrl={draft.avatarUrl} bg={draft.avatarColor} size={40} frame={frame} />
                 </button>
               ))}
             </div>

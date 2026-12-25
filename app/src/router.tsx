@@ -1,20 +1,44 @@
 import { useCallback, useEffect, useState } from 'react';
 
+let previousPath: string | null = null;
+
 export function currentPath(): string {
   const hash = window.location.hash.replace(/^#/, '');
   return hash || '/';
 }
 
 export function navigate(to: string): void {
-  if (currentPath() === to) return;
+  const from = currentPath();
+  if (from === to) return;
+  previousPath = from;
   window.location.hash = to;
   window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+}
+
+/** Go back to the previous in-app page, or to /lobby if there is none. */
+export function goBack(fallback = '/lobby'): void {
+  if (previousPath && previousPath !== currentPath()) {
+    navigate(previousPath);
+    return;
+  }
+  navigate(fallback);
+}
+
+/** Open the Lobby with the create-room panel already shown. */
+export function openCreatePanel(): void {
+  navigate('/lobby?create=1');
 }
 
 export function useRoute(): string {
   const [path, setPath] = useState(currentPath);
   useEffect(() => {
-    const onChange = () => setPath(currentPath());
+    const onChange = () => {
+      // track previous on browser back/forward too
+      setPath((prev) => {
+        previousPath = prev;
+        return currentPath();
+      });
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
@@ -27,11 +51,12 @@ export function useNavigate() {
 
 export function matchRoute(path: string): { page: string; param?: string } {
   const clean = path.split('?')[0].replace(/^\/+|\/+$/g, '');
-  // The root opens the real MIMO DRAW landing page. The Cloudflare "blocked"
-  // reproduction stays reachable at /blocked only.
-  if (!clean) return { page: 'home' };
+  // The root shows the Cloudflare "blocked" interstitial (the captured original).
+  if (!clean) return { page: 'blocked' };
   const [first, second] = clean.split('/');
-  const known = ['home', 'lobby', 'create', 'room', 'profile', 'rankings', 'achievements', 'friends', 'settings', 'admin', 'how-to-play', 'legal', 'support', 'confirm', 'blocked'];
+  // /create is retired: Lobby owns room creation.
+  if (first === 'create') return { page: 'create-redirect' };
+  const known = ['home', 'lobby', 'room', 'profile', 'rankings', 'achievements', 'friends', 'settings', 'admin', 'how-to-play', 'legal', 'support', 'confirm', 'blocked'];
   if (!known.includes(first)) return { page: 'notfound' };
   return { page: first, param: second };
 }
