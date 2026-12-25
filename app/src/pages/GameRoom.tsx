@@ -86,7 +86,7 @@ function hashToColor(input: string): string {
   return `hsl(${hue}, 70%, 55%)`;
 }
 
-function MessageLine({ message }: { message: ChatMessage }) {
+function MessageLine({ message, players }: { message: ChatMessage; players: PlayerView[] }) {
   if (message.kind === 'join' || message.kind === 'leave' || message.kind === 'reaction') return null;
   if (message.kind === 'system') return <div className="animate-message-in py-1 text-center text-[10px] text-muted/80">{message.text}</div>;
   if (message.kind === 'correct') {
@@ -104,8 +104,12 @@ function MessageLine({ message }: { message: ChatMessage }) {
     );
   }
   const nameColor = message.color ?? hashToColor(message.name ?? 'player');
+  const playerAvatar = players.find((p) => p.id === message.playerId)?.avatar;
   return (
     <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
+      {playerAvatar && (
+        <Avatar seed={playerAvatar} name={message.name ?? 'Player'} size={18} className="shrink-0" />
+      )}
       <bdi className="shrink-0 font-semibold" style={{ color: nameColor }}>{message.name}</bdi>
       <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
     </div>
@@ -159,7 +163,9 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
         className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2"
       >
         {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? 'Chat with your guessers while you draw.' : 'Be the first to guess!') : 'Say hi to the room.'}</p>}
-        {room.messages.slice(-60).map((message) => <MessageLine key={message.id} message={message} />)}
+        {room.messages.slice(-60).map((message) => (
+          <MessageLine key={message.id} message={message} players={room.players} />
+        ))}
         <div ref={bottomRef} />
       </div>
       <form onSubmit={submit} className="flex items-center gap-1.5 border-t border-line/60 p-2">

@@ -84,6 +84,24 @@
 - [x] Real fill-bucket tool: scanline flood fill with edge tolerance on a fixed 1024x768 logical raster (screen size and DPR independent), server-validated (drawer only, normalized seed, hex colour), synced to every player, removed by undo, cleared by clear, restored on reconnect.
 - [x] Unit tests for fill validation/persistence and for canvas-clearing rules; two-client WebSocket test covers fill sync, undo reset and clear reset.
 
+## Done in this pass (2026-12-25 - live round)
+
+- [x] Background music loop: `setMusic()` loops a file from `VITE_MUSIC_URL` (owner's Starboy track) or the synthesized placeholder pad; continuous across lobby + game, respects mute/music toggle + ambient volume, first-tap unlock. `VITE_MUSIC_URL` added to `config.ts`.
+- [x] Chat avatars: each chat message shows the sender's avatar next to their color-coded name; default seeds + custom uploads (Settings → Avatar image) supported everywhere (profile, room list, lobby, chat).
+- [x] Live site tested in Chrome: profile, lobby, create-room and settings pages load with no console errors and MIMO DRAW branding. Guest multiplayer on the live site is limited (Supabase auth requires a signed-in session to create rooms; live site needs a fresh Pages build for the latest env vars). Local two-client multiplayer verified via dev-server test.
+- [x] `npm run build`, `npm test` (86/86) and TypeScript all pass.
+
+## Still to do (connect later)
+
+- [ ] Owner provides the Starboy audio file; set `VITE_MUSIC_URL` and rebuild the Pages bundle so the live site plays it.
+- [ ] Owner inserts the real word lists (English, Arabic, Darija) into `src/game/words.ts` (no placeholder words in production).
+- [ ] Apply `supabase/migrations/0005_room_invites.sql` and `0006_editable_username.sql` in the Supabase SQL editor.
+- [ ] In Supabase Authentication -> URL configuration, set the site URL and redirect allow list.
+- [ ] Create an account, confirm email, set `SUPABASE_TEST_EMAIL`/`SUPABASE_TEST_PASSWORD`, re-run `npm run check:supabase`.
+- [ ] Deploy the Worker/Durable Objects: `npm run worker:deploy`; set Worker secrets.
+- [ ] Promote first admin account from the Supabase SQL editor.
+- [ ] Two-device test over the internet; invite between two real accounts after 0005 is applied.
+
 ## Known limits
 
 - Friend room invitations need migration 0005 applied; until then the live check reports that table as missing and the UI shows the database error instead of pretending an invite was sent.

@@ -18,6 +18,7 @@ export const config = {
   supabaseKey: clean(env.VITE_SUPABASE_PUBLISHABLE_KEY),
   apiBaseUrl: clean(env.VITE_API_BASE_URL),
   websocketUrl: clean(env.VITE_WEBSOCKET_URL),
+  musicUrl: clean(env.VITE_MUSIC_URL),
   appName: 'MIMO DRAW',
   supportEmail: clean(env.VITE_SUPPORT_EMAIL) ?? 'support@mimodraw.example',
 } as const;

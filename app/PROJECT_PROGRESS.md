@@ -154,13 +154,20 @@ Last updated: 2026-12-23
 - **Ambient sound**: a synthesized looping pad (no audio files) in rooms and the lobby, following the master mute, the music toggle and a new Ambient volume group; it stops on leaving and starts after the first tap.
 - **Garbled chat lines**: player text is cleaned and truncated at grapheme boundaries (never through an emoji or surrogate pair), bidi overrides and control characters are stripped, and chat names/text are bidi-isolated (`<bdi>`), so Arabic, Latin and emoji in one line keep their order.
 
+## Phase 16 - Music loop, chat avatars and live testing round (this pass)
+
+- **Background music loop**: `setMusic()` in `src/lib/audio.ts` now plays a continuous background music loop in the lobby and throughout the game. When `VITE_MUSIC_URL` is configured (the owner's Starboy track) it loops that audio file; otherwise it keeps the synthesized placeholder pad. It respects the master mute, the music toggle and the ambient volume group, and only starts after the first tap (browsers block audio until a user gesture). Wired into `App.tsx` so music is continuous across all pages including the game room; the redundant per-page `setAmbient` call was removed from `Lobby.tsx`. `config.ts` reads `VITE_MUSIC_URL`.
+- **Chat avatars**: each chat message now shows the sender's avatar next to their name (already color-coded via `hashToColor`), so the room player list, lobby, profile and chat all render avatars consistently. Default avatar seeds plus custom uploaded avatars (via Settings → Avatar image) are supported.
+- **Words dictionary**: the word pool (`src/game/words.ts`) already supports English, French, Arabic and Moroccan Darija with categories and easy/medium/hard difficulty. Real word lists from the owner are to be inserted here; no additional placeholder words were added.
+- **Live testing**: opened https://mimo-draw.pages.dev/#/profile in a real browser (Chrome). Profile, lobby, create-room and settings pages all load without console errors and show MIMO DRAW branding. Real guest multiplayer on the live site is limited because Supabase auth is configured and room creation requires a signed-in session; the live site also needs a fresh Pages build to bake in the latest `VITE_API_BASE_URL`/`VITE_WEBSOCKET_URL`. Two-client multiplayer is verified locally via the dev-server integration test.
+
 ## Verification summary
 
 | Check | Result |
 | --- | --- |
 | TypeScript (frontend + server) | Pass |
 | Production build | Pass |
-| Test suite total (`npm test`) | 84/84 in 12 files |
+| Test suite total (`npm test`) | 86/86 in 12 files |
 | Engine unit tests (including fill validation, persistence, order scoring, word-choice timeout and skip) | 21/21 |
 | WebSocket integration tests (fill sync, undo, clear, reconnect, full two-client match, skip, drawer chat guard, live lobby directory, empty-room cleanup) | 8/8 |
 | Room state / canvas clearing rules | 6/6 |
@@ -189,6 +196,8 @@ Last updated: 2026-12-23
 | Browser check: room at 390 px | Pass - no sideways scroll (390 = 390) |
 | Ambient audio | Code path only - a headless browser cannot be listened to |
 | Cross-device play over the internet | Not run in this session |
+| Live site page loads (profile / lobby / create / settings) | Pass - all load in Chrome with no console errors, MIMO DRAW branding |
+| Live guest multiplayer | Limited - live site requires signed-in session for room creation; local two-client WebSocket test passes |
 
 ## Known limits
 

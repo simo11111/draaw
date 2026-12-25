@@ -3,7 +3,7 @@ import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
 import { Button, Icon, ToastViewport } from './components/ui';
-import { playSound, setAmbient } from './lib/audio';
+import { playSound, setMusic } from './lib/audio';
 import { Landing } from './pages/Landing';
 import { Lobby } from './pages/Lobby';
 import { CreateRoom } from './pages/CreateRoom';
@@ -18,7 +18,7 @@ import { HowToPlay, Legal, NotFound, Support } from './pages/Info';
 import { Blocked } from './pages/Blocked';
 import { ConfirmEmail } from './pages/ConfirmEmail';
 import { Auth } from './pages/Auth';
-import { isSupabaseConfigured } from './config';
+import { isSupabaseConfigured, config } from './config';
 
 function Screens() {
   const path = useRoute();
@@ -30,8 +30,8 @@ function Screens() {
 
   // Background music on every page, including inside a game.
   useEffect(() => {
-    setAmbient(settings.sound && settings.music, settings.soundVolumes);
-  }, [settings.sound, settings.music, settings.soundVolumes]);
+    setMusic(settings.sound && settings.music, settings.soundVolumes, config.musicUrl);
+  }, [settings.sound, settings.music, settings.soundVolumes, config.musicUrl]);
 
   // A soft chime once per newly received invitation, never a replay loop.
   useEffect(() => {

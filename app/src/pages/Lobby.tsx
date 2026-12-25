@@ -6,7 +6,6 @@ import { RoomDoodle } from '../components/Art';
 import { DEMO_ROOMS, type DemoRoom } from '../data/demo';
 import { CATEGORY_META } from '../game/words';
 import { config, isRealtimeConfigured } from '../config';
-import { setAmbient, stopAmbient } from '../lib/audio';
 
 interface LiveRoom {
   code: string;
@@ -49,12 +48,7 @@ function toDemoRoom(room: LiveRoom): DemoRoom {
 }
 
 export function Lobby() {
-  const { profile, friends, settings, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
-  // A quiet ambient pad while browsing the lobby, gone when the page closes.
-  useEffect(() => {
-    setAmbient(settings.sound && settings.music, settings.soundVolumes);
-    return () => stopAmbient();
-  }, [settings.sound, settings.music, settings.soundVolumes]);
+  const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
   const [langFilter, setLangFilter] = useState('all');
   const [themeFilter, setThemeFilter] = useState('all');
   const [query, setQuery] = useState('');

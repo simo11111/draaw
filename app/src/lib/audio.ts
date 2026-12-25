@@ -93,6 +93,10 @@ export function unlockAudio(): void {
         if (ambientRequest) ensureAmbient(ac, ambientRequest.volume);
       }).catch(() => {});
     }
+    // A music file that was blocked before the first tap can start now.
+    void resumed.then(() => {
+      retryBlockedMusic();
+    }).catch(() => {});
   } catch {
     /* audio is a nice-to-have; never break the game for it */
   }
@@ -303,4 +307,73 @@ export function stopAmbient(): void {
   ambientRequest = null;
   ambient?.stop();
   ambient = null;
+}
+
+// ---------------------------------------------------------------- background music loop
+
+let musicAudio: HTMLAudioElement | null = null;
+/** A file track the browser blocked until the first user tap; retried once the
+ * audio context is running. */
+let musicPending: { src: string; volume: number } | null = null;
+
+function startFileMusic(src: string, volume: number): void {
+  stopMusic();
+  musicAudio = new Audio(src);
+  musicAudio.loop = true;
+  musicAudio.volume = volume;
+  musicAudio.muted = false;
+  try {
+    const promise = musicAudio.play();
+    if (promise !== undefined) {
+      void promise.catch(() => {
+        // Blocked by the browser's autoplay policy until the first tap.
+        musicPending = { src, volume };
+      });
+    }
+  } catch {
+    musicPending = { src, volume };
+  }
+}
+
+/**
+ * Starts or retunes the continuous background music for the lobby and the
+ * game room. When a music file URL is configured (VITE_MUSIC_URL / the owner's
+ * Starboy track) it loops that file; otherwise it keeps the synthesized
+ * placeholder pad. It respects the master mute, the music toggle and the
+ * ambient volume group, and only plays after the first tap.
+ */
+export function setMusic(enabled: boolean, volumes: SoundVolumes, src: string | null = null): void {
+  stopMusic();
+  if (!enabled) return;
+  const volume = Math.max(0, Math.min(1, volumes.ambient ?? 0));
+  if (volume <= 0) return;
+  if (src) {
+    startFileMusic(src, volume);
+    return;
+  }
+  // Placeholder loop until the owner provides a music file.
+  setAmbient(true, volumes);
+}
+
+export function stopMusic(): void {
+  if (musicAudio) {
+    try {
+      musicAudio.pause();
+      musicAudio.src = '';
+    } catch {
+      /* already stopped */
+    }
+    musicAudio = null;
+  }
+  musicPending = null;
+  stopAmbient();
+}
+
+/** Call once the audio context is running: retries any music that was blocked
+ * by the browser's autoplay policy before the first tap. */
+export function retryBlockedMusic(): void {
+  if (!musicPending) return;
+  const { src, volume } = musicPending;
+  musicPending = null;
+  startFileMusic(src, volume);
 }
