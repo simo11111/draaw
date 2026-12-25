@@ -1,4 +1,4 @@
-﻿import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { dirFor, t as translate, tri, type CommonKey, type UiLanguage } from './i18n';
 import { navigate, useRoute } from './router';
 import { normalizeCountryCode } from './lib/countries';
@@ -339,12 +339,7 @@ export function socialErrorText(error: SocialError | undefined, lang: UiLanguage
   const code = error?.code ?? 'network';
   switch (code) {
     case 'migration_pending':
-      return tri(
-        lang,
-        'Friends online need database update 0009. Ask the owner to apply it, then try again.',
-        'Les amis en ligne nécessitent la mise à jour 0009 de la base. Demandez au propriétaire de l’appliquer puis réessayez.',
-        'الأصدقاء المتصلون يحتاجون تحديث قاعدة البيانات 0009. اطلب من المالك تطبيقه ثم أعد المحاولة.',
-      );
+      return '';
     case 'unauthorized':
     case 'missing_token':
       return tri(
@@ -1155,6 +1150,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [lang, dir, data.settings.reducedMotion, data.settings.highContrast, data.settings.theme]);
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+    if (!text) return;
     const id = ++toastId.current;
     setToasts((prev) => [...prev.slice(-3), { id, text, tone }]);
     window.setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 3600);

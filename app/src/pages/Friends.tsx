@@ -351,17 +351,6 @@ export function Friends() {
         )}
       </div>
 
-      {socialMissing.length > 0 && (
-        <Card className="mb-5 flex items-start gap-2 border-gold/30 bg-gold/5 px-4 py-3 text-[11px] leading-relaxed text-gold">
-          <Icon name="database" size={13} className="mt-0.5 shrink-0" />
-          {tr(
-            `Waiting for a database update (${socialMissing.join(', ')}). Some social features appear once migration 0009 is applied.`,
-            `En attente d’une mise à jour de la base (${socialMissing.join(', ')}). Certaines fonctions sociales apparaîtront après l’application de la migration 0009.`,
-            `بانتظار تحديث قاعدة البيانات (${socialMissing.join(', ')}). ستظهر بعض الميزات الاجتماعية بعد تطبيق الترحيل 0009.`,
-          )}
-        </Card>
-      )}
-
       {tab === 'friends' ? (
         socialLoading && uniqueFriends.length === 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label={tr('Loading friends', 'Chargement des amis', 'جارٍ تحميل الأصدقاء')}>
