@@ -355,6 +355,7 @@ interface YtNamespace {
       width: string;
       height: string;
       videoId: string;
+      host?: string;
       playerVars: Record<string, string | number>;
       events: {
         onReady: () => void;
@@ -567,11 +568,19 @@ function startYouTubeMusic(videoId: string, volume: number, startSeconds: number
       }
       if (ytPlayer) return; // constructing; onReady applies the pending track
       ytCurrentId = videoId;
+      const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
       ytPlayer = new win.YT.Player('mimo-music-target', {
         width: '100%',
         height: '100%',
         videoId,
-        playerVars: { start: startSeconds, rel: 0, modestbranding: 1, playsinline: 1 },
+        playerVars: {
+          start: startSeconds,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          enablejsapi: 1,
+          ...(origin && origin !== 'null' ? { origin, widget_referrer: origin } : {}),
+        },
         events: {
           onReady: () => {
             ytReady = true;
