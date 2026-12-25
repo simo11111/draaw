@@ -21,6 +21,7 @@ export type SoundName =
   | 'gameLose'
   | 'fill'
   | 'undo'
+  | 'achievement'
   | 'clear';
 
 export const SOUND_GROUPS: { id: SoundGroup; label: string; description: string }[] = [
@@ -46,6 +47,7 @@ export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
   gameLose: 'game',
   fill: 'tools',
   undo: 'tools',
+  achievement: 'game',
   clear: 'tools',
 };
 
@@ -102,13 +104,19 @@ export function unlockAudio(): void {
   }
 }
 
-/** Installs the one-time audio unlock listeners. Returns a cleanup function. */
+/**
+ * Installs the audio unlock listeners, which stay in place until the audio
+ * context is running AND no music is still blocked waiting for a first tap.
+ * (Removing them as soon as the context runs left YouTube playback with no
+ * gesture left to retry on, so the track never started in production.)
+ * Returns a cleanup function.
+ */
 export function installAudioUnlock(): () => void {
   if (typeof window === 'undefined') return () => {};
   const events = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
   const handler = () => {
     unlockAudio();
-    if (context?.state === 'running') {
+    if (context?.state === 'running' && !musicWantsRetry()) {
       for (const event of events) window.removeEventListener(event, handler);
     }
   };
@@ -160,6 +168,7 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
   roundEnd: (ac, out) => notes(ac, out, [660, 523, 392], 0.1, 0.18, 'triangle', 0.032),
   gameWin: (ac, out) => notes(ac, out, [523, 659, 784, 1046], 0.11, 0.26, 'triangle', 0.04),
   gameLose: (ac, out) => notes(ac, out, [392, 349, 294], 0.12, 0.24, 'sine', 0.03),
+  achievement: (ac, out) => notes(ac, out, [523.25, 659.25, 783.99, 1046.5], 0.09, 0.3, 'triangle', 0.045),
   fill: (ac, out) => tone(ac, out, { freq: 300, start: 0, duration: 0.16, type: 'sine', gain: 0.028, endFreq: 620 }),
   undo: (ac, out) => tone(ac, out, { freq: 520, start: 0, duration: 0.12, type: 'triangle', gain: 0.022, endFreq: 300 }),
   clear: (ac, out) => tone(ac, out, { freq: 700, start: 0, duration: 0.2, type: 'sawtooth', gain: 0.014, endFreq: 180 }),
@@ -350,7 +359,7 @@ interface YtNamespace {
       events: {
         onReady: () => void;
         onStateChange: (event: { data: number }) => void;
-        onError: () => void;
+        onError: (event: { data: number }) => void;
       };
     },
   ) => YtPlayerLike;
@@ -368,6 +377,79 @@ let ytApiPromise: Promise<void> | null = null;
 let ytPending: { videoId: string; volume: number; startSeconds: number } | null = null;
 let ytCurrentId: string | null = null;
 let ytVolumes: SoundVolumes | null = null;
+/** Last raw player state (1 = playing, 0 = ended, 2 = paused, 3 = buffering). */
+let ytState: number | null = null;
+/** Set when the embed/API failed (for example errors 101/150: embedding off). */
+let ytFailed = false;
+let ytErrorCode: number | null = null;
+let ytFailedBadge: HTMLButtonElement | null = null;
+/** Signature of what setMusic last started: "kind:id" or "pad" (never restarts on repeats). */
+let musicKey: string | null = null;
+
+export interface MusicStatus {
+  source: 'youtube' | 'file' | 'pad' | 'none';
+  playing: boolean;
+  failed: boolean;
+  errorCode: number | null;
+}
+
+/** True while a blocked track still needs a later user gesture to start. */
+export function musicWantsRetry(): boolean {
+  if (musicPending) return true;
+  return Boolean(ytPending && !ytFailed && ytState !== 1);
+}
+
+export function getMusicStatus(): MusicStatus {
+  if (ytFailed) return { source: 'youtube', playing: false, failed: true, errorCode: ytErrorCode };
+  if (ytPending) return { source: 'youtube', playing: ytState === 1, failed: false, errorCode: null };
+  if (musicAudio) return { source: 'file', playing: !musicAudio.paused, failed: false, errorCode: null };
+  if (ambientRequest) return { source: 'pad', playing: Boolean(ambient), failed: false, errorCode: null };
+  return { source: 'none', playing: false, failed: false, errorCode: null };
+}
+
+function hideFailedBadge(): void {
+  if (ytFailedBadge) ytFailedBadge.style.display = 'none';
+}
+
+function showFailedBadge(code: number | null): void {
+  ytFailed = true;
+  ytErrorCode = code;
+  if (ytWrap) ytWrap.style.display = 'block';
+  if (ytFailedBadge) {
+    ytFailedBadge.style.display = 'flex';
+    ytFailedBadge.textContent = code
+      ? `♪ Music failed (${code}) — tap to retry`
+      : '♪ Music failed — tap to retry';
+  }
+}
+
+function removeYtGestureRetry(): void {
+  if (typeof window === 'undefined') return;
+  window.removeEventListener('pointerdown', ytGestureRetry);
+  window.removeEventListener('click', ytGestureRetry);
+  window.removeEventListener('keydown', ytGestureRetry);
+}
+
+/**
+ * Browsers refuse unmuted playback that was not requested inside a direct
+ * user-gesture handler, so an effect-driven playVideo() is usually blocked.
+ * Keep asking on every later tap/key press until the player reports PLAYING
+ * (state 1 via onStateChange) - the visible mini-player's own Play button
+ * remains as a manual fallback while it is on screen.
+ */
+function ytGestureRetry(): void {
+  if (!ytPending || ytFailed || ytState === 1) return;
+  if (ytPlayer && ytReady) applyYtPending();
+  else void loadYouTubeApi().then(() => applyYtPending()).catch(() => {});
+}
+
+function installYtGestureRetry(): void {
+  if (typeof window === 'undefined') return;
+  removeYtGestureRetry();
+  window.addEventListener('pointerdown', ytGestureRetry, { passive: true });
+  window.addEventListener('click', ytGestureRetry);
+  window.addEventListener('keydown', ytGestureRetry);
+}
 
 function ensureMusicWrap(): HTMLDivElement {
   if (ytWrap) return ytWrap;
@@ -377,6 +459,7 @@ function ensureMusicWrap(): HTMLDivElement {
     style.textContent =
       '#mimo-music-wrap{position:fixed;left:12px;bottom:84px;width:132px;aspect-ratio:16/9;z-index:60;border-radius:10px;overflow:hidden;background:#000;box-shadow:0 4px 16px rgba(0,0,0,.55)}' +
       '#mimo-music-wrap iframe{width:100%;height:100%;border:0;display:block}' +
+      '#mimo-music-failed{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:6px;background:rgba(16,9,12,.92);color:#F8F2F3;font:600 11px/1.35 system-ui,sans-serif;cursor:pointer;border:0;width:100%}' +
       '@media(min-width:1024px){#mimo-music-wrap{bottom:16px}}';
     document.head.appendChild(style);
   }
@@ -386,6 +469,24 @@ function ensureMusicWrap(): HTMLDivElement {
   const target = document.createElement('div');
   target.id = 'mimo-music-target';
   ytWrap.appendChild(target);
+  // Small, honest failure state: tapping it is the player's deliberate retry.
+  ytFailedBadge = document.createElement('button');
+  ytFailedBadge.id = 'mimo-music-failed';
+  ytFailedBadge.type = 'button';
+  ytFailedBadge.textContent = '♪ Music failed — tap to retry';
+  ytFailedBadge.addEventListener('click', () => {
+    ytFailed = false;
+    ytErrorCode = null;
+    hideFailedBadge();
+    // Deliberate (never silent) fallback: the synthesized pad, or a fresh play try.
+    if (ytPending && ytPlayer && ytReady) {
+      try { ytPlayer.playVideo(); } catch { /* player gone */ }
+    } else if (ytVolumes) {
+      musicKey = 'pad';
+      setAmbient(true, ytVolumes);
+    }
+  });
+  ytWrap.appendChild(ytFailedBadge);
   ytWrap.style.display = 'none';
   document.body.appendChild(ytWrap);
   return ytWrap;
@@ -429,10 +530,33 @@ function applyYtPending(): void {
   }
 }
 
+function stopOtherMusic(): void {
+  if (musicAudio) {
+    try {
+      musicAudio.pause();
+      musicAudio.src = '';
+    } catch {
+      /* already stopped */
+    }
+    musicAudio = null;
+  }
+  musicPending = null;
+  stopAmbient();
+}
+
 function startYouTubeMusic(videoId: string, volume: number, startSeconds: number): void {
-  stopMusic();
+  stopOtherMusic();
+  ytFailed = false;
+  ytErrorCode = null;
+  ytState = null;
+  hideFailedBadge();
   ytPending = { videoId, volume, startSeconds };
   ensureMusicWrap();
+  // Keep the mini-player visible so its own Play button works as the fallback
+  // whenever autoplay was refused.
+  if (ytWrap) ytWrap.style.display = 'block';
+  installYtGestureRetry();
+  console.info(`[MIMO music] YouTube source resolved: video=${videoId} start=${startSeconds}s volume=${Math.round(volume * 100)}%`);
   void loadYouTubeApi()
     .then(() => {
       const win = window as unknown as { YT?: YtNamespace };
@@ -454,6 +578,13 @@ function startYouTubeMusic(videoId: string, volume: number, startSeconds: number
             applyYtPending();
           },
           onStateChange: (event) => {
+            ytState = event.data;
+            if (event.data === 1) {
+              // Actually playing: the gesture retries can stop now.
+              ytFailed = false;
+              hideFailedBadge();
+              removeYtGestureRetry();
+            }
             // Ended: loop from the requested offset, not from the beginning.
             if (event.data === 0 && ytPlayer && ytPending) {
               try {
@@ -464,24 +595,31 @@ function startYouTubeMusic(videoId: string, volume: number, startSeconds: number
               }
             }
           },
-          onError: () => {
-            // Embedding disabled or offline: keep music instead of silence.
-            ytPending = null;
-            if (ytWrap) ytWrap.style.display = 'none';
-            if (ytVolumes) setAmbient(true, ytVolumes);
+          onError: (event) => {
+            const code = typeof event?.data === 'number' ? event.data : null;
+            const hint = code === 101 || code === 150
+              ? 'embedding is disabled for this video'
+              : code === 100 ? 'video not found' : code === 2 ? 'invalid parameter' : 'player error';
+            console.error(`[MIMO music] YouTube error ${code ?? 'unknown'} (${hint}); not falling back silently`, code);
+            showFailedBadge(code);
           },
         },
       });
     })
-    .catch(() => {
-      ytPending = null;
-      if (ytWrap) ytWrap.style.display = 'none';
-      if (ytVolumes) setAmbient(true, ytVolumes);
+    .catch((error) => {
+      console.error('[MIMO music] YouTube API failed to load; not falling back silently', error);
+      showFailedBadge(null);
     });
 }
 
 function startFileMusic(src: string, volume: number): void {
-  stopMusic();
+  stopOtherMusic();
+  ytPending = null;
+  removeYtGestureRetry();
+  if (ytPlayer) {
+    try { ytPlayer.pauseVideo(); } catch { /* player gone */ }
+  }
+  if (ytWrap) ytWrap.style.display = 'none';
   musicAudio = new Audio(src);
   musicAudio.loop = true;
   musicAudio.volume = volume;
@@ -507,12 +645,36 @@ function startFileMusic(src: string, volume: number): void {
  * ambient volume group, and only plays after the first tap.
  */
 export function setMusic(enabled: boolean, volumes: SoundVolumes, src: string | null = null): void {
-  stopMusic();
   ytVolumes = volumes;
-  if (!enabled) return;
+  if (!enabled) {
+    musicKey = null;
+    stopMusic();
+    return;
+  }
   const volume = Math.max(0, Math.min(1, volumes.ambient ?? 0));
-  if (volume <= 0) return;
+  if (volume <= 0) {
+    musicKey = null;
+    stopMusic();
+    return;
+  }
   const source = parseMusicSource(src);
+  const key = source?.kind === 'youtube'
+    ? `youtube:${source.videoId}`
+    : source?.kind === 'file' ? `file:${source.src}` : 'pad';
+  // Restart guard: settings/volume objects get new identities on unrelated
+  // saves, and the app effect re-runs setMusic with the same source. Never
+  // restart unchanged music - just retune the volume in place.
+  if (key === musicKey && (ytPending || musicAudio || ambientRequest)) {
+    if (ytPending) {
+      ytPending.volume = volume;
+      try { ytPlayer?.setVolume(Math.round(volume * 100)); } catch { /* not ready */ }
+    }
+    if (musicAudio) musicAudio.volume = volume;
+    if (ambientRequest) setAmbient(true, volumes);
+    return;
+  }
+  musicKey = key;
+  stopMusic();
   if (source?.kind === 'youtube') {
     startYouTubeMusic(source.videoId, volume, source.startSeconds);
     return;
@@ -521,7 +683,7 @@ export function setMusic(enabled: boolean, volumes: SoundVolumes, src: string | 
     startFileMusic(source.src, volume);
     return;
   }
-  // Placeholder loop until the owner provides a music file.
+  // Deliberate synthesized-pad fallback when no source is configured at all.
   setAmbient(true, volumes);
 }
 
@@ -537,6 +699,11 @@ export function stopMusic(): void {
   }
   musicPending = null;
   ytPending = null;
+  ytState = null;
+  ytFailed = false;
+  ytErrorCode = null;
+  hideFailedBadge();
+  removeYtGestureRetry();
   if (ytPlayer) {
     try {
       ytPlayer.pauseVideo();

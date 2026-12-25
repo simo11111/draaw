@@ -13,17 +13,41 @@ function clean(value: unknown): string | undefined {
   return trimmed.length ? trimmed : undefined;
 }
 
+const DEFAULT_MUSIC_URL = 'https://www.youtube.com/watch?v=34Na4j8AVgA&t=60s';
+const musicUrlFromEnv = clean(env.VITE_MUSIC_URL);
+
 export const config = {
   supabaseUrl: clean(env.VITE_SUPABASE_URL),
   supabaseKey: clean(env.VITE_SUPABASE_PUBLISHABLE_KEY),
   apiBaseUrl: clean(env.VITE_API_BASE_URL),
   websocketUrl: clean(env.VITE_WEBSOCKET_URL),
   // Background music: an audio file URL, or a YouTube link (the owner's
-  // Starboy track, starting at 1:00). Overridable with VITE_MUSIC_URL.
-  musicUrl: clean(env.VITE_MUSIC_URL) ?? 'https://www.youtube.com/watch?v=34Na4j8AVgA&t=60s',
+  // Starboy track, starting at 1:00). Overridable with VITE_MUSIC_URL - note
+  // that a stale VITE_MUSIC_URL in the hosting environment (an old mp3/file)
+  // silently overrides the YouTube default, so the resolved source is logged.
+  musicUrl: musicUrlFromEnv ?? DEFAULT_MUSIC_URL,
   appName: 'MIMO DRAW',
   supportEmail: clean(env.VITE_SUPPORT_EMAIL) ?? 'support@mimodraw.example',
 } as const;
+
+/** Which music source the built bundle resolved: "youtube", "file" or "pad". */
+export const resolvedMusicSource: 'youtube' | 'file' | 'pad' = musicUrlFromEnv
+  ? /(?:youtube\.com\/(?:watch\?[^#]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)/.test(musicUrlFromEnv)
+    ? 'youtube'
+    : 'file'
+  : 'youtube';
+
+export const musicUrlIsDefault = !musicUrlFromEnv;
+if (typeof console !== 'undefined') {
+  console.info(
+    `[MIMO music] resolved source: ${resolvedMusicSource}` +
+      (resolvedMusicSource === 'youtube'
+        ? musicUrlIsDefault
+          ? ' (built-in Starboy default, VITE_MUSIC_URL unset)'
+          : ' (VITE_MUSIC_URL)'
+        : ' (VITE_MUSIC_URL overrides the YouTube default)'),
+  );
+}
 
 /**
  * True when a Supabase key is a server secret (`sb_secret_...` or a legacy
