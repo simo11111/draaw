@@ -89,7 +89,7 @@ export function Admin() {
   const [newWord, setNewWord] = useState('');
   const [customWords, setCustomWords] = useState<Record<string, string[]>>({ en: ['mint tea', 'casbah'], fr: ['croissant'], ar: ['شاي بالنعناع'], ary: ['أتاي بالنعناع'] });
   const [achievementState, setAchievementState] = useState<Record<string, boolean>>(Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, true])));
-  const [configValues, setConfigValues] = useState({ maxPlayers: 20, pointsGoal: 300, roundSeconds: 80, chatRate: 5, drawRate: 60 });
+  const [configValues, setConfigValues] = useState({ maxPlayers: 20, pointsGoal: 7000, roundSeconds: 80, chatRate: 5, drawRate: 60 });
   const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
   const [action, setAction] = useState<'ban' | 'suspend'>('ban');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -557,7 +557,7 @@ export function Admin() {
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Game defaults</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Input label="Default max players" type="number" min={2} max={50} value={configValues.maxPlayers} onChange={(e) => setConfigValues({ ...configValues, maxPlayers: Number(e.target.value) })} />
-              <Input label="Default points target" type="number" min={0} max={5000} value={configValues.pointsGoal} onChange={(e) => setConfigValues({ ...configValues, pointsGoal: Number(e.target.value) })} />
+              <Input label="Default points target" type="number" min={0} max={7000} value={configValues.pointsGoal} onChange={(e) => setConfigValues({ ...configValues, pointsGoal: Number(e.target.value) })} />
               <Input label="Turn seconds" type="number" min={30} max={180} value={configValues.roundSeconds} onChange={(e) => setConfigValues({ ...configValues, roundSeconds: Number(e.target.value) })} />
               <Input label="Chat messages / 10s" type="number" min={1} max={30} value={configValues.chatRate} onChange={(e) => setConfigValues({ ...configValues, chatRate: Number(e.target.value) })} />
               <Input label="Drawing events / s" type="number" min={10} max={120} value={configValues.drawRate} onChange={(e) => setConfigValues({ ...configValues, drawRate: Number(e.target.value) })} />

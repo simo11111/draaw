@@ -76,6 +76,16 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
   );
 }
 
+function hashToColor(input: string): string {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = input.charCodeAt(i) + ((hash << 5) - hash);
+    hash = hash & hash;
+  }
+  const hue = Math.abs(hash) % 360;
+  return `hsl(${hue}, 70%, 55%)`;
+}
+
 function MessageLine({ message }: { message: ChatMessage }) {
   if (message.kind === 'join' || message.kind === 'leave' || message.kind === 'reaction') return null;
   if (message.kind === 'system') return <div className="animate-message-in py-1 text-center text-[10px] text-muted/80">{message.text}</div>;
@@ -93,9 +103,10 @@ function MessageLine({ message }: { message: ChatMessage }) {
       </div>
     );
   }
+  const nameColor = message.color ?? hashToColor(message.name ?? 'player');
   return (
     <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
-      <bdi className="shrink-0 font-semibold text-accent/90">{message.name}</bdi>
+      <bdi className="shrink-0 font-semibold" style={{ color: nameColor }}>{message.name}</bdi>
       <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
     </div>
   );

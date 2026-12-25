@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   isPublic: true,
   maxPlayers: 20,
   roundSeconds: 80,
-  pointsGoal: 300,
+  pointsGoal: 7000,
   language: 'en',
   categories: [],
 };
@@ -320,7 +320,7 @@ export class RoomEngine {
       next.roundSeconds = Math.min(180, Math.max(30, Math.floor(patch.roundSeconds)));
     }
     if (typeof patch.pointsGoal === 'number' && Number.isFinite(patch.pointsGoal)) {
-      next.pointsGoal = Math.min(5000, Math.max(0, Math.floor(patch.pointsGoal)));
+      next.pointsGoal = Math.min(7000, Math.max(0, Math.floor(patch.pointsGoal)));
     }
     if (patch.language && LANGUAGE_CYCLE.includes(patch.language)) next.language = patch.language;
     if (Array.isArray(patch.categories)) {
@@ -464,10 +464,10 @@ export class RoomEngine {
     const answer = normalizeAnswer(this.word);
     const attempt = normalizeAnswer(clean);
     if (attempt === answer) {
-      // Order-based scoring: the first correct guesser gets 10, the next 9,
-      // down to 1 for the tenth, and everyone after that still gets 1.
+      // Order-based scoring: first correct guesser gets 300, then 280,
+      // stepping down by 20 down to a floor of 20 for everyone after.
       this.guessOrder++;
-      const points = Math.max(1, 11 - this.guessOrder);
+      const points = Math.max(20, 300 - (this.guessOrder - 1) * 20);
       player.guessed = true;
       player.score += points;
       player.roundPoints += points;

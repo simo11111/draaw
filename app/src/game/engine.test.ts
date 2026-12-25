@@ -126,11 +126,11 @@ describe('authoritative game flow', () => {
     expect(engine.phase).toBe('drawing');
 
     engine.guess(guesser, word.toUpperCase());
-    expect(engine.players.get(guesser)?.score).toBe(10);
+    expect(engine.players.get(guesser)?.score).toBe(300);
     expect(engine.players.get(guesser)?.guessed).toBe(true);
   });
 
-  it('scores correct guesses by order: 10, 9, 8 ... and 1 from the eleventh on', () => {
+  it('scores correct guesses by order: 300, 280, 260 ... down to 20 from the eleventh on', () => {
     const engine = new RoomEngine('ORDER1', { ...DEFAULT_SETTINGS, roundSeconds: 60, language: 'en', categories: ['animals'] }, () => 0.42);
     engine.addPlayer('p1', 'P1', 'fox', { isHost: true });
     for (let index = 2; index <= 13; index++) engine.addPlayer(`p${index}`, `P${index}`, 'owl');
@@ -145,7 +145,7 @@ describe('authoritative game flow', () => {
       engine.guess(id, word, now + 1000);
       scored.push(engine.players.get(id)?.roundPoints ?? 0);
     }
-    expect(scored).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1]);
+    expect(scored).toEqual([300, 280, 260, 240, 220, 200, 180, 160, 140, 120, 100, 80]);
   });
 
   it('skips a drawer who does not choose a word in time, silently', () => {
@@ -363,7 +363,7 @@ describe('room settings', () => {
     engine.setSettings('a', { maxPlayers: 1, roundSeconds: 5, pointsGoal: 99_999 });
     expect(engine.settings.maxPlayers).toBe(3);
     expect(engine.settings.roundSeconds).toBe(30);
-    expect(engine.settings.pointsGoal).toBe(5000);
+    expect(engine.settings.pointsGoal).toBe(7000);
   });
 });
 

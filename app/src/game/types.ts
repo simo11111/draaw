@@ -74,6 +74,7 @@ export interface ChatMessage {
   kind: ChatKind;
   playerId?: string;
   name?: string;
+  color?: string;
   text: string;
   ts: number;
 }
