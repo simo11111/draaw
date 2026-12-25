@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 
 let previousPath: string | null = null;
 
@@ -51,8 +51,7 @@ export function useNavigate() {
 
 export function matchRoute(path: string): { page: string; param?: string } {
   const clean = path.split('?')[0].replace(/^\/+|\/+$/g, '');
-  // The root shows the captured Cloudflare "blocked" interstitial (the original).
-  if (!clean) return { page: 'blocked' };
+  if (!clean) return { page: 'home' };
   const [first, second] = clean.split('/');
   // /create is retired: Lobby owns room creation.
   if (first === 'create') return { page: 'create-redirect' };
