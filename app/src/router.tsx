@@ -51,8 +51,8 @@ export function useNavigate() {
 
 export function matchRoute(path: string): { page: string; param?: string } {
   const clean = path.split('?')[0].replace(/^\/+|\/+$/g, '');
-  // The root must show the real MIMO DRAW landing, not a Cloudflare-block capture.
-  if (!clean) return { page: 'home' };
+  // The root shows the captured Cloudflare "blocked" interstitial (the original).
+  if (!clean) return { page: 'blocked' };
   const [first, second] = clean.split('/');
   // /create is retired: Lobby owns room creation.
   if (first === 'create') return { page: 'create-redirect' };

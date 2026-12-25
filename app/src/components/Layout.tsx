@@ -60,7 +60,7 @@ function LangMenu() {
 }
 
 function ProfileMenu() {
-  const { profile, go, settings, updateSettings, t, cloudUser, signOut } = useApp();
+  const { profile, go, settings, updateSettings, t, cloudUser, signOut, tr } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -95,6 +95,7 @@ function ProfileMenu() {
           </div>
           {[
             { label: t('profile'), icon: 'user' as const, path: '/profile' },
+            { label: tr('Edit profile', 'Modifier le profil', 'تعديل الملف'), icon: 'edit' as const, path: '/profile?edit=1' },
             { label: t('settings'), icon: 'settings' as const, path: '/settings' },
             ...(profile.role === 'admin' ? [{ label: t('admin'), icon: 'shield' as const, path: '/admin' }] : []),
           ].map((item) => (

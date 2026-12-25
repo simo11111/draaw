@@ -1,0 +1,324 @@
+/**
+ * Client for the Worker's real-time social API (/social/*).
+ *
+ * Signed-in players authenticate with their Supabase access token; guests
+ * authenticate with the random token kept in localStorage and registered as a
+ * real profile through the Worker. Every mutation is performed server-side
+ * (service role + RLS), never directly against Postgres from the browser.
+ */
+import { config } from '../config';
+import { findPlayerByUsername, supabase } from './supabase';
+
+export const GUEST_TOKEN_KEY = 'mimo-draw:guest-token';
+export const PRESENCE_HEARTBEAT_MS = 20_000;
+/** After this many missed heartbeats a player is shown as offline. */
+export const PRESENCE_STALE_MS = 55_000;
+
+export type SocialPresence = 'online' | 'in_room' | 'offline';
+
+export interface SocialProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  avatar: string;
+  avatarColor?: string | null;
+  level: number;
+  country?: string | null;
+}
+
+export interface SocialFriend extends SocialProfile {
+  presence: SocialPresence;
+  roomCode?: string | null;
+  lastSeenAt?: string | null;
+}
+
+export interface SocialRequest {
+  id: string;
+  profile: SocialProfile;
+  createdAt: string;
+}
+
+export interface SocialInvite {
+  id: string;
+  sender: SocialProfile;
+  roomCode: string;
+  roomName: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface SocialState {
+  friends: SocialFriend[];
+  incoming: SocialRequest[];
+  outgoing: SocialRequest[];
+  invites: SocialInvite[];
+  blocked: SocialProfile[];
+  /** Tables that are not created yet (migration 0009 pending). */
+  missingTables?: string[];
+}
+
+export interface SocialError {
+  code: string;
+  message: string;
+}
+
+export interface SocialResult<T> {
+  data?: T;
+  error?: SocialError;
+}
+
+export function socialEnabled(): boolean {
+  return Boolean(config.apiBaseUrl);
+}
+
+function socialUrl(path: string): string {
+  return `${(config.apiBaseUrl ?? '').replace(/\/+$/, '')}${path}`;
+}
+
+// ---------------------------------------------------------------- guest token
+
+export function readGuestToken(): string | null {
+  try {
+    const value = localStorage.getItem(GUEST_TOKEN_KEY);
+    return value && /^[a-f0-9]{32,128}$/i.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createGuestToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let token = '';
+  for (const byte of bytes) token += byte.toString(16).padStart(2, '0');
+  return token;
+}
+
+/** Returns the browser's persistent guest credential, creating it once. */
+export function ensureGuestToken(): string {
+  const existing = readGuestToken();
+  if (existing) return existing;
+  const token = createGuestToken();
+  try {
+    localStorage.setItem(GUEST_TOKEN_KEY, token);
+  } catch {
+    /* storage unavailable: token lives for this page only */
+  }
+  return token;
+}
+
+// ---------------------------------------------------------------- presence helpers
+
+/** Converts a stored presence row into the status shown to other players. */
+export function effectivePresence(
+  status: SocialPresence | string | null | undefined,
+  lastSeenAt: string | null | undefined,
+  now = Date.now(),
+): SocialPresence {
+  if (status !== 'online' && status !== 'in_room') return 'offline';
+  const seen = lastSeenAt ? Date.parse(lastSeenAt) : 0;
+  if (!Number.isFinite(seen) || seen <= 0 || now - seen > PRESENCE_STALE_MS) return 'offline';
+  return status;
+}
+
+// ---------------------------------------------------------------- HTTP
+
+async function identityHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (token) {
+        headers.authorization = `Bearer ${token}`;
+        return headers;
+      }
+    } catch {
+      /* fall through to guest credentials */
+    }
+  }
+  const guest = readGuestToken();
+  if (guest) headers['x-guest-token'] = guest;
+  return headers;
+}
+
+async function socialCall<T>(
+  path: string,
+  init: { method?: 'GET' | 'POST'; body?: unknown; guestToken?: string } = {},
+): Promise<SocialResult<T>> {
+  if (!socialEnabled()) {
+    return { error: { code: 'unconfigured', message: 'The live social service is not configured for this build.' } };
+  }
+  try {
+    const headers = await identityHeaders();
+    if (init.guestToken) headers['x-guest-token'] = init.guestToken;
+    const response = await fetch(socialUrl(path), {
+      method: init.method ?? 'GET',
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      /* not JSON */
+    }
+    if (!response.ok) {
+      const body = (payload ?? {}) as { error?: string; message?: string };
+      return {
+        error: {
+          code: body.error ?? `http_${response.status}`,
+          message: body.message ?? `Request failed (${response.status}).`,
+        },
+      };
+    }
+    return { data: payload as T };
+  } catch {
+    return { error: { code: 'network', message: 'Could not reach the social service. Check your connection and try again.' } };
+  }
+}
+
+// ---------------------------------------------------------------- endpoints
+
+export interface RegisterGuestInput {
+  token: string;
+  username: string;
+  displayName: string;
+  avatar: string;
+  avatarColor?: string | null;
+}
+
+export async function registerGuestSocial(
+  input: RegisterGuestInput,
+): Promise<{ profileId?: string; username?: string; created?: boolean; error?: SocialError }> {
+  const result = await socialCall<{ profileId: string; username?: string | null; created?: boolean }>('/social/register', {
+    method: 'POST',
+    body: input,
+    guestToken: input.token,
+  });
+  if (result.error) return { error: result.error };
+  return {
+    profileId: result.data?.profileId,
+    username: result.data?.username ?? undefined,
+    created: result.data?.created,
+  };
+}
+
+export interface GuestProfilePatch {
+  username?: string;
+  displayName?: string;
+  avatar?: string;
+  avatarColor?: string | null;
+  avatarFrame?: string;
+  bio?: string;
+  country?: string | null;
+  privacy?: string;
+}
+
+export async function updateSocialProfile(patch: GuestProfilePatch): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/profile', { method: 'POST', body: patch });
+  return result.error ? { error: result.error } : {};
+}
+
+export async function fetchSocialState(): Promise<{ state?: SocialState; error?: SocialError }> {
+  const result = await socialCall<SocialState>('/social/state');
+  return result.error ? { error: result.error } : { state: result.data };
+}
+
+export async function searchSocialPlayers(term: string): Promise<{ players?: SocialProfile[]; error?: SocialError }> {
+  const result = await socialCall<{ players: SocialProfile[] }>(`/social/search?q=${encodeURIComponent(term.trim().slice(0, 40))}`);
+  return result.error ? { error: result.error } : { players: result.data?.players ?? [] };
+}
+
+/**
+ * Checks whether a username is free. Uses the Worker (works for guests too)
+ * and falls back to the Supabase lookup helper if the Worker is unreachable.
+ */
+export async function checkUsernameFree(username: string): Promise<'free' | 'taken' | 'unknown'> {
+  const clean = username.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,16}$/.test(clean)) return 'unknown';
+  if (socialEnabled()) {
+    const result = await socialCall<{ available: boolean }>(`/social/available?username=${encodeURIComponent(clean)}`);
+    if (typeof result.data?.available === 'boolean') return result.data.available ? 'free' : 'taken';
+    if (result.error && result.error.code !== 'network' && result.error.code !== 'unconfigured') return 'unknown';
+  }
+  if (supabase) {
+    try {
+      const viaRpc = await supabase.rpc('lookup_players', { term: clean, max_rows: 20 });
+      if (!viaRpc.error && Array.isArray(viaRpc.data)) {
+        return (viaRpc.data as { username?: string }[]).some((row) => row.username?.toLowerCase() === clean) ? 'taken' : 'free';
+      }
+    } catch {
+      /* try the direct table read */
+    }
+    try {
+      const viaTable = await supabase.from('profiles').select('id').eq('username', clean).maybeSingle();
+      if (!viaTable.error) return viaTable.data ? 'taken' : 'free';
+    } catch {
+      /* unknown */
+    }
+    if (await findPlayerByUsername(clean)) return 'taken';
+  }
+  return socialEnabled() || supabase ? 'unknown' : 'free';
+}
+
+export async function socialFriendRequest(target: { username?: string; targetId?: string }): Promise<{ ok?: boolean; error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/request', { method: 'POST', body: target });
+  return result.error ? { error: result.error } : { ok: true };
+}
+
+export async function socialRespondRequest(requestId: string, accept: boolean): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/request/respond', {
+    method: 'POST',
+    body: { id: requestId, accept },
+  });
+  return result.error ? { error: result.error } : {};
+}
+
+export async function socialCancelRequest(requestId: string): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/request/cancel', { method: 'POST', body: { id: requestId } });
+  return result.error ? { error: result.error } : {};
+}
+
+export async function socialRemoveFriend(userId: string): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/friend/remove', { method: 'POST', body: { userId } });
+  return result.error ? { error: result.error } : {};
+}
+
+export async function socialBlockUser(userId: string): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/block', { method: 'POST', body: { userId } });
+  return result.error ? { error: result.error } : {};
+}
+
+export async function socialUnblockUser(userId: string): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/unblock', { method: 'POST', body: { userId } });
+  return result.error ? { error: result.error } : {};
+}
+
+export async function sendFriendInvite(friendId: string, roomCode: string, roomName: string): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/invite', {
+    method: 'POST',
+    body: { friendId, roomCode, roomName },
+  });
+  return result.error ? { error: result.error } : {};
+}
+
+export async function respondFriendInvite(
+  inviteId: string,
+  accept: boolean,
+): Promise<{ roomCode?: string; roomName?: string; error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean; roomCode?: string; roomName?: string }>('/social/invite/respond', {
+    method: 'POST',
+    body: { id: inviteId, accept },
+  });
+  if (result.error) return { error: result.error };
+  return { roomCode: result.data?.roomCode, roomName: result.data?.roomName };
+}
+
+export async function sendSocialPresence(status: SocialPresence, roomCode?: string | null): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/presence', {
+    method: 'POST',
+    body: { status, roomCode: roomCode ?? null },
+  });
+  return result.error ? { error: result.error } : {};
+}

@@ -284,8 +284,8 @@ export async function signInWithEmail(email: string, password: string) {
 export async function signUpWithEmail(email: string, password: string, username: string) {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
   const clean = username.trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
-    return { error: 'Usernames are 3-20 characters: lowercase letters, numbers and underscores.' };
+  if (!/^[a-z0-9_]{3,16}$/.test(clean)) {
+    return { error: 'Usernames are 3-16 characters: lowercase letters, numbers and underscores.' };
   }
   const taken = await fetchProfileByUsername(clean);
   if (taken) return { error: 'That username is already taken.' };
@@ -425,26 +425,48 @@ export async function fetchCloudSocial(userId: string): Promise<CloudSocial | nu
   return { friends, incoming, outgoing };
 }
 
-/** Subscribes to friend requests and friendships; returns an unsubscribe function. */
+/**
+ * Subscribes to every social table the Worker writes (friendships, requests,
+ * live presence, invitations and blocks); returns an unsubscribe function.
+ * Realtime delivers these for signed-in players; guests poll the Worker.
+ */
 export function subscribeToSocial(userId: string, onChange: () => void): (() => void) | null {
   if (!supabase) return null;
   let timer: number | null = null;
+  let channel: ReturnType<typeof supabase.channel> | null = null;
+  let received = false;
   const debounced = () => {
+    received = true;
     if (timer) window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       timer = null;
       onChange();
     }, 250);
   };
-  const channel = supabase
-    .channel(`mimo-social-${userId}`)
+  channel = supabase
+    .channel(`mimo-social-${userId}-${Date.now()}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, debounced)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, debounced)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'room_invites' }, debounced)
-    .subscribe();
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_invites' }, debounced)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'presence' }, debounced)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_blocks' }, debounced);
+  // A table missing from the realtime publication makes the whole channel
+  // fail. Retry once with only the core tables if nothing ever arrived.
+  const retryTimer = window.setTimeout(() => {
+    if (received || !channel || !supabase) return;
+    void supabase.removeChannel(channel);
+    channel = supabase
+      .channel(`mimo-social-core-${userId}-${Date.now()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, debounced)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, debounced)
+      .subscribe();
+  }, 4000);
+  void channel.subscribe();
   return () => {
     if (timer) window.clearTimeout(timer);
-    void supabase.removeChannel(channel);
+    window.clearTimeout(retryTimer);
+    if (channel) void supabase?.removeChannel(channel);
   };
 }
 

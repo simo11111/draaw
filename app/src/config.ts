@@ -13,39 +13,34 @@ function clean(value: unknown): string | undefined {
   return trimmed.length ? trimmed : undefined;
 }
 
-const DEFAULT_MUSIC_URL = 'https://www.youtube.com/watch?v=34Na4j8AVgA&t=60s';
+const LOCAL_MUSIC_URL = '/audio/theme.mp3';
 const musicUrlFromEnv = clean(env.VITE_MUSIC_URL);
+// Background music is always a plain audio file served by the app. Links to
+// YouTube (or any other video page) are ignored so the retired iframe player
+// cannot come back through an old hosting variable.
+const envMusicIsVideoPage = musicUrlFromEnv ? /(?:youtube\.com|youtu\.be)/i.test(musicUrlFromEnv) : false;
+export const defaultMusicUrl = LOCAL_MUSIC_URL;
 
 export const config = {
   supabaseUrl: clean(env.VITE_SUPABASE_URL),
   supabaseKey: clean(env.VITE_SUPABASE_PUBLISHABLE_KEY),
   apiBaseUrl: clean(env.VITE_API_BASE_URL),
   websocketUrl: clean(env.VITE_WEBSOCKET_URL),
-  // Background music: an audio file URL, or a YouTube link (the owner's
-  // Starboy track, starting at 1:00). Overridable with VITE_MUSIC_URL - note
-  // that a stale VITE_MUSIC_URL in the hosting environment (an old mp3/file)
-  // silently overrides the YouTube default, so the resolved source is logged.
-  musicUrl: musicUrlFromEnv ?? DEFAULT_MUSIC_URL,
+  // Background music loops the local file in public/audio/theme.mp3 through a
+  // real <audio> element. VITE_MUSIC_URL may point at another audio file, but
+  // a video link is never used.
+  musicUrl: musicUrlFromEnv && !envMusicIsVideoPage ? musicUrlFromEnv : LOCAL_MUSIC_URL,
   appName: 'MIMO DRAW',
   supportEmail: clean(env.VITE_SUPPORT_EMAIL) ?? 'support@mimodraw.example',
 } as const;
 
-/** Which music source the built bundle resolved: "youtube", "file" or "pad". */
-export const resolvedMusicSource: 'youtube' | 'file' | 'pad' = musicUrlFromEnv
-  ? /(?:youtube\.com\/(?:watch\?[^#]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)/.test(musicUrlFromEnv)
-    ? 'youtube'
-    : 'file'
-  : 'youtube';
+/** Music is always played as a file (there is no iframe/YouTube source any more). */
+export const resolvedMusicSource = 'file' as const;
 
-export const musicUrlIsDefault = !musicUrlFromEnv;
 if (typeof console !== 'undefined') {
   console.info(
-    `[MIMO music] resolved source: ${resolvedMusicSource}` +
-      (resolvedMusicSource === 'youtube'
-        ? musicUrlIsDefault
-          ? ' (built-in Starboy default, VITE_MUSIC_URL unset)'
-          : ' (VITE_MUSIC_URL)'
-        : ' (VITE_MUSIC_URL overrides the YouTube default)'),
+    `[MIMO music] resolved source: file (${config.musicUrl})` +
+      (envMusicIsVideoPage ? ' - video link in VITE_MUSIC_URL ignored' : ''),
   );
 }
 

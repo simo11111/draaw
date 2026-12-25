@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SOUND_VOLUMES, MUSIC_START_SECONDS, SOUND_GROUP, parseMusicSource, volumeForSound } from './audio';
+import { DEFAULT_SOUND_VOLUMES, MUSIC_SOURCE, SOUND_GROUP, getMusicStatus, parseMusicSource, volumeForSound } from './audio';
 
 describe('sound group volumes', () => {
   it('assigns every effect to one of the three groups', () => {
@@ -21,31 +21,26 @@ describe('sound group volumes', () => {
 });
 
 describe('music source parsing', () => {
-  it('reads the start offset from a YouTube link', () => {
-    expect(parseMusicSource('https://www.youtube.com/watch?v=34Na4j8AVgA&t=60s')).toEqual({
-      kind: 'youtube',
-      videoId: '34Na4j8AVgA',
-      startSeconds: 60,
-    });
-    expect(parseMusicSource('https://www.youtube.com/watch?v=34Na4j8AVgA&list=RD34Na4j8AVgA&start_radio=1')).toEqual({
-      kind: 'youtube',
-      videoId: '34Na4j8AVgA',
-      startSeconds: MUSIC_START_SECONDS,
-    });
-  });
-
-  it('recognizes short, embed and plain file sources', () => {
-    expect(parseMusicSource('https://youtu.be/dQw4w9WgXcQ?t=42')?.kind).toBe('youtube');
-    expect(parseMusicSource('https://www.youtube.com/embed/dQw4w9WgXcQ?start=7')).toEqual({
-      kind: 'youtube',
-      videoId: 'dQw4w9WgXcQ',
-      startSeconds: 7,
-    });
+  it('always resolves the background track as a plain audio file', () => {
+    expect(MUSIC_SOURCE).toBe('file');
+    expect(parseMusicSource('/audio/theme.mp3')).toEqual({ kind: 'file', src: '/audio/theme.mp3' });
     expect(parseMusicSource('https://cdn.example.com/track.mp3')).toEqual({
       kind: 'file',
       src: 'https://cdn.example.com/track.mp3',
     });
+  });
+
+  it('never treats a video page link as a playable source kind', () => {
+    const source = parseMusicSource('https://www.youtube.com/watch?v=34Na4j8AVgA&t=60s');
+    // Even a pasted video URL is only ever handled as a file URL (which then
+    // fails loudly instead of embedding an iframe player); no iframe path exists.
+    expect(source?.kind).toBe('file');
+  });
+
+  it('ignores empty values and reports a clean initial status', () => {
     expect(parseMusicSource('')).toBeNull();
+    expect(parseMusicSource('   ')).toBeNull();
     expect(parseMusicSource(null)).toBeNull();
+    expect(getMusicStatus()).toEqual({ source: 'none', playing: false, failed: false });
   });
 });

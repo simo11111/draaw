@@ -155,10 +155,10 @@ function AccountConnection() {
               <Input
                 label="New username"
                 value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20))}
+                onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16))}
                 minLength={3}
-                maxLength={20}
-                hint="3-20 characters: a-z, 0-9 and _"
+                maxLength={16}
+                hint="3-16 characters: a-z, 0-9 and _"
               />
             </div>
             <Button type="submit" size="sm" variant="secondary" icon="edit" disabled={usernameBusy || newUsername === profile.username}>
@@ -178,7 +178,7 @@ function AccountConnection() {
       <div className="grid gap-3 sm:grid-cols-2">
         <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
         {mode === 'signup' && (
-          <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="your_name" minLength={3} maxLength={20} required />
+          <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="your_name" minLength={3} maxLength={16} required />
         )}
         {mode !== 'reset' && (
           <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />

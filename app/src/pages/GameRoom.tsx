@@ -655,7 +655,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
 // ------------------------------------------------------------------ page
 
 export function GameRoom({ code }: { code: string }) {
-  const { toast, go, settings, updateSettings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend } = useApp();
+  const { toast, go, settings, updateSettings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend, profile, cloudUser } = useApp();
   const session = useRoomSession(code);
   const { room } = session;
   const [tool, setTool] = useState<DrawTool>('pen');
@@ -783,17 +783,35 @@ export function GameRoom({ code }: { code: string }) {
     setReportDetails('');
   };
 
-  const friendFor = (player: PlayerView) =>
-    friends.find((friend) =>
-      friend.userId ? player.id === `u_${friend.userId}` : friend.displayName === player.name,
+  // A signed-in player is "u_<profile id>"; a guest player keeps their real
+  // social profile UUID as the room player id.
+  const socialUserId = (player: PlayerView): string | null => {
+    if (player.isBot) return null;
+    if (player.id.startsWith('u_')) return player.id.slice(2);
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(player.id) ? player.id : null;
+  };
+  const friendFor = (player: PlayerView) => {
+    const userId = socialUserId(player);
+    return friends.find((friend) =>
+      friend.userId
+        ? friend.userId === userId || friend.userId === player.id
+        : friend.displayName === player.name,
     );
+  };
   const friend = actionTarget ? friendFor(actionTarget) : undefined;
+  const isSelfPlayer = (player: PlayerView) =>
+    player.id === session.myId ||
+    player.id === profile.id ||
+    (cloudUser ? player.id === `u_${cloudUser.id}` : false) ||
+    player.name === profile.displayName;
+  const canAddFriend = (player: PlayerView) => Boolean(socialUserId(player)) && !isSelfPlayer(player);
   const addFriend = (player: PlayerView) => {
-    if (!player.id.startsWith('u_')) {
+    const userId = socialUserId(player);
+    if (!userId) {
       toast('Guest players cannot receive friend requests.', 'error');
       return;
     }
-    sendFriendRequestToId(player.id.slice(2));
+    sendFriendRequestToId(userId);
     setActionTarget(null);
   };
 
@@ -825,7 +843,7 @@ export function GameRoom({ code }: { code: string }) {
               className="w-full"
               variant="secondary"
               icon="plus"
-              disabled={actionTarget.isBot || !actionTarget.id.startsWith('u_')}
+              disabled={!canAddFriend(actionTarget)}
               onClick={() => addFriend(actionTarget)}
             >
               Add friend

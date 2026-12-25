@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { levelProgress, rankForLevel, useApp, type PlayerProfile } from '../store';
 import { PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input } from '../components/ui';
@@ -11,6 +11,7 @@ import { isSupabaseConfigured } from '../config';
 import { fetchProfileByUsername, type CloudProfile } from '../lib/supabase';
 
 import { AVATAR_BACKGROUNDS, AVATAR_SEEDS } from '../lib/avatar';
+import { useRoute } from '../router';
 const AVATARS = AVATAR_SEEDS;
 const FRAMES: PlayerProfile['avatarFrame'][] = ['none', 'bronze', 'silver', 'gold', 'crimson'];
 
@@ -50,8 +51,24 @@ export function Profile({ username }: { username?: string }) {
   const [draft, setDraft] = useState(profile);
   const [cloud, setCloud] = useState<CloudProfile | null>(null);
   const [cloudState, setCloudState] = useState<'idle' | 'loading' | 'found' | 'missing'>('idle');
+  const route = useRoute();
+  const editFromRoute = useRef<string | null>(null);
+  const editingViaMenu = /[?&]edit=1(?:&|$)/.test(route);
 
   const requested = username && username !== profile.username ? username : null;
+
+  // "Edit profile" in the account menu opens this page with ?edit=1.
+  useEffect(() => {
+    if (!editingViaMenu || editFromRoute.current === route) return;
+    editFromRoute.current = route;
+    setDraft(profile);
+    setEditOpen(true);
+  }, [route, editingViaMenu, profile]);
+
+  const closeEdit = () => {
+    setEditOpen(false);
+    if (editingViaMenu) go('/profile');
+  };
 
   useEffect(() => {
     if (!requested || !isSupabaseConfigured) {
@@ -174,7 +191,7 @@ export function Profile({ username }: { username?: string }) {
       avatarFrame: draft.avatarFrame,
       privacy: draft.privacy,
     });
-    setEditOpen(false);
+    closeEdit();
     toast('Profile updated', 'success');
   };
 
@@ -369,15 +386,15 @@ export function Profile({ username }: { username?: string }) {
 
       <Modal
         open={editOpen}
-        onClose={() => setEditOpen(false)}
+        onClose={closeEdit}
         title="Edit your profile"
         size="lg"
-        footer={<><Button variant="ghost" onClick={() => setEditOpen(false)}>Cancel</Button><Button icon="check" onClick={() => void saveProfile()}>Save profile</Button></>}
+        footer={<><Button variant="ghost" onClick={closeEdit}>Cancel</Button><Button icon="check" onClick={() => void saveProfile()}>Save profile</Button></>}
       >
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Display name" value={draft.displayName} maxLength={28} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
-            <Input label="Username" value={draft.username} maxLength={20} onChange={(e) => setDraft({ ...draft, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })} hint="3-20 characters: lowercase letters, numbers and underscore. Must be unique." />
+            <Input label="Username" value={draft.username} maxLength={16} onChange={(e) => setDraft({ ...draft, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })} hint="3-16 characters: lowercase letters, numbers and underscore. Must be unique." />
           </div>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Bio</span>

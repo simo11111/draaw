@@ -2,6 +2,10 @@
 
 ## Needs your action (connect later)
 
+- [ ] Apply `supabase/migrations/0009_realtime_social.sql` in the Supabase SQL editor (after 0008). It adds `guest_accounts`, `presence`, `friend_invites` and `profile_blocks`, lets guest profiles live in `profiles` without an auth user, and adds the social tables to the Realtime publication. Until it runs, `/social/register`, presence and invitations answer `migration_pending` (503) and the UI explains it with a Retry button.
+- [ ] Make sure the production Worker has the `SUPABASE_SERVICE_ROLE_KEY` secret (the GitHub Actions workflow sets it from the repository secret). `/social/*` returns `social_unavailable` (503) without it.
+- [ ] After deploy + 0009: open two browsers, finish onboarding as a guest in each, search each other on Friends, send/accept the request, then invite one guest to the other's room and accept from the invite banner.
+
 - [x] Create `app/.env` with the Supabase URL + publishable key (done 2026-12-22; the Worker URLs are still empty).
 - [x] Applied the match-results, social-hardening and non-recursive match-RLS updates to the live Supabase project (2026-12-22).
 - [ ] In Supabase Authentication -> URL configuration, set the site URL and redirect allow list.
@@ -53,6 +57,14 @@
 - [x] Sixteen distinct synthesized sounds, three volume groups with sliders, mute silence and first-tap audio unlock.
 - [x] Live indicators: connection badges, online dots, drawing-now pulse, live counts, animated chat/invites/scores.
 - [x] TypeScript, 71 tests and the production build pass; the expired-session and drawer-chat flows were checked in a real browser.
+
+## Done in the three requested fixes (2026-12-25)
+
+- [x] Local looping `/audio/theme.mp3` music via a native `<audio>` element; YouTube/iframe path removed; gesture-gated playback, mute/volume respect, retry toast only on real load failure.
+- [x] First-visit welcome + validated guest setup (username 3-16 with live availability and inline errors, 20 mascots, 10 colours, live preview), persisted guest profile and token; returning visitors skip; "Edit profile" in the profile menu.
+- [x] Self excluded everywhere (friends, requests, invites, blocks, search, room player actions) and blocked from being added or blocked.
+- [x] Migration `0009_realtime_social.sql` prepared; Worker `/social/*` API and client; Realtime subscriptions; 20 s presence heartbeat with online / in a room / offline dots; live search, requests, remove, block/unblock; room invitations with accept-to-join; disabled messaging with a trilingual tooltip; loading/empty/error states; English, French and Arabic strings.
+- [x] TypeScript clean, 120 tests passing in 15 files, production build and Worker bundle passing; local browser smoke test of onboarding, persistence, Edit profile and Friends states.
 
 ## Done in the room polish round (2026-12-23)
 

@@ -1,37 +1,48 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { dirFor, t as translate, tri, type CommonKey, type UiLanguage } from './i18n';
-import { navigate } from './router';
+import { navigate, useRoute } from './router';
 import { normalizeCountryCode } from './lib/countries';
 import { SESSION_EXPIRED_MESSAGE, sessionIsExpired } from './lib/session';
 import { DEFAULT_SOUND_VOLUMES, installAudioUnlock, type SoundVolumes } from './lib/audio';
+import { normalizeUsername, usernameProblem } from './lib/avatar';
+import {
+  PRESENCE_HEARTBEAT_MS,
+  checkUsernameFree,
+  effectivePresence,
+  ensureGuestToken,
+  fetchSocialState,
+  registerGuestSocial,
+  respondFriendInvite,
+  sendFriendInvite,
+  sendSocialPresence,
+  socialBlockUser,
+  socialCancelRequest,
+  socialEnabled,
+  socialFriendRequest,
+  socialRemoveFriend,
+  socialRespondRequest,
+  socialUnblockUser,
+  updateSocialProfile,
+  type GuestProfilePatch,
+  type SocialError,
+  type SocialInvite,
+  type SocialPresence,
+  type SocialState,
+} from './lib/social';
 import { ACHIEVEMENTS } from './data/demo';
 import type { AchievementCelebrationData } from './components/ui';
 import {
-  cancelCloudRequest,
-  deleteCloudRoomInvite,
-  dismissCloudRoomInvite,
   fetchCloudMatches,
   fetchCloudProfile,
   fetchCloudSettings,
-  fetchCloudSocial,
-  fetchProfileByUsername,
-  findPlayerByUsername,
-  fetchRoomInvites,
-  removeCloudFriendship,
-  respondCloudRequest,
   saveCloudProfile,
   saveCloudSettings,
-  sendCloudFriendRequest,
-  sendCloudFriendRequestById,
-  sendCloudRoomInvite,
   signOutCloud,
   subscribeToSocial,
   supabase,
   type CloudMatchRow,
   type CloudProfile,
   type CloudProfilePatch,
-  type CloudRequest,
-  type CloudRoomInvite,
   type CloudSettings,
 } from './lib/supabase';
 
@@ -81,8 +92,13 @@ export interface Friend {
   displayName: string;
   avatar: string;
   avatarUrl?: string;
+  avatarColor?: string | null;
   level: number;
   online: boolean;
+  /** Live presence: online, in a room, or offline (stale heartbeat). */
+  presence?: SocialPresence;
+  roomCode?: string | null;
+  lastSeenAt?: string | null;
   status: string;
   country: string;
 }
@@ -94,6 +110,7 @@ export interface FriendRequest {
   username: string;
   displayName: string;
   avatar: string;
+  avatarColor?: string | null;
   level: number;
   direction: 'in' | 'out';
   sentAt: string;
@@ -104,9 +121,29 @@ export interface RoomInvite {
   senderId: string;
   senderName: string;
   senderAvatar: string;
+  senderAvatarColor?: string | null;
   roomCode: string;
   roomName: string;
   createdAt: string;
+  expiresAt?: string;
+}
+
+export interface BlockedUser {
+  id: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  avatar: string;
+  avatarColor?: string | null;
+  level: number;
+  country: string;
+}
+
+export interface OnboardingInput {
+  username: string;
+  displayName?: string;
+  avatar: string;
+  avatarColor?: string | null;
 }
 
 export interface MatchRecord {
@@ -143,6 +180,8 @@ interface Persisted {
   requests: FriendRequest[];
   history: MatchRecord[];
   recentRoomCodes: string[];
+  /** True once the player finished first-visit onboarding or signed in. */
+  onboarded: boolean;
 }
 
 export const LEVEL_XP = 500;
@@ -282,6 +321,193 @@ export function dedupeFriends(friends: Friend[]): Friend[] {
   return result;
 }
 
+/** Drops the player's own account from any list (self can never be a friend). */
+export function withoutSelf<T extends { userId?: string | null; id?: string | null; username?: string | null }>(
+  items: T[],
+  me: { id?: string | null; username?: string | null },
+): T[] {
+  const myId = me.id ?? '';
+  const myName = (me.username ?? '').toLowerCase();
+  return items.filter((item) => {
+    if (myId && (item.userId === myId || item.id === myId)) return false;
+    if (myName && item.username && item.username.toLowerCase() === myName) return false;
+    return true;
+  });
+}
+
+export function socialErrorText(error: SocialError | undefined, lang: UiLanguage): string {
+  const code = error?.code ?? 'network';
+  switch (code) {
+    case 'migration_pending':
+      return tri(
+        lang,
+        'Friends online need database update 0009. Ask the owner to apply it, then try again.',
+        'Les amis en ligne nécessitent la mise à jour 0009 de la base. Demandez au propriétaire de l’appliquer puis réessayez.',
+        'الأصدقاء المتصلون يحتاجون تحديث قاعدة البيانات 0009. اطلب من المالك تطبيقه ثم أعد المحاولة.',
+      );
+    case 'unauthorized':
+    case 'missing_token':
+      return tri(
+        lang,
+        'Your player profile is still connecting. Try again in a moment.',
+        'Votre profil joueur est encore en cours de connexion. Réessayez dans un instant.',
+        'ملف اللاعب الخاص بك قيد الاتصال. أعد المحاولة بعد لحظات.',
+      );
+    case 'username_taken':
+      return tri(
+        lang,
+        'That username is already taken. Try another one.',
+        'Ce nom d’utilisateur est déjà pris. Essayez-en un autre.',
+        'اسم المستخدم هذا مستخدم بالفعل. جرّب اسمًا آخر.',
+      );
+    case 'not_friends':
+      return tri(
+        lang,
+        'You can only invite friends.',
+        'Vous ne pouvez inviter que vos amis.',
+        'يمكنك دعوة أصدقائك فقط.',
+      );
+    case 'blocked':
+      return tri(
+        lang,
+        'That player is blocked or has blocked you.',
+        'Ce joueur est bloqué ou vous a bloqué.',
+        'هذا اللاعب محظور أو قام بحظرك.',
+      );
+    case 'pending_exists':
+      return tri(
+        lang,
+        'A request is already pending.',
+        'Une demande est déjà en attente.',
+        'يوجد طلب معلّق بالفعل.',
+      );
+    case 'already_friends':
+      return tri(lang, 'You are already friends.', 'Vous êtes déjà amis.', 'أنتما صديقان بالفعل.');
+    case 'invite_expired':
+    case 'expired':
+      return tri(lang, 'That invitation has expired.', 'Cette invitation a expiré.', 'انتهت صلاحية هذه الدعوة.');
+    case 'not_found':
+      return tri(lang, 'That player could not be found.', 'Ce joueur est introuvable.', 'تعذّر العثور على هذا اللاعب.');
+    case 'invalid_username':
+      return tri(
+        lang,
+        'Usernames are 3-16 characters: lowercase letters, numbers and underscores.',
+        'Le nom d’utilisateur fait 3 à 16 caractères : lettres minuscules, chiffres et tirets bas.',
+        'اسم المستخدم من 3 إلى 16 حرفًا: أحرف صغيرة وأرقام وشرطات سفلية.',
+      );
+    case 'network':
+    default:
+      return error?.message || tri(
+        lang,
+        'Could not reach the social service. Check your connection and try again.',
+        'Impossible de joindre le service social. Vérifiez votre connexion et réessayez.',
+        'تعذّر الوصول إلى خدمة الأصدقاء. تحقق من اتصالك وأعد المحاولة.',
+      );
+  }
+}
+
+function mapSocialProfile(profile: SocialState['friends'][number] | SocialInvite['sender'] | SocialState['blocked'][number]) {
+  return {
+    id: profile.id,
+    username: profile.username,
+    displayName: profile.displayName || profile.username,
+    avatar: profile.avatar || 'fox',
+    avatarColor: profile.avatarColor ?? null,
+    level: profile.level ?? 1,
+    country: profile.country ?? '',
+  };
+}
+
+/** Converts the Worker snapshot into the store's friends/requests/invites. */
+export function stateToStore(
+  state: SocialState,
+  me: { id?: string | null; username?: string | null },
+  now = Date.now(),
+): { friends: Friend[]; requests: FriendRequest[]; roomInvites: RoomInvite[]; blocked: BlockedUser[] } {
+  const friends: Friend[] = withoutSelf(
+    state.friends.filter((friend) => friend.id !== me.id),
+    me,
+  ).map((friend) => {
+    const profile = mapSocialProfile(friend);
+    const presence = effectivePresence(friend.presence, friend.lastSeenAt, now);
+    return {
+      id: friend.id,
+      userId: friend.id,
+      username: profile.username,
+      displayName: profile.displayName,
+      avatar: profile.avatar,
+      avatarColor: profile.avatarColor,
+      level: profile.level,
+      online: presence !== 'offline',
+      presence,
+      roomCode: friend.roomCode ?? null,
+      lastSeenAt: friend.lastSeenAt ?? null,
+      status: presence,
+      country: profile.country,
+    };
+  });
+  const mapRequest = (request: SocialState['incoming'][number], direction: 'in' | 'out'): FriendRequest | null => {
+    const profile = mapSocialProfile(request.profile);
+    if (!profile.id || profile.id === me.id) return null;
+    if (me.username && profile.username.toLowerCase() === me.username.toLowerCase()) return null;
+    return {
+      id: request.id,
+      cloudId: request.id,
+      userId: profile.id,
+      username: profile.username,
+      displayName: profile.displayName,
+      avatar: profile.avatar,
+      avatarColor: profile.avatarColor,
+      level: profile.level,
+      direction,
+      sentAt: new Date(request.createdAt).toLocaleDateString(),
+    };
+  };
+  const requests = [
+    ...state.incoming.map((request) => mapRequest(request, 'in')),
+    ...state.outgoing.map((request) => mapRequest(request, 'out')),
+  ].filter((request): request is FriendRequest => Boolean(request));
+  const roomInvites: RoomInvite[] = state.invites
+    .filter(
+      (invite) =>
+        invite.sender.id !== me.id &&
+        (!me.username || invite.sender.username.toLowerCase() !== me.username.toLowerCase()),
+    )
+    .map((invite) => {
+      const profile = mapSocialProfile(invite.sender);
+      return {
+        id: invite.id,
+        senderId: profile.id,
+        senderName: profile.displayName,
+        senderAvatar: profile.avatar,
+        senderAvatarColor: profile.avatarColor,
+        roomCode: invite.roomCode,
+        roomName: invite.roomName,
+        createdAt: invite.createdAt,
+        expiresAt: invite.expiresAt,
+      };
+    });
+  const blocked: BlockedUser[] = withoutSelf(state.blocked, me).map((profile) => {
+    const mapped = mapSocialProfile(profile as SocialState['friends'][number]);
+    return { ...mapped, userId: mapped.id };
+  });
+  return { friends: dedupeFriends(friends), requests, roomInvites, blocked };
+}
+
+/** Re-evaluates stale heartbeats locally so offline dots flip without a server push. */
+export function refreshFriendPresence(friends: Friend[], now = Date.now()): Friend[] {
+  let changed = false;
+  const next = friends.map((friend) => {
+    if (!friend.userId || !friend.presence) return friend;
+    const presence = effectivePresence(friend.presence, friend.lastSeenAt, now);
+    const online = presence !== 'offline';
+    if (online === friend.online && presence === friend.presence) return friend;
+    changed = true;
+    return { ...friend, online, presence, status: presence };
+  });
+  return changed ? next : friends;
+}
+
 function matchRowsToHistory(rows: CloudMatchRow[]): MatchRecord[] {
   return rows.map((row) => ({
     id: row.matches?.id ?? row.match_id,
@@ -294,18 +520,6 @@ function matchRowsToHistory(rows: CloudMatchRow[]): MatchRecord[] {
     won: row.place === 1,
     turns: row.matches?.total_rounds ?? 0,
   }));
-}
-
-function mapRoomInvite(invite: CloudRoomInvite): RoomInvite {
-  return {
-    id: invite.id,
-    senderId: invite.sender.id,
-    senderName: invite.sender.display_name || invite.sender.username,
-    senderAvatar: invite.sender.avatar_seed,
-    roomCode: invite.roomCode,
-    roomName: invite.roomName,
-    createdAt: invite.createdAt,
-  };
 }
 
 const PROFILE_SEED: PlayerProfile = {
@@ -348,7 +562,10 @@ const GUEST_KEY = 'mimo-draw:guest';
 
 function readGuest(): boolean {
   try {
-    return sessionStorage.getItem(GUEST_KEY) === '1';
+    // localStorage (not sessionStorage): a returning guest skips both
+    // onboarding and the sign-in wall, and reconnects to the same profile via
+    // the guest token. Signing in or out clears this flag.
+    return localStorage.getItem(GUEST_KEY) === '1';
   } catch {
     return false;
   }
@@ -356,8 +573,8 @@ function readGuest(): boolean {
 
 function writeGuest(value: boolean): void {
   try {
-    if (value) sessionStorage.setItem(GUEST_KEY, '1');
-    else sessionStorage.removeItem(GUEST_KEY);
+    if (value) localStorage.setItem(GUEST_KEY, '1');
+    else localStorage.removeItem(GUEST_KEY);
   } catch {
     /* storage can be unavailable in private modes */
   }
@@ -371,6 +588,7 @@ function seed(): Persisted {
     requests: [],
     history: [],
     recentRoomCodes: [],
+    onboarded: false,
   };
 }
 
@@ -380,17 +598,33 @@ function load(): Persisted {
     if (!raw) return seed();
     const parsed = JSON.parse(raw) as Partial<Persisted>;
     const base = seed();
+    if (parsed.profile?.id === 'p_demo_you') return base;
+    const profile = { ...base.profile, ...parsed.profile };
+    // Returning visitors who already customized a profile skip onboarding;
+    // the untouched seed ("player") counts as a first visit.
+    const onboarded =
+      typeof parsed.onboarded === 'boolean'
+        ? parsed.onboarded
+        : Boolean(profile.username && profile.username !== 'player');
+    const me = { id: profile.id, username: profile.username };
+    const selfUsername = profile.username.toLowerCase();
     return {
-      profile: parsed.profile?.id === 'p_demo_you' ? base.profile : { ...base.profile, ...parsed.profile },
+      profile,
       settings: {
         ...base.settings,
         ...parsed.settings,
         soundVolumes: { ...base.settings.soundVolumes, ...(parsed.settings?.soundVolumes ?? {}) },
       },
-      friends: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.friends ?? []),
-      requests: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.requests ?? []),
-      history: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.history ?? []),
-      recentRoomCodes: parsed.profile?.id === 'p_demo_you' ? [] : (parsed.recentRoomCodes ?? []),
+      // A player is never their own friend or request target.
+      friends: withoutSelf(parsed.friends ?? [], me).filter(
+        (friend) => friend.username?.toLowerCase() !== selfUsername,
+      ),
+      requests: withoutSelf(parsed.requests ?? [], me).filter(
+        (request) => request.username?.toLowerCase() !== selfUsername,
+      ),
+      history: parsed.history ?? [],
+      recentRoomCodes: parsed.recentRoomCodes ?? [],
+      onboarded,
     };
   } catch {
     return seed();
@@ -405,10 +639,13 @@ interface Toast {
 
 interface AppStore {
   profile: PlayerProfile;
+  /** True once the visitor completed first-run onboarding (or restored an account). */
+  onboarded: boolean;
   settings: UserSettings;
   friends: Friend[];
   requests: FriendRequest[];
   roomInvites: RoomInvite[];
+  blocked: BlockedUser[];
   history: MatchRecord[];
   recentRoomCodes: string[];
   cloudUser: { id: string; email?: string } | null;
@@ -419,9 +656,22 @@ interface AppStore {
   clearSessionNotice: () => void;
   /** True when the invite table is unreachable (database update pending). */
   roomInvitesError: boolean;
+  /** Last failure from the live social service (null when healthy). */
+  socialError: SocialError | null;
+  /** Social tables reported missing by the Worker (migration 0009 pending). */
+  socialMissing: string[];
+  /** True while the first social snapshot is loading. */
+  socialLoading: boolean;
+  /** True once the player has a live social identity (signed in or registered guest). */
+  socialReady: boolean;
+  /** True while the sign-in / account screen is shown over onboarding. */
+  authScreen: boolean;
+  setAuthScreen: (open: boolean) => void;
   /** True when the visitor chose to play without an account. */
   isGuest: boolean;
   continueAsGuest: () => void;
+  /** Saves the first-visit guest profile and enters the app. */
+  completeOnboarding: (input: OnboardingInput) => Promise<string | null>;
   signOut: () => void;
   lang: UiLanguage;
   dir: 'ltr' | 'rtl';
@@ -444,9 +694,12 @@ interface AppStore {
   acceptRequest: (id: string) => void;
   rejectRequest: (id: string) => void;
   removeFriend: (id: string) => void;
+  blockUser: (userId: string) => void;
+  unblockUser: (userId: string) => void;
   sendRoomInvite: (friend: Friend, code: string, roomName?: string) => void;
   dismissInvite: (id: string) => void;
   joinInvite: (invite: RoomInvite) => void;
+  refreshSocial: () => void;
   rememberRoom: (code: string) => void;
   resetDemo: () => void;
   pendingRoom: PendingRoom | null;
@@ -464,18 +717,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const celebrationQueue = useRef<AchievementCelebrationData[]>([]);
   const [pendingRoom, setPendingRoom] = useState<PendingRoom | null>(null);
   const [roomInvites, setRoomInvites] = useState<RoomInvite[]>([]);
-  const [roomInvitesError, setRoomInvitesError] = useState(false);
+  const [blocked, setBlocked] = useState<BlockedUser[]>([]);
+  const [socialError, setSocialError] = useState<SocialError | null>(null);
+  const [socialMissing, setSocialMissing] = useState<string[]>([]);
+  const [socialLoading, setSocialLoading] = useState(false);
+  const [socialReady, setSocialReady] = useState(false);
+  const [authScreen, setAuthScreen] = useState(false);
   const [cloudUser, setCloudUser] = useState<{ id: string; email?: string } | null>(null);
   const [authReady, setAuthReady] = useState(!supabase);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [isGuest, setIsGuest] = useState(readGuest);
-  const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
-  const onlineIdsRef = useRef<Set<string>>(new Set());
+  const [guestAttempt, setGuestAttempt] = useState(0);
   const signingOutRef = useRef(false);
   const localProfileRef = useRef<PlayerProfile | null>(null);
   const toastId = useRef(0);
+  const guestRegisteringRef = useRef(false);
+  const lastSocialSignatureRef = useRef('');
+  const socialFirstLoadRef = useRef(true);
+  const socialBusyRef = useRef(false);
+  const loadSocialRef = useRef<() => void>(() => {});
   const profileRef = useRef(data.profile);
   profileRef.current = data.profile;
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const cloudUserRef = useRef(cloudUser);
+  cloudUserRef.current = cloudUser;
+  const isGuestRef = useRef(isGuest);
+  isGuestRef.current = isGuest;
+  const socialReadyRef = useRef(socialReady);
+  socialReadyRef.current = socialReady;
+  const socialErrorRef = useRef(socialError);
+  socialErrorRef.current = socialError;
+  const routePath = useRoute();
+  const activeRoomCode = /^\/room\/([A-Za-z0-9]{3,12})/.exec(routePath)?.[1]?.toUpperCase() ?? null;
+  const socialIdentity = Boolean(cloudUser) || (isGuest && socialReady);
 
   /**
    * A cloud write refused because there is no signed-in user means the local
@@ -486,6 +761,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSessionNotice(SESSION_EXPIRED_MESSAGE);
     setIsGuest(false);
     writeGuest(false);
+    setSocialReady(false);
+    lastSocialSignatureRef.current = '';
     if (supabase) void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   }, []);
 
@@ -531,7 +808,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       if (!session) {
         setCloudUser(null);
+        setSocialReady(false);
         setRoomInvites([]);
+        setBlocked([]);
+        lastSocialSignatureRef.current = '';
         if (localProfileRef.current) {
           const local = localProfileRef.current;
           localProfileRef.current = null;
@@ -542,6 +822,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       hadSessionRef.current = true;
       setIsGuest(false);
       writeGuest(false);
+      setAuthScreen(false);
+      setSocialReady(false);
+      lastSocialSignatureRef.current = '';
       setSessionNotice(null);
       setCloudUser({ id: session.user.id, email: session.user.email });
       const [cloud, cloudSettings, cloudMatches] = await Promise.all([
@@ -554,7 +837,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!localProfileRef.current) localProfileRef.current = prev.profile;
         return {
           ...prev,
-          profile: cloud ? mergeCloudProfile(prev.profile, cloud) : prev.profile,
+          onboarded: true,
+          profile: cloud ? mergeCloudProfile({ ...prev.profile, username: cloud.username }, cloud) : prev.profile,
           settings: cloudSettings ? mergeCloudSettings(prev.settings, cloudSettings) : prev.settings,
           history: cloudMatches?.length ? matchRowsToHistory(cloudMatches) : prev.history,
         };
@@ -601,6 +885,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         hadSessionRef.current = false;
         setIsGuest(false);
         writeGuest(false);
+        setSocialReady(false);
+        lastSocialSignatureRef.current = '';
         if (signingOutRef.current) setSessionNotice(null);
         else if (hadSession) setSessionNotice(SESSION_EXPIRED_MESSAGE);
       }
@@ -629,6 +915,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (error || !refreshed.session) {
           setSessionNotice(SESSION_EXPIRED_MESSAGE);
+          setSocialReady(false);
+          lastSocialSignatureRef.current = '';
           try {
             await client.auth.signOut({ scope: 'local' });
           } catch {
@@ -658,135 +946,202 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, [cloudUser?.id]);
 
-  // Real friends, requests and invites for a signed-in account. Realtime
-  // pushes changes; a one-second refresh is the fallback for deployments
-  // where Realtime is unavailable. State is only replaced when something
-  // actually changed, so a poll never re-renders (or flickers) the page.
+  // ---------------------------------------------------------------- guest identity
+  // Guests have no Supabase auth session. A random token stored in localStorage
+  // is exchanged once with the Worker for a real profile row; Social calls
+  // authenticate with the same token from then on.
   useEffect(() => {
-    const userId = cloudUser?.id;
-    if (!supabase || !userId) return;
+    if (!data.onboarded || !isGuest || cloudUser) return;
+    if (socialReady || guestRegisteringRef.current) return;
     let cancelled = false;
-    let busy = false;
-    let signature = '';
-    let invitesSignature = '';
-    const load = async () => {
-      if (cancelled || busy) return;
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      busy = true;
-      try {
-        const [social, invites] = await Promise.all([fetchCloudSocial(userId), fetchRoomInvites(userId)]);
+    guestRegisteringRef.current = true;
+    const token = ensureGuestToken();
+    void registerGuestSocial({
+      token,
+      username: data.profile.username,
+      displayName: data.profile.displayName,
+      avatar: data.profile.avatar,
+      avatarColor: data.profile.avatarColor ?? null,
+    })
+      .then((result) => {
         if (cancelled) return;
-        if (invites) {
-          const mapped = invites.map(mapRoomInvite);
-          const next = JSON.stringify(mapped.map((invite) => [invite.id, invite.senderName, invite.senderAvatar, invite.roomCode, invite.roomName, invite.createdAt]));
-          if (next !== invitesSignature) {
-            invitesSignature = next;
-            setRoomInvites(mapped);
+        if (result.error) {
+          setSocialError(result.error);
+          if (['network', 'migration_pending', 'social_unavailable'].includes(result.error.code)) {
+            window.setTimeout(() => {
+              if (!cancelled) setGuestAttempt((n) => n + 1);
+            }, 15000);
           }
-          setRoomInvitesError(false);
-        } else {
-          setRoomInvitesError(true);
+          return;
         }
-        if (!social) return;
-        const friends: Friend[] = social.friends.map((player) => ({
-          id: player.id,
-          userId: player.id,
-          username: player.username,
-          displayName: player.display_name,
-          avatar: player.avatar_seed,
-          level: player.level,
-          online: false,
-          status: 'Online',
-          country: player.country ?? '—',
+        if (!result.profileId) return;
+        const actualUsername = result.username;
+        setData((prev) => ({
+          ...prev,
+          profile: {
+            ...prev.profile,
+            id: result.profileId as string,
+            username: actualUsername || prev.profile.username,
+            displayName:
+              prev.profile.displayName === prev.profile.username && actualUsername
+                ? actualUsername
+                : prev.profile.displayName,
+          },
         }));
-        const mapRequest = (request: CloudRequest, direction: 'in' | 'out'): FriendRequest => ({
-          id: `cloud_${request.id}`,
-          cloudId: request.id,
-          userId: request.profile.id,
-          username: request.profile.username,
-          displayName: request.profile.display_name,
-          avatar: request.profile.avatar_seed,
-          level: request.profile.level,
-          direction,
-          sentAt: new Date(request.createdAt).toLocaleDateString(),
-        });
-        const requests = [
-          ...social.incoming.map((request) => mapRequest(request, 'in')),
-          ...social.outgoing.map((request) => mapRequest(request, 'out')),
-        ];
-        const next = JSON.stringify({
-          friends: friends.map((friend) => [friend.userId, friend.username, friend.displayName, friend.avatar, friend.level, friend.country]),
-          requests: requests.map((request) => [request.id, request.userId, request.username, request.displayName, request.avatar, request.level, request.direction]),
-        });
-        if (next === signature) return;
-        signature = next;
-        setData((prev) => {
-          const onlineBefore = new Map(
-            prev.friends.filter((friend) => friend.userId).map((friend) => [friend.userId as string, friend.online]),
-          );
-          return {
-            ...prev,
-            friends: dedupeFriends(
-              friends.map((friend) => ({
-                ...friend,
-                online: onlineBefore.get(friend.userId ?? '') ?? onlineIdsRef.current.has(friend.userId ?? ''),
-              })),
-            ),
-            requests,
-          };
-        });
-      } finally {
-        busy = false;
-      }
-    };
-    void load();
-    const timer = window.setInterval(() => void load(), 1000);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') void load();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    const unsubscribe = subscribeToSocial(userId, () => {
-      void load();
-    });
+        setSocialError(null);
+        setSocialReady(true);
+      })
+      .finally(() => {
+        if (!cancelled) guestRegisteringRef.current = false;
+      });
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      guestRegisteringRef.current = false;
+    };
+  }, [
+    data.onboarded,
+    isGuest,
+    cloudUser?.id,
+    socialReady,
+    data.profile.username,
+    data.profile.displayName,
+    data.profile.avatar,
+    data.profile.avatarColor,
+    guestAttempt,
+  ]);
+
+  // ---------------------------------------------------------------- social snapshot
+  /**
+   * Fetches the Worker's social snapshot (friends + live presence, requests,
+   * invites, blocks) and only replaces state when the content actually changed,
+   * so polling never re-renders or flickers the page.
+   */
+  const loadSocial = useCallback(async () => {
+    const current = dataRef.current;
+    const signed = Boolean(cloudUserRef.current);
+    const guestReady = isGuestRef.current && socialReadyRef.current;
+    if (!current.onboarded || !(signed || guestReady)) return;
+    if (socialBusyRef.current) return;
+    socialBusyRef.current = true;
+    if (socialFirstLoadRef.current) setSocialLoading(true);
+    try {
+      const { state, error } = await fetchSocialState();
+      if (error) {
+        setSocialError(error);
+        if (error.code === 'missing_token' && isGuestRef.current && !signed) setSocialReady(false);
+        return;
+      }
+      if (!state) return;
+      setSocialError(null);
+      setSocialMissing(state.missingTables ?? []);
+      const me = { id: dataRef.current.profile.id, username: dataRef.current.profile.username };
+      const mapped = stateToStore(state, me);
+      const signature = JSON.stringify({
+        friends: mapped.friends.map((f) => [
+          f.userId ?? f.id,
+          f.username,
+          f.displayName,
+          f.avatar,
+          f.avatarColor ?? null,
+          f.level,
+          f.country,
+          f.online,
+          f.presence ?? null,
+          f.roomCode ?? null,
+          f.lastSeenAt ?? null,
+        ]),
+        requests: mapped.requests.map((r) => [r.id, r.userId ?? null, r.username, r.displayName, r.direction]),
+        invites: mapped.roomInvites.map((i) => [i.id, i.senderId, i.senderName, i.roomCode, i.roomName, i.createdAt]),
+        blocked: mapped.blocked.map((b) => [b.userId, b.username, b.displayName]),
+        missing: state.missingTables ?? [],
+      });
+      if (signature === lastSocialSignatureRef.current) return;
+      lastSocialSignatureRef.current = signature;
+      setRoomInvites(mapped.roomInvites);
+      setBlocked(mapped.blocked);
+      setData((prev) => {
+        const meNow = { id: prev.profile.id, username: prev.profile.username };
+        const friends = withoutSelf(dedupeFriends(mapped.friends), meNow);
+        const requests = mapped.requests.filter(
+          (request) =>
+            request.userId !== prev.profile.id &&
+            request.username.toLowerCase() !== prev.profile.username.toLowerCase(),
+        );
+        return { ...prev, friends, requests };
+      });
+    } finally {
+      socialBusyRef.current = false;
+      socialFirstLoadRef.current = false;
+      setSocialLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSocialRef.current = () => void loadSocial();
+  }, [loadSocial]);
+
+  // Fetch immediately, then poll as the fallback. Signed-in players get
+  // Realtime pushes; guests (no JWT) poll every 3 seconds.
+  useEffect(() => {
+    if (!data.onboarded || !socialIdentity) return;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void loadSocial();
+    };
+    run();
+    const interval = window.setInterval(run, cloudUser ? 15000 : 3000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') run();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const unsubscribe = cloudUser ? subscribeToSocial(cloudUser.id, run) : null;
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
       unsubscribe?.();
     };
-  }, [cloudUser?.id]);
+  }, [data.onboarded, socialIdentity, cloudUser?.id, loadSocial]);
 
-  // Presence: who of my friends is online right now.
+  // Locally expire heartbeats so a closed tab's dot turns grey without a push.
   useEffect(() => {
-    if (!supabase || !cloudUser) return;
-    const client = supabase;
-    const channel = client.channel('mimo-online', { config: { presence: { key: cloudUser.id } } });
-    channel.on('presence', { event: 'sync' }, () => {
-      const next = new Set(Object.keys(channel.presenceState()));
-      onlineIdsRef.current = next;
-      setOnlineIds(next);
-    });
-    void channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') void channel.track({ online_at: new Date().toISOString() });
-    });
-    return () => {
-      void client.removeChannel(channel);
-    };
-  }, [cloudUser?.id]);
-
-  useEffect(() => {
-    setData((prev) => {
-      let changed = false;
-      const friends = prev.friends.map((friend) => {
-        if (!friend.userId) return friend;
-        const online = onlineIds.has(friend.userId);
-        if (online === friend.online) return friend;
-        changed = true;
-        return { ...friend, online };
+    const timer = window.setInterval(() => {
+      setData((prev) => {
+        const friends = refreshFriendPresence(prev.friends);
+        return friends === prev.friends ? prev : { ...prev, friends };
       });
-      return changed ? { ...prev, friends } : prev;
-    });
-  }, [onlineIds]);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Presence heartbeat every 20s; in a room the status carries its room code.
+  useEffect(() => {
+    if (!data.onboarded || !socialIdentity) return;
+    let stopped = false;
+    const beat = () => {
+      if (stopped) return;
+      void sendSocialPresence(activeRoomCode ? 'in_room' : 'online', activeRoomCode).then(({ error }) => {
+        if (!error || stopped) return;
+        if (error.code === 'migration_pending' || error.code === 'missing_token') {
+          setSocialError(error);
+          if (error.code === 'missing_token' && isGuestRef.current && !cloudUserRef.current) setSocialReady(false);
+        }
+      });
+    };
+    beat();
+    const timer = window.setInterval(beat, PRESENCE_HEARTBEAT_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') beat();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [data.onboarded, socialIdentity, cloudUser?.id, activeRoomCode]);
 
   const lang = data.settings.language;
   const dir = dirFor(lang);
@@ -836,7 +1191,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const { playSound } = await import('./lib/audio');
         playSound('achievement', true);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     })();
   }, []);
 
@@ -895,6 +1252,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const toastError = useCallback((error: SocialError) => {
+    if (error.code === 'migration_pending') setSocialError(error);
+    toast(socialErrorText(error, dataRef.current.settings.language), 'error');
+  }, [toast]);
+
+  /** Ensures the player has a live social identity before a social mutation. */
+  const ensureSocialIdentity = useCallback((): boolean => {
+    const signed = Boolean(cloudUserRef.current);
+    const guestReady = isGuestRef.current && socialReadyRef.current;
+    if (signed || guestReady) {
+      if (socialEnabled()) return true;
+      const error: SocialError = {
+        code: 'unconfigured',
+        message: 'The live social service is not configured for this build.',
+      };
+      setSocialError(error);
+      toast(socialErrorText(error, dataRef.current.settings.language), 'error');
+      return false;
+    }
+    const pending = socialErrorRef.current;
+    const error: SocialError =
+      pending && ['migration_pending', 'unconfigured', 'social_unavailable'].includes(pending.code)
+        ? pending
+        : { code: 'unauthorized', message: '' };
+    toast(socialErrorText(error, dataRef.current.settings.language), 'error');
+    return false;
+  }, [toast]);
+
   const updateProfile = useCallback((patch: Partial<PlayerProfile>) => {
     // The database requires an uppercase ISO-3166 alpha-2 code. Validate here
     // so a bad picker value can never reach it, and normalize what it accepts.
@@ -908,41 +1293,60 @@ export function AppProvider({ children }: { children: ReactNode }) {
       normalized = { ...patch, country: code ?? '' };
     }
     if (patch.username !== undefined) {
-      const clean = patch.username.trim().toLowerCase();
-      if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
-        toast('Usernames are 3-20 characters: lowercase letters, numbers and underscores.', 'error');
+      const clean = normalizeUsername(patch.username);
+      if (usernameProblem(clean)) {
+        toast('Usernames are 3-16 characters: lowercase letters, numbers and underscores.', 'error');
         return;
       }
       normalized = { ...normalized, username: clean };
     }
     setData((prev) => ({ ...prev, profile: { ...prev.profile, ...normalized } }));
-    if (!supabase || !cloudUser) return;
-    const cloud: CloudProfilePatch = {};
-    if (normalized.username !== undefined) cloud.username = normalized.username;
-    if (normalized.displayName !== undefined) cloud.display_name = normalized.displayName;
-    if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
-    if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
-    if (normalized.avatarColor !== undefined) cloud.avatar_color = normalized.avatarColor;
-    if (normalized.avatarFrame !== undefined) cloud.avatar_frame = normalized.avatarFrame;
-    if (normalized.country !== undefined) cloud.country = normalized.country || null;
-    if (normalized.bio !== undefined) cloud.bio = normalized.bio;
-    if (normalized.privacy !== undefined) cloud.privacy = normalized.privacy;
-    if (Object.keys(cloud).length) {
-      void saveCloudProfile(cloud).then(({ error }) => {
-        if (!error) return;
-        if (/sign in/i.test(error)) {
-          endDeadSession();
-          return;
-        }
-        toast(
-          error.includes('profiles_country_check')
-            ? 'That country code is not accepted. Pick a country from the list.'
-            : error,
-          'error',
-        );
-      });
+    if (cloudUserRef.current) {
+      if (!supabase) return;
+      const cloud: CloudProfilePatch = {};
+      if (normalized.username !== undefined) cloud.username = normalized.username;
+      if (normalized.displayName !== undefined) cloud.display_name = normalized.displayName;
+      if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
+      if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
+      if (normalized.avatarColor !== undefined) cloud.avatar_color = normalized.avatarColor;
+      if (normalized.avatarFrame !== undefined) cloud.avatar_frame = normalized.avatarFrame;
+      if (normalized.country !== undefined) cloud.country = normalized.country || null;
+      if (normalized.bio !== undefined) cloud.bio = normalized.bio;
+      if (normalized.privacy !== undefined) cloud.privacy = normalized.privacy;
+      if (Object.keys(cloud).length) {
+        void saveCloudProfile(cloud).then(({ error }) => {
+          if (!error) return;
+          if (/sign in/i.test(error)) {
+            endDeadSession();
+            return;
+          }
+          toast(
+            error.includes('profiles_country_check')
+              ? 'That country code is not accepted. Pick a country from the list.'
+              : error,
+            'error',
+          );
+        });
+      }
+      return;
     }
-  }, [cloudUser, toast, endDeadSession]);
+    if (isGuestRef.current && socialReadyRef.current) {
+      const socialPatch: GuestProfilePatch = {};
+      if (normalized.displayName !== undefined) socialPatch.displayName = normalized.displayName;
+      if (normalized.avatar !== undefined) socialPatch.avatar = normalized.avatar;
+      if (normalized.avatarColor !== undefined) socialPatch.avatarColor = normalized.avatarColor ?? null;
+      if (normalized.avatarFrame !== undefined) socialPatch.avatarFrame = normalized.avatarFrame;
+      if (normalized.country !== undefined) socialPatch.country = normalized.country || null;
+      if (normalized.bio !== undefined) socialPatch.bio = normalized.bio;
+      if (normalized.privacy !== undefined) socialPatch.privacy = normalized.privacy;
+      if (Object.keys(socialPatch).length) {
+        void updateSocialProfile(socialPatch).then(({ error }) => {
+          if (!error) return;
+          toastError(error);
+        });
+      }
+    }
+  }, [cloudUser, toast, endDeadSession, toastError]);
 
   /**
    * Changes the username (the public handle, not the display name). It is
@@ -950,25 +1354,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * updated, so the UI never shows a name the database rejected.
    */
   const changeUsername = useCallback(async (value: string): Promise<string | null> => {
-    const clean = value.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
-      return 'Usernames are 3-20 characters: lowercase letters, numbers and underscores.';
+    const clean = normalizeUsername(value);
+    if (usernameProblem(clean)) {
+      return 'Usernames are 3-16 characters: lowercase letters, numbers and underscores.';
     }
-    if (clean === data.profile.username) return null;
-    if (supabase && cloudUser) {
-      const taken = (await findPlayerByUsername(clean)) ?? (await fetchProfileByUsername(clean));
-      if (taken && taken.id !== cloudUser.id) return 'That username is already taken. Try another one.';
+    if (clean === dataRef.current.profile.username) return null;
+    const availability = await checkUsernameFree(clean);
+    if (availability === 'taken') return 'That username is already taken. Try another one.';
+    if (cloudUserRef.current && supabase) {
       const { error } = await saveCloudProfile({ username: clean });
       if (error) return error;
       void supabase.auth.updateUser({ data: { username: clean } });
+    } else if (isGuestRef.current && socialReadyRef.current) {
+      const { error } = await updateSocialProfile({ username: clean });
+      if (error) return socialErrorText(error, dataRef.current.settings.language);
     }
     setData((prev) => ({ ...prev, profile: { ...prev.profile, username: clean } }));
     return null;
-  }, [cloudUser, data.profile.username]);
+  }, []);
 
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setData((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
-    if (!supabase || !cloudUser) return;
+    if (!cloudUserRef.current) return;
     const cloudPatch = settingsToCloud(patch);
     if (!Object.keys(cloudPatch).length) return;
     void saveCloudSettings(cloudPatch).then(({ error }) => {
@@ -982,113 +1389,179 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [cloudUser, toast, endDeadSession]);
 
   const sendFriendRequest = useCallback((username: string) => {
-    const clean = username.trim().toLowerCase();
+    const clean = normalizeUsername(username);
     if (!clean) return;
-    const request: FriendRequest = {
-      id: `req_${Date.now()}`,
-      username: clean,
-      displayName: username.trim(),
-      avatar: 'blob',
-      level: 1,
-      direction: 'out',
-      sentAt: 'just now',
-    };
-    setData((prev) => {
-      if (prev.friends.some((friend) => friend.username === clean)) return prev;
-      if (prev.requests.some((item) => item.username === clean && item.direction === 'out')) return prev;
-      return { ...prev, requests: [request, ...prev.requests] };
-    });
-    if (supabase && cloudUser) {
-      void sendCloudFriendRequest(clean).then(({ error }) => {
-        if (!error) {
-          toast('Friend request sent', 'success');
-          return;
-        }
-        setData((prev) => ({ ...prev, requests: prev.requests.filter((item) => item.id !== request.id) }));
-        toast(error, 'error');
-      });
-    } else {
-      toast('Friend request sent', 'success');
+    const currentLang = dataRef.current.settings.language;
+    const me = profileRef.current;
+    if (clean === me.username.toLowerCase()) {
+      toast(tri(currentLang, 'That is your own profile.', 'C’est votre propre profil.', 'هذا ملفك الشخصي.'), 'error');
+      return;
     }
-  }, [toast, cloudUser]);
+    if (!ensureSocialIdentity()) return;
+    if (dataRef.current.friends.some((friend) => friend.username.toLowerCase() === clean)) {
+      toast(tri(currentLang, 'You are already friends.', 'Vous êtes déjà amis.', 'أنتما صديقان بالفعل.'), 'info');
+      return;
+    }
+    if (dataRef.current.requests.some((item) => item.username.toLowerCase() === clean && item.direction === 'out')) {
+      toast(tri(currentLang, 'A request is already pending.', 'Une demande est déjà en attente.', 'يوجد طلب معلّق بالفعل.'), 'info');
+      return;
+    }
+    void socialFriendRequest({ username: clean }).then(({ error }) => {
+      if (error) {
+        if (error.code === 'pending_exists' || error.code === 'already_friends') {
+          toast(socialErrorText(error, dataRef.current.settings.language), 'info');
+        } else {
+          toastError(error);
+        }
+        return;
+      }
+      toast(tri(dataRef.current.settings.language, 'Friend request sent', 'Demande d’ami envoyée', 'تم إرسال طلب الصداقة'), 'success');
+      void loadSocialRef.current?.();
+    });
+  }, [ensureSocialIdentity, toast, toastError]);
 
   const sendFriendRequestToId = useCallback((userId: string) => {
-    if (!supabase || !cloudUser) {
-      toast('Sign in to add friends.', 'error');
+    const currentLang = dataRef.current.settings.language;
+    const me = profileRef.current;
+    if (!userId || userId === me.id || userId === cloudUserRef.current?.id) {
+      toast(tri(currentLang, 'That is your own profile.', 'C’est votre propre profil.', 'هذا ملفك الشخصي.'), 'error');
       return;
     }
-    if (userId === cloudUser.id) {
-      toast('That is your own profile.', 'error');
+    if (!ensureSocialIdentity()) return;
+    if (dataRef.current.friends.some((friend) => friend.userId === userId)) {
+      toast(tri(currentLang, 'You are already friends.', 'Vous êtes déjà amis.', 'أنتما صديقان بالفعل.'), 'info');
       return;
     }
-    if (data.friends.some((friend) => friend.userId === userId)) {
-      toast('You are already friends.', 'info');
+    if (dataRef.current.requests.some((item) => item.userId === userId && item.direction === 'out')) {
+      toast(tri(currentLang, 'A request is already pending.', 'Une demande est déjà en attente.', 'يوجد طلب معلّق بالفعل.'), 'info');
       return;
     }
-    void sendCloudFriendRequestById(userId).then(({ error }) => {
-      toast(error ?? 'Friend request sent', error ? 'error' : 'success');
+    void socialFriendRequest({ targetId: userId }).then(({ error }) => {
+      if (error) {
+        if (error.code === 'pending_exists' || error.code === 'already_friends') {
+          toast(socialErrorText(error, dataRef.current.settings.language), 'info');
+        } else {
+          toastError(error);
+        }
+        return;
+      }
+      toast(tri(dataRef.current.settings.language, 'Friend request sent', 'Demande d’ami envoyée', 'تم إرسال طلب الصداقة'), 'success');
+      void loadSocialRef.current?.();
     });
-  }, [cloudUser, data.friends, toast]);
+  }, [ensureSocialIdentity, toast, toastError]);
 
   const acceptRequest = useCallback((id: string) => {
-    const request = data.requests.find((item) => item.id === id);
-    setData((prev) => {
-      const request = prev.requests.find((r) => r.id === id);
-      if (!request) return prev;
-      const friend: Friend = {
-        id: request.userId ?? `f_${request.id}`,
-        userId: request.userId,
-        username: request.username,
-        displayName: request.displayName,
-        avatar: request.avatar,
-        level: request.level,
-        online: true,
-        status: 'Just added',
-        country: '—',
-      };
-      return {
-        ...prev,
-        requests: prev.requests.filter((r) => r.id !== id),
-        friends: dedupeFriends([
-          friend,
-          ...prev.friends.filter((existing) => existing.username !== friend.username && (!friend.userId || existing.userId !== friend.userId)),
-        ]),
-      };
+    const request = dataRef.current.requests.find((item) => item.id === id || item.cloudId === id);
+    if (!request) return;
+    if (!ensureSocialIdentity()) return;
+    const requestId = request.cloudId ?? request.id;
+    setData((prev) => ({ ...prev, requests: prev.requests.filter((item) => item.id !== request.id) }));
+    void socialRespondRequest(requestId, true).then(({ error }) => {
+      if (error) {
+        toastError(error);
+        void loadSocialRef.current?.();
+        return;
+      }
+      toast(tri(dataRef.current.settings.language, 'Friend added', 'Ami ajouté', 'تمت إضافة الصديق'), 'success');
+      void loadSocialRef.current?.();
     });
-    toast('Friend added', 'success');
-    if (request?.cloudId && request.userId && request.direction === 'in' && cloudUser) {
-      void respondCloudRequest(request.cloudId, request.userId, cloudUser.id, true).then(({ error }) => {
-        if (error) toast(error, 'error');
-      });
-    }
-  }, [toast, data.requests, cloudUser]);
+  }, [ensureSocialIdentity, toast, toastError]);
 
   const rejectRequest = useCallback((id: string) => {
-    const request = data.requests.find((item) => item.id === id);
-    setData((prev) => ({ ...prev, requests: prev.requests.filter((r) => r.id !== id) }));
-    if (request?.cloudId && cloudUser) {
-      if (request.direction === 'out') {
-        void cancelCloudRequest(request.cloudId).then(({ error }) => {
-          if (error) toast(error, 'error');
-        });
-      } else if (request.userId) {
-        void respondCloudRequest(request.cloudId, request.userId, cloudUser.id, false).then(({ error }) => {
-          if (error) toast(error, 'error');
-        });
-      }
-    }
-  }, [data.requests, cloudUser, toast]);
+    const request = dataRef.current.requests.find((item) => item.id === id || item.cloudId === id);
+    if (!request) return;
+    if (!ensureSocialIdentity()) return;
+    const requestId = request.cloudId ?? request.id;
+    setData((prev) => ({ ...prev, requests: prev.requests.filter((item) => item.id !== request.id) }));
+    const call = request.direction === 'out' ? socialCancelRequest(requestId) : socialRespondRequest(requestId, false);
+    void call.then(({ error }) => {
+      if (!error) return;
+      toastError(error);
+      void loadSocialRef.current?.();
+    });
+  }, [ensureSocialIdentity, toast, toastError]);
 
   const removeFriend = useCallback((id: string) => {
-    const friend = data.friends.find((item) => item.id === id);
-    setData((prev) => ({ ...prev, friends: prev.friends.filter((f) => f.id !== id) }));
-    toast('Friend removed');
-    if (friend?.userId && cloudUser) {
-      void removeCloudFriendship(friend.userId).then(({ error }) => {
-        if (error) toast(error, 'error');
-      });
+    const friend = dataRef.current.friends.find((item) => item.id === id || item.userId === id);
+    if (!friend?.userId) {
+      toast(
+        tri(
+          dataRef.current.settings.language,
+          'That friend is still syncing. Try again in a moment.',
+          'Cet ami est encore en cours de synchronisation. Réessayez dans un instant.',
+          'هذا الصديق قيد المزامنة. أعد المحاولة بعد لحظات.',
+        ),
+        'error',
+      );
+      return;
     }
-  }, [toast, data.friends, cloudUser]);
+    if (!ensureSocialIdentity()) return;
+    setData((prev) => ({ ...prev, friends: prev.friends.filter((item) => item.id !== friend.id) }));
+    toast(tri(dataRef.current.settings.language, 'Friend removed', 'Ami retiré', 'تمت إزالة الصديق'));
+    void socialRemoveFriend(friend.userId).then(({ error }) => {
+      if (!error) return;
+      toastError(error);
+      void loadSocialRef.current?.();
+    });
+  }, [ensureSocialIdentity, toast, toastError]);
+
+  const blockUser = useCallback((userId: string) => {
+    const currentLang = dataRef.current.settings.language;
+    const me = profileRef.current;
+    if (!userId || userId === me.id || userId === cloudUserRef.current?.id) {
+      toast(tri(currentLang, 'That is your own profile.', 'C’est votre propre profil.', 'هذا ملفك الشخصي.'), 'error');
+      return;
+    }
+    if (!ensureSocialIdentity()) return;
+    void socialBlockUser(userId).then(({ error }) => {
+      if (error) {
+        toastError(error);
+        return;
+      }
+      toast(
+        tri(
+          currentLang,
+          'Player blocked. They can no longer find or contact you.',
+          'Joueur bloqué. Il ne peut plus vous trouver ni vous contacter.',
+          'تم حظر اللاعب. لم يعد بإمكانه العثور عليك أو التواصل معك.',
+        ),
+        'success',
+      );
+      setBlocked((prev) => {
+        const friend = dataRef.current.friends.find((item) => item.userId === userId);
+        if (!friend || prev.some((item) => item.userId === userId)) return prev;
+        return [
+          ...prev,
+          {
+            id: friend.id,
+            userId,
+            username: friend.username,
+            displayName: friend.displayName,
+            avatar: friend.avatar,
+            avatarColor: friend.avatarColor ?? null,
+            level: friend.level,
+            country: friend.country,
+          },
+        ];
+      });
+      void loadSocialRef.current?.();
+    });
+  }, [ensureSocialIdentity, toast, toastError]);
+
+  const unblockUser = useCallback((userId: string) => {
+    if (!userId) return;
+    if (!ensureSocialIdentity()) return;
+    setBlocked((prev) => prev.filter((item) => item.userId !== userId));
+    void socialUnblockUser(userId).then(({ error }) => {
+      if (error) {
+        toastError(error);
+        void loadSocialRef.current?.();
+        return;
+      }
+      toast(tri(dataRef.current.settings.language, 'Player unblocked', 'Joueur débloqué', 'تم إلغاء حظر اللاعب'), 'success');
+      void loadSocialRef.current?.();
+    });
+  }, [ensureSocialIdentity, toast, toastError]);
 
   const rememberRoom = useCallback((code: string) => {
     setData((prev) => ({
@@ -1098,61 +1571,133 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendRoomInvite = useCallback((friend: Friend, code: string, roomName = '') => {
-    if (!cloudUser) {
-      toast('Sign in to invite friends.', 'error');
-      return;
-    }
+    const currentLang = dataRef.current.settings.language;
     if (!friend.userId) {
-      toast('That friend is still syncing. Try again in a moment.', 'error');
+      toast(
+        tri(
+          currentLang,
+          'That friend is still syncing. Try again in a moment.',
+          'Cet ami est encore en cours de synchronisation. Réessayez dans un instant.',
+          'هذا الصديق قيد المزامنة. أعد المحاولة بعد لحظات.',
+        ),
+        'error',
+      );
       return;
     }
+    if (!ensureSocialIdentity()) return;
     const clean = code.trim().toUpperCase();
     if (!clean) {
-      toast('Open a room first, then invite a friend.', 'error');
+      toast(tri(currentLang, 'Open a room first, then invite a friend.', 'Ouvrez d’abord un salon, puis invitez un ami.', 'افتح غرفة أولًا ثم ادعُ صديقًا.'), 'error');
       return;
     }
-    void sendCloudRoomInvite(friend.userId, clean, roomName).then(({ error }) => {
-      toast(error ?? `Invite sent to ${friend.displayName}`, error ? 'error' : 'success');
+    void sendFriendInvite(friend.userId, clean, roomName || `Room ${clean}`).then(({ error }) => {
+      if (error) {
+        toastError(error);
+        return;
+      }
+      toast(
+        `${tri(currentLang, 'Invite sent to', 'Invitation envoyée à', 'تم إرسال الدعوة إلى')} ${friend.displayName}`,
+        'success',
+      );
     });
-  }, [cloudUser, toast]);
+  }, [ensureSocialIdentity, toast, toastError]);
 
   const dismissInvite = useCallback((id: string) => {
     setRoomInvites((prev) => prev.filter((invite) => invite.id !== id));
-    if (supabase && cloudUser) void dismissCloudRoomInvite(id);
-  }, [cloudUser]);
+    if (!ensureSocialIdentity()) return;
+    void respondFriendInvite(id, false).then(({ error }) => {
+      if (error && error.code !== 'not_found' && error.code !== 'expired') {
+        toastError(error);
+        void loadSocialRef.current?.();
+      }
+    });
+  }, [ensureSocialIdentity, toastError]);
 
   const joinInvite = useCallback((invite: RoomInvite) => {
-    setRoomInvites((prev) => prev.filter((item) => item.id !== invite.id));
-    if (supabase && cloudUser) void deleteCloudRoomInvite(invite.id);
-    const language = data.settings.language;
-    setPendingRoom({
-      name: invite.roomName || `Room ${invite.roomCode}`,
-      roundSeconds: 80,
-      language: language === 'ar' ? 'ar' : language === 'fr' ? 'fr' : 'en',
-      categories: [],
-      isPublic: true,
-      maxPlayers: 20,
-      pointsGoal: 300,
-      code: invite.roomCode,
+    if (!ensureSocialIdentity()) return;
+    void respondFriendInvite(invite.id, true).then((result) => {
+      if (result.error) {
+        toastError(result.error);
+        setRoomInvites((prev) => prev.filter((item) => item.id !== invite.id));
+        void loadSocialRef.current?.();
+        return;
+      }
+      setRoomInvites((prev) => prev.filter((item) => item.id !== invite.id));
+      const code = (result.roomCode || invite.roomCode).toUpperCase();
+      const language = dataRef.current.settings.language;
+      setPendingRoom({
+        name: result.roomName || invite.roomName || `Room ${code}`,
+        roundSeconds: 80,
+        language: language === 'ar' ? 'ar' : language === 'fr' ? 'fr' : 'en',
+        categories: [],
+        isPublic: true,
+        maxPlayers: 20,
+        pointsGoal: 300,
+        code,
+      });
+      setData((prev) => ({
+        ...prev,
+        recentRoomCodes: [code, ...prev.recentRoomCodes.filter((c) => c !== code)].slice(0, 6),
+      }));
+      navigate(`/room/${code}`);
     });
-    rememberRoom(invite.roomCode);
-    navigate(`/room/${invite.roomCode}`);
-  }, [cloudUser, data.settings.language, rememberRoom]);
+  }, [ensureSocialIdentity, toastError]);
+
+  const completeOnboarding = useCallback(async (input: OnboardingInput): Promise<string | null> => {
+    const clean = normalizeUsername(input.username);
+    if (usernameProblem(clean)) {
+      return 'Usernames are 3-16 characters: lowercase letters, numbers and underscores.';
+    }
+    const availability = await checkUsernameFree(clean);
+    if (availability === 'taken') return 'That username is already taken. Try another one.';
+    ensureGuestToken();
+    const displayName = (input.displayName?.trim() || clean).slice(0, 28);
+    setData((prev) => ({
+      ...prev,
+      onboarded: true,
+      profile: {
+        ...prev.profile,
+        username: clean,
+        displayName,
+        avatar: input.avatar || prev.profile.avatar,
+        avatarColor: input.avatarColor ?? prev.profile.avatarColor,
+      },
+    }));
+    setAuthScreen(false);
+    setSessionNotice(null);
+    if (!cloudUserRef.current) {
+      setIsGuest(true);
+      writeGuest(true);
+    }
+    return null;
+  }, []);
 
   const resetDemo = useCallback(() => {
     setData(seed());
+    setRoomInvites([]);
+    setBlocked([]);
+    setSocialError(null);
+    setSocialMissing([]);
+    lastSocialSignatureRef.current = '';
     toast('Demo data reset', 'success');
   }, [toast]);
 
   const go = useCallback((path: string) => navigate(path), []);
 
   const continueAsGuest = useCallback(() => {
+    // With no completed onboarding this simply closes the account screen so
+    // the visitor lands on the guest setup step.
+    setAuthScreen(false);
+    if (!dataRef.current.onboarded) return;
     setIsGuest(true);
     setSessionNotice(null);
     writeGuest(true);
   }, []);
 
   const signOut = useCallback(() => {
+    if (cloudUserRef.current || (isGuestRef.current && socialReadyRef.current)) {
+      void sendSocialPresence('offline');
+    }
     // A voluntary sign-out must not look like an expired session.
     signingOutRef.current = true;
     void signOutCloud().finally(() => {
@@ -1163,13 +1708,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
+  const refreshSocial = useCallback(() => {
+    void loadSocial();
+  }, [loadSocial]);
+
+  const roomInvitesError = Boolean(
+    socialError &&
+      roomInvites.length === 0 &&
+      ['migration_pending', 'network', 'unconfigured', 'social_unavailable'].includes(socialError.code),
+  );
 
   const value = useMemo<AppStore>(() => ({
     profile: data.profile,
+    onboarded: data.onboarded,
     settings: data.settings,
     friends: data.friends,
     requests: data.requests,
     roomInvites,
+    blocked,
     history: data.history,
     recentRoomCodes: data.recentRoomCodes,
     cloudUser,
@@ -1177,8 +1733,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     sessionNotice,
     clearSessionNotice,
     roomInvitesError,
+    socialError,
+    socialMissing,
+    socialLoading,
+    socialReady: socialIdentity,
+    authScreen,
+    setAuthScreen,
     isGuest,
     continueAsGuest,
+    completeOnboarding,
     signOut,
     lang,
     dir,
@@ -1199,16 +1762,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     acceptRequest,
     rejectRequest,
     removeFriend,
+    blockUser,
+    unblockUser,
     sendRoomInvite,
     dismissInvite,
     joinInvite,
+    refreshSocial,
     rememberRoom,
     resetDemo,
     pendingRoom,
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvitesError, isGuest, continueAsGuest, signOut, lang, dir, toasts, toast, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, sendRoomInvite, dismissInvite, joinInvite, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

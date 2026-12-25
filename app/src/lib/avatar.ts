@@ -82,6 +82,26 @@ export function avatarSeedOrHash(seed: string): AvatarSeedId {
     : AVATAR_SEEDS[hashString(seed) % AVATAR_SEEDS.length];
 }
 
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 16;
+/** Username rule for first-visit onboarding and guest profiles. */
+export const USERNAME_PATTERN = /^[a-z0-9_]{3,16}$/;
+
+export function normalizeUsername(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+export type UsernameProblem = 'empty' | 'short' | 'long' | 'chars' | null;
+
+export function usernameProblem(value: string): UsernameProblem {
+  const clean = normalizeUsername(value);
+  if (!clean) return 'empty';
+  if (clean.length < USERNAME_MIN_LENGTH) return 'short';
+  if (clean.length > USERNAME_MAX_LENGTH) return 'long';
+  if (!/^[a-z0-9_]+$/.test(clean)) return 'chars';
+  return null;
+}
+
 /** True when this profile is the signed-in player's own profile. */
 export function isOwnProfile(
   subject: { id?: string | null; username?: string | null } | null | undefined,

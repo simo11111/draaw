@@ -1,12 +1,13 @@
 import { RoomDO, type Env } from './room';
 import { LobbyDO } from './lobby';
 import { handleAdmin } from './admin';
+import { handleSocial } from './social';
 
 export { RoomDO, LobbyDO };
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type, authorization',
+  'access-control-allow-headers': 'content-type, authorization, x-guest-token',
   'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
 };
 
@@ -45,6 +46,10 @@ export default {
 
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
       return withCors(await handleAdmin(request, env));
+    }
+
+    if (url.pathname === '/social' || url.pathname.startsWith('/social/')) {
+      return withCors(await handleSocial(request, env, url));
     }
 
     if (url.pathname === '/lobby/ws') {

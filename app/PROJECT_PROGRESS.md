@@ -208,3 +208,36 @@ Last updated: 2026-12-23
 - UI translations cover the main navigation, landing and game labels; deeper admin/demo copy stays in English.
 - No load test at 20-50 players has been run.
 - The reference capture of gartic.io contained only a Cloudflare block page, so no visual comparison with it was possible.
+
+## Phase 17 - Three requested fixes (2026-12-25)
+
+### Fix 1 - Background music without YouTube
+
+- `src/config.ts`: `musicUrl` now defaults to the local `/audio/theme.mp3`; a YouTube/video link in `VITE_MUSIC_URL` is ignored; `resolvedMusicSource` is always `file`.
+- `src/lib/audio.ts`: the iframe/YouTube player path was removed. Music is one looping `HTMLAudioElement` (`audio.loop = true`) created from the local file, started after the first user gesture, retuned in place by the ambient volume slider, silenced by mute/music toggles, retried on later gestures after an autoplay block, and only reports a real load/decode failure through `onMusicFailure`.
+- `src/App.tsx`: shows the trilingual retry toast only when the track actually fails to load.
+- `public/audio/theme.mp3`: local track served at `/audio/theme.mp3` (present in `dist/audio/theme.mp3`).
+
+### Fix 2 - First-visit onboarding, guest profiles and self-friend fix
+
+- `src/pages/Onboarding.tsx`: new two-step first-run flow. Welcome screen (language switch, "Play as Guest", "Sign in or create an account") then guest setup with a 3-16 character username (lowercase letters, numbers, underscore) with live debounced availability check and inline errors, optional display name (max 28), 20 mascot avatars, 10 background colour swatches and a live preview. Entering saves `onboarded`, the guest profile and the persistent guest token; returning visitors skip onboarding.
+- `src/store.tsx`: persisted `onboarded` flag; guest registration through the Worker; profile edits and username changes routed to the Worker for guests and Supabase for cloud accounts; every social mutation goes through the Worker. Self is filtered out of friends, requests, invites, blocks and search results (`withoutSelf`, `stateToStore`, `loadSocial`) and adding/blocking yourself is rejected in the store and on the server.
+- `src/components/Layout.tsx` + `src/pages/Profile.tsx`: the profile menu has "Edit profile" which opens the profile editor modal directly; username hints/validation aligned to 3-16 characters (also Settings, Auth and signup).
+- `src/pages/GameRoom.tsx`: player action sheet resolves friends by profile id for both signed-in (`u_<id>`) and guest UUID player ids and never offers Add friend / Block on yourself.
+
+### Fix 3 - Real-time friends system
+
+- `supabase/migrations/0009_realtime_social.sql`: additive migration adding `guest_accounts` (only SHA-256 hashes of random 256-bit guest tokens, no client grants), `presence`, `friend_invites`, `profile_blocks`; drops the `profiles -> auth.users` FK in favour of a default id plus a delete trigger on `auth.users`; RLS select-only grants; adds the social tables to the `supabase_realtime` publication.
+- `server/social.ts` + `server/worker.ts`: new Worker API under `/social/*` authenticating signed-in players by Supabase access token and guests by their guest token. Routes: availability, guest registration, profile update, state snapshot (friends + live presence, pending requests both ways, live room invites, blocked list), search (excludes self and either-direction blocks), request send/accept/decline/cancel, friend removal, block/unblock, room invite send/respond (10 minute expiry, joins return the room code), and 20-second presence heartbeat. All writes use the service role key; missing migration returns `migration_pending` (503) and missing `avatar_color` is tolerated.
+- `src/lib/social.ts`: client for `/social/*` (guest token creation/read, calls, presence freshness helper, username availability with RPC fallback).
+- `src/lib/supabase.ts`: `subscribeToSocial` subscribes to Realtime `postgres_changes` for `friendships`, `friend_requests`, `room_invites`, `friend_invites`, `presence` and `profile_blocks` with 250 ms debounce and a fallback resubscribe to the core tables if a new table is not yet in the publication.
+- `src/store.tsx`: 3-second polling for guests and 15-second fallback polling plus Realtime pushes for signed-in accounts, immediate reload after each mutation, signature-based change detection so polling does not flicker, 20-second presence heartbeat marking `in_room` with the room code on `/room/:code`, local 55-second stale-heartbeat expiry every 10 s, invite accept navigates to the room.
+- `src/pages/Friends.tsx`: rebuilt on live data: search with 300 ms debounce (2+ characters) and loading/empty/error states; Add friend / Accept / Decline / Pending+Cancel / Invite / Remove actions; Block and Blocked tab with Unblock; room invitation cards with Join and Dismiss; online-only filter; presence dots (green online, gold in a room, grey offline); disabled Message button with "coming soon" tooltip; loading skeletons, error banner with Retry and a migration-pending notice; trilingual English/French/Arabic strings.
+- `src/App.tsx`: global invite banner joins the room or dismisses the invitation through the Worker.
+
+### Verification (local)
+
+- `npx tsc -b` clean, `npm test` 120/120 in 15 files (new `src/lib/social.test.ts` with 8 tests and `server/social.test.ts` with 14 tests covering availability, guest token hashing/registration, self-request refusal, request insert, presence upsert, effective presence, state snapshot with missing tables, expired invite 410 and error messages), `npm run build` and `npm run worker:bundle` pass.
+- `dist/` contains `audio/theme.mp3` and no YouTube/iframe references; `dist-worker/worker.js` contains the `/social/*` routes.
+- Browser smoke test (local Vite dev server, fresh localStorage): welcome screen -> Play as Guest -> setup; "ab" shows the inline 3-character error and disables Enter; after typing a valid username availability reads "Username is available"; mascot/colour pick live preview; Enter lands on Home as "Pixel Fox"; persisted `onboarded: true`, profile and a 64-hex guest token; reload skips onboarding; Profile menu -> Edit profile opens the modal at `#/profile?edit=1`; Friends renders its alert/empty state when the API URL is not configured in the local `.env`.
+- Not verified here: migration 0009 against the live Supabase project and the two-browser realtime guest/friend/invite flow, because this session has no Supabase management credential or Cloudflare token. Both are listed in TODO.md.

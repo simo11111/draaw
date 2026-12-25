@@ -20,7 +20,7 @@ function friendlyAuthError(message: string): string {
  * A visitor can still choose a guest seat; nothing pretends to be cloud data.
  */
 export function Auth() {
-  const { authReady, continueAsGuest, lang, updateSettings, tr, sessionNotice, clearSessionNotice } = useApp();
+  const { authReady, continueAsGuest, lang, updateSettings, tr, sessionNotice, clearSessionNotice, onboarded, setAuthScreen } = useApp();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -60,6 +60,16 @@ export function Auth() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    if (mode === 'signup' && !/^[a-z0-9_]{3,16}$/.test(username)) {
+      setError(
+        tr(
+          'Usernames are 3-16 characters: lowercase letters, numbers and underscores.',
+          'Le nom d’utilisateur fait 3 à 16 caractères : lettres minuscules, chiffres et tirets bas.',
+          'اسم المستخدم من 3 إلى 16 حرفًا: أحرف صغيرة وأرقام وشرطات سفلية.',
+        ),
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -120,6 +130,16 @@ export function Auth() {
         </section>
 
         <section className="mx-auto flex w-full max-w-md flex-col justify-center">
+          {!onboarded && (
+            <button
+              type="button"
+              onClick={() => setAuthScreen(false)}
+              className="focus-ring mb-4 inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted transition hover:text-cream"
+            >
+              <Icon name="arrowLeft" size={14} className="rtl:rotate-180" />
+              {tr('Back to welcome', 'Retour à l’accueil', 'العودة إلى الترحيب')}
+            </button>
+          )}
           <div className="mb-8 flex flex-col items-center text-center lg:hidden">
             <Logo />
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted">
@@ -167,9 +187,9 @@ export function Auth() {
                   onChange={(event) => setUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                   placeholder="your_name"
                   minLength={3}
-                  maxLength={20}
+                  maxLength={16}
                   required
-                  hint={tr('3-20 characters: a-z, 0-9 and _', '3-20 caractères : a-z, 0-9 et _', '3-20 حرفًا: a-z و0-9 و_')}
+                  hint={tr('3-16 characters: a-z, 0-9 and _', '3-16 caractères : a-z, 0-9 et _', 'من 3 إلى 16 حرفًا: a-z و0-9 و_')}
                 />
               )}
               {mode !== 'reset' && (

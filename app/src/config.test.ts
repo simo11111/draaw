@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isServerSupabaseKey } from './config';
+import { config, defaultMusicUrl, isServerSupabaseKey, resolvedMusicSource } from './config';
+
+describe('background music configuration', () => {
+  it('defaults to the local looping mp3 and is always a file source', () => {
+    expect(defaultMusicUrl).toBe('/audio/theme.mp3');
+    expect(resolvedMusicSource).toBe('file');
+    expect(config.musicUrl).toBe('/audio/theme.mp3');
+  });
+});
 
 function jwt(payload: Record<string, unknown>): string {
   const encode = (value: Record<string, unknown>) => Buffer.from(JSON.stringify(value)).toString('base64url');

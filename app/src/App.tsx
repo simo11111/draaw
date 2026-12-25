@@ -3,7 +3,7 @@ import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
 import { AchievementCelebration, Button, Icon, ToastViewport } from './components/ui';
-import { playSound, setMusic } from './lib/audio';
+import { getMusicStatus, onMusicFailure, playSound, setMusic } from './lib/audio';
 import { Landing } from './pages/Landing';
 import { Lobby } from './pages/Lobby';
 import { GameRoom } from './pages/GameRoom';
@@ -17,6 +17,7 @@ import { HowToPlay, Legal, NotFound, Support } from './pages/Info';
 import { Blocked } from './pages/Blocked';
 import { ConfirmEmail } from './pages/ConfirmEmail';
 import { Auth } from './pages/Auth';
+import { Onboarding } from './pages/Onboarding';
 import { isSupabaseConfigured, config } from './config';
 
 function CreateRoomRedirect() {
@@ -28,7 +29,22 @@ function CreateRoomRedirect() {
 function Screens() {
   const path = useRoute();
   const { page, param } = matchRoute(path);
-  const { toasts, cloudUser, isGuest, roomInvites, joinInvite, dismissInvite, settings, achievementCelebration, dismissAchievementCelebration } = useApp();
+  const {
+    toasts,
+    cloudUser,
+    isGuest,
+    onboarded,
+    authReady,
+    authScreen,
+    roomInvites,
+    joinInvite,
+    dismissInvite,
+    settings,
+    achievementCelebration,
+    dismissAchievementCelebration,
+    toast,
+    tr,
+  } = useApp();
   const immersive = page === 'room' || page === 'blocked';
   const latestInvite = roomInvites[0];
   const playedInvites = useRef<Set<string>>(new Set());
@@ -37,6 +53,23 @@ function Screens() {
   useEffect(() => {
     setMusic(settings.sound && settings.music, settings.soundVolumes, config.musicUrl);
   }, [settings.sound, settings.music, settings.soundVolumes, config.musicUrl]);
+
+  // A failed track load is the only time music shows an actionable toast.
+  useEffect(() => {
+    const notify = (failed: boolean) => {
+      if (!failed) return;
+      toast(
+        tr(
+          'Background music could not be loaded. Tap anywhere to retry.',
+          'La musique de fond n’a pas pu être chargée. Touchez l’écran pour réessayer.',
+          'تعذّر تحميل موسيقى الخلفية. اضغط في أي مكان لإعادة المحاولة.',
+        ),
+        'error',
+      );
+    };
+    if (getMusicStatus().failed) notify(true);
+    return onMusicFailure(notify);
+  }, [toast, tr]);
 
   // A soft chime once per newly received invitation, never a replay loop.
   useEffect(() => {
@@ -49,10 +82,42 @@ function Screens() {
     if (fresh) playSound('invite', settings.sound, settings.soundVolumes);
   }, [roomInvites, settings.sound, settings.soundVolumes]);
 
-  // The login screen is the first thing a visitor sees. Confirmation links
-  // and the archived Cloudflare capture page stay reachable without it.
-  const needsAuth =
-    isSupabaseConfigured && !cloudUser && !isGuest && page !== 'confirm' && page !== 'blocked';
+  // Confirmation links and the archived Cloudflare capture page stay reachable
+  // without any gate.
+  const openPage = page === 'confirm' || page === 'blocked';
+
+  if (!authReady && !openPage) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-ink px-6">
+        <div className="text-center">
+          <div className="h-12 w-12 mx-auto rounded-2xl bg-accent/15 animate-pulse-soft" />
+          <p className="mt-4 text-xs uppercase tracking-[0.28em] text-muted">MIMO DRAW</p>
+        </div>
+      </div>
+    );
+  }
+
+  // First visit: welcome screen -> guest setup before entering the app.
+  // Returning visitors (onboarded flag saved locally, or a restored cloud
+  // profile) skip this entirely.
+  const firstVisit = !onboarded && !cloudUser && !openPage;
+  if (firstVisit) {
+    return (
+      <div className="min-h-screen">
+        {authScreen ? (
+          <Auth />
+        ) : (
+          <Onboarding />
+        )}
+        <AchievementCelebration achievement={achievementCelebration} onClose={dismissAchievementCelebration} />
+        <ToastViewport toasts={toasts} />
+      </div>
+    );
+  }
+
+  // The sign-in screen is shown when a returning visitor is signed out (and
+  // did not choose a guest seat) or a saved session expired.
+  const needsAuth = isSupabaseConfigured && !cloudUser && !isGuest && !openPage;
   if (needsAuth) {
     return (
       <div className="min-h-screen">
@@ -92,14 +157,20 @@ function Screens() {
             <div className="flex items-center gap-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name="play" size={16} /></span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[11px] font-semibold text-cream">{latestInvite.senderName} invited you</div>
+                <div className="truncate text-[11px] font-semibold text-cream">
+                  {tr(
+                    `${latestInvite.senderName} invited you`,
+                    `${latestInvite.senderName} vous a invité`,
+                    `${latestInvite.senderName} دعاك`,
+                  )}
+                </div>
                 <div className="truncate text-[10px] text-muted">{latestInvite.roomName} · <span className="font-mono">{latestInvite.roomCode}</span></div>
               </div>
               {roomInvites.length > 1 && <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold text-accent">+{roomInvites.length - 1}</span>}
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <Button size="sm" icon="check" onClick={() => joinInvite(latestInvite)}>Accept</Button>
-              <Button size="sm" variant="secondary" icon="x" onClick={() => dismissInvite(latestInvite.id)}>Reject</Button>
+              <Button size="sm" icon="check" onClick={() => joinInvite(latestInvite)}>{tr('Accept', 'Accepter', 'قبول')}</Button>
+              <Button size="sm" variant="secondary" icon="x" onClick={() => dismissInvite(latestInvite.id)}>{tr('Reject', 'Refuser', 'رفض')}</Button>
             </div>
           </div>
         </div>
