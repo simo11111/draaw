@@ -311,10 +311,174 @@ export function stopAmbient(): void {
 
 // ---------------------------------------------------------------- background music loop
 
+/** Where the background track starts when its link carries no offset. */
+export const MUSIC_START_SECONDS = 60;
+
+export type MusicSource =
+  | { kind: 'youtube'; videoId: string; startSeconds: number }
+  | { kind: 'file'; src: string };
+
+/** Classifies a configured music source: YouTube link, audio file, or none. */
+export function parseMusicSource(src: string | null | undefined): MusicSource | null {
+  if (!src) return null;
+  const clean = src.trim();
+  if (!clean) return null;
+  const match = clean.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,20})/);
+  if (match) {
+    const t = clean.match(/[?&](?:t|start)=(\d+)s?\b/);
+    return { kind: 'youtube', videoId: match[1], startSeconds: t ? Number(t[1]) : MUSIC_START_SECONDS };
+  }
+  return { kind: 'file', src: clean };
+}
+
+interface YtPlayerLike {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  loadVideoById: (args: { videoId: string; startSeconds?: number }) => void;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  setVolume: (volume: number) => void;
+}
+
+interface YtNamespace {
+  Player: new (
+    targetId: string,
+    options: {
+      width: string;
+      height: string;
+      videoId: string;
+      playerVars: Record<string, string | number>;
+      events: {
+        onReady: () => void;
+        onStateChange: (event: { data: number }) => void;
+        onError: () => void;
+      };
+    },
+  ) => YtPlayerLike;
+}
+
 let musicAudio: HTMLAudioElement | null = null;
 /** A file track the browser blocked until the first user tap; retried once the
  * audio context is running. */
 let musicPending: { src: string; volume: number } | null = null;
+
+let ytPlayer: YtPlayerLike | null = null;
+let ytReady = false;
+let ytWrap: HTMLDivElement | null = null;
+let ytApiPromise: Promise<void> | null = null;
+let ytPending: { videoId: string; volume: number; startSeconds: number } | null = null;
+let ytCurrentId: string | null = null;
+let ytVolumes: SoundVolumes | null = null;
+
+function ensureMusicWrap(): HTMLDivElement {
+  if (ytWrap) return ytWrap;
+  if (!document.getElementById('mimo-music-style')) {
+    const style = document.createElement('style');
+    style.id = 'mimo-music-style';
+    style.textContent =
+      '#mimo-music-wrap{position:fixed;left:12px;bottom:84px;width:132px;aspect-ratio:16/9;z-index:60;border-radius:10px;overflow:hidden;background:#000;box-shadow:0 4px 16px rgba(0,0,0,.55)}' +
+      '#mimo-music-wrap iframe{width:100%;height:100%;border:0;display:block}' +
+      '@media(min-width:1024px){#mimo-music-wrap{bottom:16px}}';
+    document.head.appendChild(style);
+  }
+  ytWrap = document.createElement('div');
+  ytWrap.id = 'mimo-music-wrap';
+  ytWrap.title = 'MIMO DRAW music';
+  const target = document.createElement('div');
+  target.id = 'mimo-music-target';
+  ytWrap.appendChild(target);
+  ytWrap.style.display = 'none';
+  document.body.appendChild(ytWrap);
+  return ytWrap;
+}
+
+function loadYouTubeApi(): Promise<void> {
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise<void>((resolve, reject) => {
+    const win = window as unknown as { YT?: YtNamespace; onYouTubeIframeAPIReady?: () => void };
+    if (win.YT?.Player) {
+      resolve();
+      return;
+    }
+    const previous = win.onYouTubeIframeAPIReady;
+    win.onYouTubeIframeAPIReady = () => {
+      previous?.();
+      resolve();
+    };
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.onerror = () => reject(new Error('YouTube API failed to load'));
+    document.head.appendChild(script);
+  });
+  return ytApiPromise;
+}
+
+function applyYtPending(): void {
+  if (!ytPlayer || !ytReady || !ytPending) return;
+  try {
+    if (ytWrap) ytWrap.style.display = 'block';
+    ytPlayer.setVolume(Math.round(Math.max(0, Math.min(1, ytPending.volume)) * 100));
+    if (ytCurrentId !== ytPending.videoId) {
+      ytCurrentId = ytPending.videoId;
+      ytPlayer.loadVideoById({ videoId: ytPending.videoId, startSeconds: ytPending.startSeconds });
+      return;
+    }
+    ytPlayer.playVideo();
+  } catch {
+    /* player not ready yet; the first tap retries */
+  }
+}
+
+function startYouTubeMusic(videoId: string, volume: number, startSeconds: number): void {
+  stopMusic();
+  ytPending = { videoId, volume, startSeconds };
+  ensureMusicWrap();
+  void loadYouTubeApi()
+    .then(() => {
+      const win = window as unknown as { YT?: YtNamespace };
+      if (!win.YT) throw new Error('YouTube API unavailable');
+      if (ytPlayer && ytReady) {
+        applyYtPending();
+        return;
+      }
+      if (ytPlayer) return; // constructing; onReady applies the pending track
+      ytCurrentId = videoId;
+      ytPlayer = new win.YT.Player('mimo-music-target', {
+        width: '100%',
+        height: '100%',
+        videoId,
+        playerVars: { start: startSeconds, rel: 0, modestbranding: 1, playsinline: 1 },
+        events: {
+          onReady: () => {
+            ytReady = true;
+            applyYtPending();
+          },
+          onStateChange: (event) => {
+            // Ended: loop from the requested offset, not from the beginning.
+            if (event.data === 0 && ytPlayer && ytPending) {
+              try {
+                ytPlayer.seekTo(ytPending.startSeconds, true);
+                ytPlayer.playVideo();
+              } catch {
+                /* already stopped */
+              }
+            }
+          },
+          onError: () => {
+            // Embedding disabled or offline: keep music instead of silence.
+            ytPending = null;
+            if (ytWrap) ytWrap.style.display = 'none';
+            if (ytVolumes) setAmbient(true, ytVolumes);
+          },
+        },
+      });
+    })
+    .catch(() => {
+      ytPending = null;
+      if (ytWrap) ytWrap.style.display = 'none';
+      if (ytVolumes) setAmbient(true, ytVolumes);
+    });
+}
 
 function startFileMusic(src: string, volume: number): void {
   stopMusic();
@@ -344,11 +508,17 @@ function startFileMusic(src: string, volume: number): void {
  */
 export function setMusic(enabled: boolean, volumes: SoundVolumes, src: string | null = null): void {
   stopMusic();
+  ytVolumes = volumes;
   if (!enabled) return;
   const volume = Math.max(0, Math.min(1, volumes.ambient ?? 0));
   if (volume <= 0) return;
-  if (src) {
-    startFileMusic(src, volume);
+  const source = parseMusicSource(src);
+  if (source?.kind === 'youtube') {
+    startYouTubeMusic(source.videoId, volume, source.startSeconds);
+    return;
+  }
+  if (source?.kind === 'file') {
+    startFileMusic(source.src, volume);
     return;
   }
   // Placeholder loop until the owner provides a music file.
@@ -366,12 +536,22 @@ export function stopMusic(): void {
     musicAudio = null;
   }
   musicPending = null;
+  ytPending = null;
+  if (ytPlayer) {
+    try {
+      ytPlayer.pauseVideo();
+    } catch {
+      /* player already gone */
+    }
+  }
+  if (ytWrap) ytWrap.style.display = 'none';
   stopAmbient();
 }
 
 /** Call once the audio context is running: retries any music that was blocked
  * by the browser's autoplay policy before the first tap. */
 export function retryBlockedMusic(): void {
+  applyYtPending();
   if (!musicPending) return;
   const { src, volume } = musicPending;
   musicPending = null;

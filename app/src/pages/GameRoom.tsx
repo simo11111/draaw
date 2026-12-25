@@ -141,6 +141,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
     event.preventDefault();
     const clean = text.trim();
     if (!clean) return;
+    stickToBottomRef.current = true;
     if (canGuess) onGuess(clean);
     else onChat(clean);
     setText('');
@@ -160,7 +161,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
           const list = listRef.current;
           if (list) stickToBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
         }}
-        className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-2"
+        className="min-h-0 flex-1 space-y-0.5 overscroll-contain overflow-y-auto px-3 py-2"
       >
         {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? 'Chat with your guessers while you draw.' : 'Be the first to guess!') : 'Say hi to the room.'}</p>}
         {room.messages.slice(-60).map((message) => (
@@ -930,11 +931,11 @@ export function GameRoom({ code }: { code: string }) {
   const chatPanel = <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} status={session.status} />
 
-      <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
-        <div className="flex min-w-0 flex-col gap-3">
+      <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
+        <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
           <div className="rounded-2xl border border-line bg-card/70 p-2.5 sm:p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
