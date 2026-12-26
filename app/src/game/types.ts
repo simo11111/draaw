@@ -35,10 +35,19 @@ export interface RoomSettings {
   customWords?: string[];
 }
 
+export interface AvatarConfig {
+  color: string;
+  eyes: string;
+  mouth: string;
+  accessory: string;
+}
+
 export interface PlayerState {
   id: string;
   name: string;
   avatar: string;
+  avatarUrl?: string;
+  avatarConfig?: AvatarConfig;
   score: number;
   roundPoints: number;
   isHost: boolean;
@@ -74,6 +83,9 @@ export interface ChatMessage {
   kind: ChatKind;
   playerId?: string;
   name?: string;
+  avatar?: string;
+  avatarUrl?: string;
+  avatarConfig?: AvatarConfig;
   color?: string;
   text: string;
   ts: number;
@@ -99,6 +111,8 @@ export interface PlayerView {
   id: string;
   name: string;
   avatar: string;
+  avatarUrl?: string;
+  avatarConfig?: AvatarConfig;
   score: number;
   roundPoints: number;
   isHost: boolean;
@@ -152,7 +166,7 @@ export type EngineEvent =
 
 /** Messages a browser sends to a room. */
 export type ClientMessage =
-  | { t: 'join'; code: string; playerId: string; name: string; avatar: string; password?: string; reconnectToken?: string; settings?: Partial<RoomSettings>; accessToken?: string; msgId: string }
+  | { t: 'join'; code: string; playerId: string; name: string; avatar: string; avatarUrl?: string; avatarConfig?: AvatarConfig; password?: string; reconnectToken?: string; settings?: Partial<RoomSettings>; accessToken?: string; msgId: string }
   | { t: 'start'; msgId: string }
   | { t: 'again'; msgId: string }
   | { t: 'choose'; word: string; msgId: string }

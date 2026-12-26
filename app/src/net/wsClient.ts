@@ -7,6 +7,8 @@ interface JoinInfo {
   playerId: string;
   name: string;
   avatar: string;
+  avatarUrl?: string;
+  avatarConfig?: { color: string; eyes: string; mouth: string; accessory: string };
   password?: string;
   settings?: Partial<RoomSettings>;
   reconnectToken?: string;
@@ -128,6 +130,8 @@ export class RoomSocket {
         playerId: this.join.playerId,
         name: this.join.name,
         avatar: this.join.avatar,
+        avatarUrl: this.join.avatarUrl,
+        avatarConfig: this.join.avatarConfig,
         password: this.join.password,
         settings: this.join.settings,
         reconnectToken: this.token,

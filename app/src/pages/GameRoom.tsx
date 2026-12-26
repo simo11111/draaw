@@ -56,14 +56,14 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
       aria-label={onOpenActions ? `Player actions for ${player.name}` : undefined}
     >
       <div className="relative shrink-0">
-        <Avatar seed={player.avatar} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
+        <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
         <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? 'online' : 'offline'} />
         {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white animate-pulse-soft"><Icon name="pencil" size={9} /></span>}
         {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
-          <span className="truncate text-xs font-semibold text-cream">{player.name}</span>
+          <span className="truncate text-xs font-semibold text-cream"><bdi>{player.name}</bdi></span>
           {player.id === hostId && <Icon name="crown" size={11} className="shrink-0 text-gold" />}
           {player.isBot && <span className="rounded bg-white/5 px-1 text-[8px] uppercase tracking-wider text-muted">bot</span>}
           {player.id === hostId && <span className="sr-only">host</span>}
@@ -104,11 +104,14 @@ function MessageLine({ message, players }: { message: ChatMessage; players: Play
     );
   }
   const nameColor = message.color ?? hashToColor(message.name ?? 'player');
-  const playerAvatar = players.find((p) => p.id === message.playerId)?.avatar;
+  const source = players.find((p) => p.id === message.playerId);
+  const avatarSeed = message.avatar ?? source?.avatar;
+  const avatarUrl = (message as any).avatarUrl ?? (source as any)?.avatarUrl;
+  const avatarConfig = (message as any).avatarConfig ?? (source as any)?.avatarConfig;
   return (
     <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
-      {playerAvatar && (
-        <Avatar seed={playerAvatar} config={(message as any).avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" />
+      {avatarSeed && (
+        <Avatar seed={avatarSeed} imageUrl={avatarUrl} config={avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" />
       )}
       <bdi className="shrink-0 font-semibold" style={{ color: nameColor }}>{message.name}</bdi>
       <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
@@ -122,6 +125,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
   onGuess: (text: string) => void;
   onChat: (text: string) => void;
 }) {
+  const { tr } = useApp();
   const [text, setText] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -150,9 +154,9 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
-        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> chat</span>
+        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> {tr('chat', 'chat', 'الدردشة')}</span>
         {isDrawer && drawing && (
-          <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-ink-2/70 px-1.5 py-0.5 text-[9px] text-muted"><Icon name="pencil" size={9} className="text-accent" /> drawer chat</span>
+          <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-ink-2/70 px-1.5 py-0.5 text-[9px] text-muted"><Icon name="pencil" size={9} className="text-accent" /> {tr('drawer chat', 'chat du dessinateur', 'دردشة الرسام')}</span>
         )}
       </div>
       <div
@@ -163,7 +167,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
         }}
         className="min-h-0 flex-1 space-y-0.5 overscroll-contain overflow-y-auto px-3 py-2"
       >
-        {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? 'Chat with your guessers while you draw.' : 'Be the first to guess!') : 'Say hi to the room.'}</p>}
+        {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? tr('Chat with your guessers while you draw.', 'Discutez avec les joueurs pendant que vous dessinez.', 'تحدث مع اللاعبين أثناء الرسم.') : tr('Be the first to guess!', 'Soyez le premier à deviner !', 'كن أول من يخمن!')) : tr('Say hi to the room.', 'Dites bonjour au salon.', 'قل مرحباً للغرفة.')}</p>}
         {room.messages.slice(-60).map((message) => (
           <MessageLine key={message.id} message={message} players={room.players} />
         ))}
@@ -174,12 +178,12 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
           value={text}
           onChange={(event) => setText(event.target.value)}
           maxLength={140}
-          placeholder={canGuess ? 'Type your guess…' : isDrawer ? 'Chat with players…' : 'Say something…'}
+          placeholder={canGuess ? tr('Type your guess...', 'Tapez votre réponse...', 'اكتب تخمينك...') : isDrawer ? tr('Chat with players...', 'Discutez avec les joueurs...', 'تحدث مع اللاعبين...') : tr('Say something...', 'Dites quelque chose...', 'قل شيئاً...')}
           className={`h-9 min-w-0 flex-1 rounded-lg border bg-ink-2 px-3 text-xs text-cream placeholder:text-muted/50 focus:outline-none ${canGuess ? 'border-accent/40 focus:border-accent' : 'border-line focus:border-accent/50'}`}
-          aria-label={canGuess ? 'Your guess' : isDrawer ? 'Drawer chat message' : 'Chat message'}
+          aria-label={canGuess ? tr('Your guess', 'Votre réponse', 'تخمينك') : isDrawer ? tr('Drawer chat message', 'Message du dessinateur', 'رسالة الرسام') : tr('Chat message', 'Message', 'رسالة دردشة')}
           disabled={room.phase === 'gameEnd'}
         />
-        <button type="submit" className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label="Send">
+        <button type="submit" className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label={tr('Send', 'Envoyer', 'إرسال')}>
           <Icon name={canGuess ? 'check' : 'send'} size={15} />
         </button>
       </form>
@@ -249,7 +253,7 @@ function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) 
 // ------------------------------------------------------------------ lobby
 
 function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onOpenPlayer: (player: PlayerView) => void }) {
-  const { profile, toast, friends, sendRoomInvite, go } = useApp();
+  const { profile, toast, friends, sendRoomInvite, go, tr } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seconds, setSeconds] = useState(room.settings.roundSeconds);
   const [goal, setGoal] = useState(room.settings.pointsGoal);
@@ -420,24 +424,26 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
 
           <Card className="p-4">
             <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="users" size={13} /> Invite friends</h3>
-              <button onClick={() => go('/friends')} className="text-[10px] text-accent hover:underline">See all</button>
+              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="users" size={13} /> {tr('Invite friends', 'Inviter des amis', 'دعوة الأصدقاء')}</h3>
+              <button onClick={() => go('/friends')} className="text-[10px] text-accent hover:underline">{tr('See all', 'Voir tout', 'عرض الكل')}</button>
             </div>
             <div className="mt-2.5 space-y-1">
-              {friends.slice(0, 5).map((friend) => (
+              {friends.slice(0, 5).map((friend) => {
+                const inRoom = friend.presence === 'in_room' || Boolean((friend as any).roomCode);
+                return (
                 <div key={friend.id} className="flex items-center gap-2 rounded-lg px-1 py-1">
                   <div className="relative">
-                    <Avatar seed={friend.avatar} name={friend.displayName} size={26} />
+                    <Avatar seed={friend.avatar} imageUrl={(friend as any).avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={26} />
                     <span className={`absolute -bottom-0.5 -end-0.5 h-2 w-2 rounded-full border border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
                   </div>
-                  <span className="min-w-0 flex-1 truncate text-[11px] text-cream">{friend.displayName}</span>
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" icon="send" onClick={() => sendRoomInvite(friend, room.code, room.settings.name)}>
-                    Invite
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-cream"><bdi>{friend.displayName}</bdi></span>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" icon="send" disabled={inRoom} title={inRoom ? tr('In a room', 'Dans un salon', 'في غرفة') : undefined} onClick={() => sendRoomInvite(friend, room.code, room.settings.name)}>
+                    {inRoom ? tr('In room', 'En salon', 'في غرفة') : tr('Invite', 'Inviter', 'دعوة')}
                   </Button>
                 </div>
-              ))}
+              );})}
               {friends.length === 0 && (
-                <p className="py-2 text-[11px] text-muted">Add friends from the Friends page, then invite them here.</p>
+                <p className="py-2 text-[11px] text-muted">{tr('Add friends from the Friends page, then invite them here.', 'Ajoutez des amis depuis la page Amis, puis invitez-les ici.', 'أضف أصدقاء من صفحة الأصدقاء ثم ادعهم هنا.')}</p>
               )}
             </div>
           </Card>
@@ -512,7 +518,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       </Modal>
 
       <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-muted">
-        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={14} /> you are {profile.displayName} · {room.hostId === session.myId ? 'host' : 'guest'}
+        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={14} /> <span>{tr('You are', 'Vous êtes', 'أنت')} <bdi className="font-medium text-cream/80">{profile.displayName}</bdi> · {room.hostId === session.myId ? tr('host', 'hôte', 'المضيف') : tr('guest', 'invité', 'ضيف')}</span>
       </div>
     </div>
   );
@@ -595,7 +601,7 @@ function Podium({ room }: { room: RoomView }) {
         return (
           <div key={player.id} className="flex w-24 flex-col items-center sm:w-28">
             <div className="relative mb-1">
-              <Avatar seed={player.avatar} config={(player as any).avatarConfig} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
+              <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
               <span className="absolute -bottom-1 start-1/2 -translate-x-1/2 rounded-full border border-ink px-1.5 py-0.5 text-[9px] font-bold" style={{ background: medal.color, color: '#1a0d12' }}>{place}</span>
             </div>
             <div className="max-w-full truncate text-xs font-semibold text-cream">{player.name}</div>
@@ -631,7 +637,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
           {room.ranking.map((player, index) => (
             <div key={player.id} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${player.id === session.myId ? 'bg-accent/8' : ''}`}>
               <span className={`w-5 text-center font-display text-xs font-bold ${index === 0 ? 'text-gold' : 'text-muted'}`}>{index + 1}</span>
-              <Avatar seed={player.avatar} config={(player as any).avatarConfig} size={26} />
+              <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={26} />
               <span className="min-w-0 flex-1 truncate text-xs font-medium text-cream">{player.name} {player.id === session.myId && <span className="text-accent">(you)</span>} {player.isBot && <span className="text-[9px] text-muted">bot</span>}</span>
               <span className="font-display text-xs font-bold">{player.score}</span>
             </div>
@@ -825,7 +831,7 @@ export function GameRoom({ code }: { code: string }) {
       {actionTarget && (
         <div className="space-y-2">
           <div className="flex items-center gap-3 rounded-xl border border-line bg-ink-2/50 p-3">
-            <Avatar seed={actionTarget.avatar} config={(actionTarget as any).avatarConfig} name={actionTarget.name} size={44} />
+            <Avatar seed={actionTarget.avatar} imageUrl={(actionTarget as any).avatarUrl} config={(actionTarget as any).avatarConfig} name={actionTarget.name} size={44} />
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-cream">{actionTarget.name}</div>
               <div className="text-[10px] text-muted">

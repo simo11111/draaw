@@ -2,7 +2,7 @@ import { Avatar, Icon } from './ui';
 
 export function DoodleScene({ className = '' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 320 220" className={className} role="img" aria-label="A playful hand-drawn landscape with a cat, mountains and a sun">
+    <svg viewBox="0 0 320 220" preserveAspectRatio="xMidYMid meet" className={className} role="img" aria-label="A playful hand-drawn landscape with a cat, mountains and a sun">
       <rect width="320" height="220" fill="#FDFAFA" />
       <g opacity="0.5" stroke="#E7D9DD" strokeWidth="1">
         {Array.from({ length: 9 }).map((_, i) => (
@@ -40,11 +40,11 @@ export function DoodleScene({ className = '' }: { className?: string }) {
 
 export function HeroArt() {
   return (
-    <div className="relative mx-auto w-full max-w-[540px] select-none">
+    <div className="relative mx-auto w-full max-w-[480px] select-none overflow-visible lg:max-w-[520px]">
       <div className="hero-glow -top-10 left-1/3 h-64 w-64 bg-accent/30" />
       <div className="hero-glow bottom-0 right-0 h-52 w-52 bg-gold/15" />
 
-      <div className="animate-float-slow relative z-10 -rotate-2 rounded-[26px] border border-line bg-card/95 p-2.5 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]">
+      <div className="animate-float-slow relative z-10 mx-auto max-h-[420px] -rotate-2 rounded-[26px] border border-line bg-card/95 p-2.5 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]">
         <div className="rounded-[20px] bg-[#2a1620] p-3">
           <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
             <div className="flex items-center gap-2">
@@ -59,7 +59,7 @@ export function HeroArt() {
             </div>
           </div>
 
-          <div className="relative aspect-[320/220] overflow-hidden rounded-xl bg-white shadow-inner ring-1 ring-black/10">
+          <div className="relative aspect-[320/220] max-h-[300px] overflow-hidden rounded-xl bg-white shadow-inner ring-1 ring-black/10">
             <DoodleScene className="h-full w-full" />
             <div className="absolute start-2 top-2 rounded-md border border-[#40202B]/15 bg-[#F8F2F3]/90 px-2 py-1 font-mono text-[10px] font-bold tracking-[0.28em] text-[#7A1020]">
               ＿ ＿ ＿ ＿

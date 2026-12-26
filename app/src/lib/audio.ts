@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Tiny synthesized game sounds - no audio files, no external service.
  * Every effect is a short Web Audio envelope, so the whole soundscape costs
  * nothing to download and obeys the player's sound setting and group volumes.

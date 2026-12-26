@@ -581,6 +581,16 @@ export class RoomDO {
     }
     const name = cleanText(message.name, 24).trim();
     const avatar = String(message.avatar ?? 'fox').slice(0, 20);
+    const avatarUrl = typeof message.avatarUrl === 'string' ? message.avatarUrl.slice(0, 500) : undefined;
+    const rawCfg = (message as any).avatarConfig;
+    const avatarConfig = rawCfg && typeof rawCfg === 'object'
+      ? {
+          color: String(rawCfg.color ?? '').slice(0, 20),
+          eyes: String(rawCfg.eyes ?? '').slice(0, 30),
+          mouth: String(rawCfg.mouth ?? '').slice(0, 30),
+          accessory: String(rawCfg.accessory ?? '').slice(0, 30),
+        }
+      : undefined;
     if (!/^[a-zA-Z0-9_-]{3,64}$/.test(playerId) || name.length < 1) {
       this.send(ws, { t: 'error', code: 'bad_identity', message: 'Choose a name and try again.' });
       return;
@@ -636,9 +646,9 @@ export class RoomDO {
           try { other.close(4001, 'reconnected elsewhere'); } catch { /* ignore */ }
         }
       }
-      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost });
+      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig });
     } else {
-      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0 });
+      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig });
     }
 
     const freshToken = crypto.randomUUID();

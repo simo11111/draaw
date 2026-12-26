@@ -46,7 +46,7 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
 }
 
 export function Profile({ username }: { username?: string }) {
-  const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, lang, sendFriendRequest } = useApp();
+  const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, requests, lang, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState(profile);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -149,6 +149,19 @@ export function Profile({ username }: { username?: string }) {
   const progress = levelProgress(subject.xp);
   const winRate = subject.matches ? Math.round((subject.wins / subject.matches) * 100) : 0;
 
+  const relation = (() => {
+    if (isMe) return { kind: 'self' as const };
+    const sid = (subject as any).id as string | undefined;
+    const uname = subject.username?.toLowerCase();
+    const friend = friends.find((f) => (sid && (f.userId === sid || f.id === sid)) || (uname && f.username?.toLowerCase() === uname));
+    if (friend) return { kind: 'friend' as const, friend };
+    const outgoing = requests.find((r) => r.direction === 'out' && ((sid && r.userId === sid) || (uname && r.username?.toLowerCase() === uname)));
+    if (outgoing) return { kind: 'outgoing' as const, request: outgoing };
+    const incoming = requests.find((r) => r.direction === 'in' && ((sid && r.userId === sid) || (uname && r.username?.toLowerCase() === uname)));
+    if (incoming) return { kind: 'incoming' as const, request: incoming };
+    return { kind: 'none' as const };
+  })();
+
   const shareProfile = async () => {
     const url = `${window.location.origin}${window.location.pathname}#/profile/${subject.username}`;
     if (navigator.share) {
@@ -238,9 +251,34 @@ export function Profile({ username }: { username?: string }) {
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 pb-1">
-              {!isMe && <Button size="sm" icon="plus" onClick={() => sendFriendRequest(subject.username)}>{tr('Add friend', 'Ajouter', 'إضافة صديق')}</Button>}
-              {!isMe && <Button size="sm" variant="ghost" icon="chat" onClick={() => toast(tr('Direct messages are not available yet.', 'Les messages privés ne sont pas encore disponibles.', 'الرسائل الخاصة غير متاحة بعد.'))}>{tr('Message', 'Message', 'رسالة')}</Button>}
+            <div className="flex flex-wrap items-center gap-2 pb-1">
+              {!isMe && relation.kind === 'none' && (
+                <Button size="sm" icon="plus" onClick={() => {
+                  const sid = (subject as any).id as string | undefined;
+                  if (sid) sendFriendRequestToId(sid);
+                  else sendFriendRequest(subject.username);
+                }}>{tr('Add friend', 'Ajouter', 'إضافة صديق')}</Button>
+              )}
+              {!isMe && relation.kind === 'outgoing' && (
+                <>
+                  <Button size="sm" variant="secondary" icon="check" disabled>{tr('Request sent', 'Demande envoyée', 'تم إرسال الطلب')} ✓</Button>
+                  <Button size="sm" variant="ghost" onClick={() => rejectRequest(relation.request.id)}>{tr('Cancel request', 'Annuler la demande', 'إلغاء الطلب')}</Button>
+                </>
+              )}
+              {!isMe && relation.kind === 'incoming' && (
+                <>
+                  <Button size="sm" icon="check" onClick={() => acceptRequest(relation.request.id)}>{tr('Accept', 'Accepter', 'قبول')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => rejectRequest(relation.request.id)}>{tr('Decline', 'Refuser', 'رفض')}</Button>
+                </>
+              )}
+              {!isMe && relation.kind === 'friend' && (
+                <>
+                  <Button size="sm" variant="secondary" icon="check" disabled>{tr('Friends', 'Amis', 'أصدقاء')}</Button>
+                  <Button size="sm" variant="ghost" icon="chat" onClick={() => toast(tr('Direct messages are not available yet.', 'Les messages privés ne sont pas encore disponibles.', 'الرسائل الخاصة غير متاحة بعد.'))}>{tr('Message', 'Message', 'رسالة')}</Button>
+                  <Button size="sm" variant="ghost" icon="x" onClick={() => removeFriend(relation.friend.id)}>{tr('Remove', 'Retirer', 'إزالة')}</Button>
+                  <Button size="sm" variant="ghost" icon="ban" onClick={() => { const uid = relation.friend.userId ?? relation.friend.id; blockUser(uid); toast(tr('Player blocked.', 'Joueur bloqué.', 'تم حظر اللاعب.'), 'success'); }}>{tr('Block', 'Bloquer', 'حظر')}</Button>
+                </>
+              )}
             </div>
           </div>
 

@@ -1,4 +1,5 @@
 import type {
+  AvatarConfig,
   ChatMessage,
   EngineEvent,
   GuessResult,
@@ -128,6 +129,8 @@ export function randomAvatar(rng: () => number = Math.random): string {
 interface JoinOptions {
   isHost?: boolean;
   isBot?: boolean;
+  avatarUrl?: string;
+  avatarConfig?: AvatarConfig;
 }
 
 interface EngineSerialized {
@@ -209,6 +212,10 @@ export class RoomEngine {
     const existing = this.players.get(id);
     if (existing) {
       existing.connected = true;
+      existing.name = cleanText(name, 24).trim() || existing.name;
+      existing.avatar = avatar || existing.avatar;
+      if (opts.avatarUrl !== undefined) existing.avatarUrl = opts.avatarUrl || undefined;
+      if (opts.avatarConfig !== undefined) existing.avatarConfig = opts.avatarConfig;
       if (opts.isHost) existing.isHost = true;
       this.drawerDisconnectedAt = existing.id === this.drawerId ? null : this.drawerDisconnectedAt;
       return this.state();
@@ -218,6 +225,8 @@ export class RoomEngine {
       id,
       name: clean,
       avatar: avatar || randomAvatar(this.rng),
+      avatarUrl: opts.avatarUrl || undefined,
+      avatarConfig: opts.avatarConfig,
       score: 0,
       roundPoints: 0,
       isHost: opts.isHost ?? this.players.size === 0,
@@ -483,6 +492,9 @@ export class RoomEngine {
         kind: 'correct',
         playerId,
         name: player.name,
+        avatar: player.avatar,
+        avatarUrl: player.avatarUrl,
+        avatarConfig: player.avatarConfig,
         text: `${player.name} guessed the word! +${points}`,
       });
       const events: EngineEvent[] = [{ type: 'chat', message }];
@@ -511,7 +523,7 @@ export class RoomEngine {
           // The drawer knows the word: never let it reach the other players.
           const masked = maskSecret(clean, this.word);
           if (masked !== clean) {
-            const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, text: masked });
+            const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, avatar: player.avatar, avatarUrl: player.avatarUrl, avatarConfig: player.avatarConfig, text: masked });
             return [{ type: 'chat', message }];
           }
         } else if (!player.guessed && normalizeAnswer(clean).includes(answer)) {
@@ -520,7 +532,7 @@ export class RoomEngine {
         }
       }
     }
-    const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, text: clean });
+    const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, avatar: player.avatar, avatarUrl: player.avatarUrl, avatarConfig: player.avatarConfig, text: clean });
     void now;
     return [{ type: 'chat', message }];
   }
@@ -529,7 +541,7 @@ export class RoomEngine {
     const player = this.players.get(playerId);
     const allowed = ['❤️', '😂', '😮', '👏', '🔥', '😭', '🎉'];
     if (!player || !allowed.includes(emoji)) return [];
-    const message = this.pushMessage({ kind: 'reaction', playerId, name: player.name, text: emoji });
+    const message = this.pushMessage({ kind: 'reaction', playerId, name: player.name, avatar: player.avatar, avatarUrl: player.avatarUrl, avatarConfig: player.avatarConfig, text: emoji });
     return [{ type: 'chat', message }];
   }
 
@@ -795,6 +807,8 @@ export class RoomEngine {
       id: p.id,
       name: p.name,
       avatar: p.avatar,
+      avatarUrl: p.avatarUrl,
+      avatarConfig: p.avatarConfig,
       score: p.score,
       roundPoints: p.roundPoints,
       isHost: p.id === this.hostId,

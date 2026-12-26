@@ -206,7 +206,7 @@ export function Friends() {
                 const isBlocked = blocked.some((item) => item.userId === player.id);
                 return (
                   <div key={player.id} className="animate-message-in flex flex-wrap items-center gap-3 px-4 py-2.5">
-                    <Avatar seed={player.avatar} bg={player.avatarColor} name={player.displayName} size={34} />
+                    <Avatar seed={player.avatar} imageUrl={player.avatarUrl} bg={player.avatarColor} config={player.avatarConfig} name={player.displayName} size={34} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-xs font-semibold">{player.displayName}</span>
@@ -286,7 +286,7 @@ export function Friends() {
           <div className="divide-y divide-line/40">
             {roomInvites.map((roomInvite) => (
               <div key={roomInvite.id} className="animate-message-in flex flex-wrap items-center gap-3 px-4 py-3">
-                <Avatar seed={roomInvite.senderAvatar} bg={roomInvite.senderAvatarColor} config={(roomInvite as any).senderAvatarConfig} name={roomInvite.senderName} size={36} />
+                <Avatar seed={roomInvite.senderAvatar} imageUrl={(roomInvite as any).senderAvatarUrl} bg={roomInvite.senderAvatarColor} config={(roomInvite as any).senderAvatarConfig} name={roomInvite.senderName} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-cream">
                     {roomInvite.senderName} {tr('invited you', 'vous a invité', 'دعاك')}
@@ -388,7 +388,7 @@ export function Friends() {
                       onClick={() => go('/profile/' + friend.username)}
                       aria-label={tr(`View ${friend.displayName}'s profile`, `Voir le profil de ${friend.displayName}`, `عرض ملف ${friend.displayName}`)}
                     >
-                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} name={friend.displayName} size={56} frame={presence === 'in_room' ? 'crimson' : 'none'} />
+                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={56} frame={presence === 'in_room' ? 'crimson' : 'none'} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 rounded-full border-2 border-card ${dotClass}`} />
                     </button>
                     <div className="min-w-0 flex-1">
@@ -486,7 +486,7 @@ export function Friends() {
             <div className="divide-y divide-line/40">
               {incoming.map((request) => (
                 <div key={request.id} className="animate-message-in flex items-center gap-2.5 p-3">
-                  <Avatar seed={request.avatar} bg={request.avatarColor} config={(request as any).avatarConfig} name={request.displayName} size={36} />
+                  <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-xs font-semibold">{request.displayName}</span>
@@ -528,7 +528,7 @@ export function Friends() {
             <div className="divide-y divide-line/40">
               {outgoing.map((request) => (
                 <div key={request.id} className="flex items-center gap-2.5 p-3">
-                  <Avatar seed={request.avatar} bg={request.avatarColor} config={(request as any).avatarConfig} name={request.displayName} size={36} />
+                  <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-semibold">{request.displayName}</div>
                     <div className="truncate text-[10px] text-muted">@{request.username} · {tr('waiting', 'en attente', 'قيد الانتظار')} · {request.sentAt}</div>
@@ -558,7 +558,7 @@ export function Friends() {
           <div className="divide-y divide-line/40">
             {blocked.map((item) => (
               <div key={item.userId} className="flex items-center gap-2.5 p-3">
-                <Avatar seed={item.avatar} bg={item.avatarColor} name={item.displayName} size={36} />
+                <Avatar seed={item.avatar} bg={item.avatarColor} imageUrl={(item as any).avatarUrl} config={(item as any).avatarConfig} name={item.displayName} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold">{item.displayName}</div>
                   <div className="truncate text-[10px] text-muted">@{item.username}</div>

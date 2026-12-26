@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { CreateRoom } from './CreateRoom';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, LevelBadge } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, LevelBadge, Modal, Select } from '../components/ui';
 import { RoomDoodle } from '../components/Art';
 import { DEMO_ROOMS, type DemoRoom } from '../data/demo';
 import { CATEGORY_META } from '../game/words';
@@ -49,7 +49,7 @@ function toDemoRoom(room: LiveRoom): DemoRoom {
 }
 
 export function Lobby() {
-  const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite } = useApp();
+  const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite, lang } = useApp();
   const createMode = window.location.hash.includes('create=1') || window.location.hash.includes('?create');
   const [langFilter, setLangFilter] = useState('all');
   const [themeFilter, setThemeFilter] = useState('all');
@@ -58,6 +58,8 @@ export function Lobby() {
   const [liveRooms, setLiveRooms] = useState<DemoRoom[] | null>(null);
   const [lobbyLive, setLobbyLive] = useState(false);
   const roomsSignature = useRef('');
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickLang, setQuickLang] = useState<string>(lang || 'en');
   const applyRooms = (incoming: LiveRoom[]) => {
     const filtered = incoming.filter((room) => room.players > 0);
     const signature = JSON.stringify(filtered);
@@ -172,18 +174,32 @@ export function Lobby() {
   };
 
   const quickPlay = () => {
+    setQuickLang(lang || 'en');
+    setQuickOpen(true);
+  };
+  const confirmQuickPlay = () => {
+    const chosen = (quickLang || lang || 'en') as 'en' | 'fr' | 'ar' | 'ary';
+    const open = sourceRooms.find((r) => !r.private && r.language === chosen && r.players < r.maxPlayers);
+    if (open) {
+      setQuickOpen(false);
+      openRoom(open);
+      return;
+    }
+    const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
     setPendingRoom({
-      name: 'Quick play',
+      name: tr('Quick play', 'Partie rapide', 'لعب سريع'),
       roundSeconds: 80,
-      language: 'en',
+      language: lang,
       categories: [],
-      isPublic: false,
+      isPublic: true,
       maxPlayers: 20,
       pointsGoal: 300,
-      code: 'QUICK1',
+      code,
       autoStart: true,
     });
-    go('/room/QUICK1');
+    setQuickOpen(false);
+    rememberRoom(code);
+    go(`/room/${code}`);
   };
 
   const joinCode = () => {
@@ -431,6 +447,22 @@ export function Lobby() {
               'محتوى تجريبي: الغرف واللاعبون معاينات بثيمات. اربط خادمك من الإعدادات لعرض الغرف الحقيقية.',
             )}
       </div>
+      <Modal
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        title={tr('Quick play', 'Partie rapide', 'لعب سريع')}
+        footer={<><Button variant="ghost" onClick={() => setQuickOpen(false)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button><Button icon="play" onClick={confirmQuickPlay}>{tr('Find a room', 'Trouver un salon', 'ابحث عن غرفة')}</Button></>}
+      >
+        <p className="text-sm text-muted">{tr('Choose the room language. We will join an open room in this language, or create one for you.', 'Choisissez la langue du salon. Nous rejoindrons un salon ouvert dans cette langue, ou nous en créerons un.', 'اختر لغة الغرفة. سننضم إلى غرفة مفتوحة بهذه اللغة، أو ننشئ واحدة لك.')}</p>
+        <div className="mt-4">
+          <Select label={tr('Language', 'Langue', 'اللغة')} value={quickLang} onChange={(e) => setQuickLang(e.target.value)}>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="ar">العربية</option>
+            <option value="ary">Darija</option>
+          </Select>
+        </div>
+      </Modal>
     </PageShell>
   );
 }

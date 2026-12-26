@@ -41,8 +41,8 @@ export function Landing() {
   return (
     <div className="overflow-x-clip">
       {/* ------------------------------------------------------------ hero */}
-      <section className="relative">
-        <div className="container-page grid items-center gap-12 pb-14 pt-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:pb-20 lg:pt-20">
+      <section className="relative overflow-hidden">
+        <div className="container-page grid items-center gap-10 pb-12 pt-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-8 lg:pb-16 lg:pt-16">
           <div className="relative z-10">
             <span className="inline-flex items-center gap-2 rounded-pill border border-accent/30 bg-accent/8 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">
               <span className="relative flex h-1.5 w-1.5">
@@ -92,7 +92,7 @@ export function Landing() {
             </div>
           </div>
 
-          <div className="relative z-0">
+          <div className="relative z-0 flex min-w-0 justify-center lg:justify-end">
             <HeroArt />
           </div>
         </div>

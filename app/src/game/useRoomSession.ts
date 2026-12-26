@@ -193,6 +193,8 @@ export function useRoomSession(code: string): RoomSession {
         playerId: saved?.playerId ?? initialProfile.id,
         name: initialProfile.displayName,
         avatar: initialProfile.avatar,
+        avatarUrl: initialProfile.avatarUrl,
+        avatarConfig: initialProfile.avatarConfig,
         password: initialPending?.password,
         settings: initialPending
           ? {

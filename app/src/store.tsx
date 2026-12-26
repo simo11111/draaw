@@ -127,7 +127,9 @@ export interface FriendRequest {
   username: string;
   displayName: string;
   avatar: string;
+  avatarUrl?: string;
   avatarColor?: string | null;
+  avatarConfig?: AvatarConfig | null;
   level: number;
   direction: 'in' | 'out';
   sentAt: string;
@@ -138,7 +140,9 @@ export interface RoomInvite {
   senderId: string;
   senderName: string;
   senderAvatar: string;
+  senderAvatarUrl?: string;
   senderAvatarColor?: string | null;
+  senderAvatarConfig?: AvatarConfig | null;
   roomCode: string;
   roomName: string;
   createdAt: string;
@@ -426,7 +430,9 @@ function mapSocialProfile(profile: SocialState['friends'][number] | SocialInvite
     username: profile.username,
     displayName: profile.displayName || profile.username,
     avatar: profile.avatar || 'fox',
+    avatarUrl: (profile as any).avatarUrl ?? undefined,
     avatarColor: profile.avatarColor ?? null,
+    avatarConfig: (profile as any).avatarConfig ?? undefined,
     level: profile.level ?? 1,
     country: profile.country ?? '',
   };
@@ -450,7 +456,9 @@ export function stateToStore(
       username: profile.username,
       displayName: profile.displayName,
       avatar: profile.avatar,
+      avatarUrl: profile.avatarUrl,
       avatarColor: profile.avatarColor,
+      avatarConfig: profile.avatarConfig,
       level: profile.level,
       online: presence !== 'offline',
       presence,
@@ -471,7 +479,9 @@ export function stateToStore(
       username: profile.username,
       displayName: profile.displayName,
       avatar: profile.avatar,
+      avatarUrl: profile.avatarUrl,
       avatarColor: profile.avatarColor,
+      avatarConfig: profile.avatarConfig,
       level: profile.level,
       direction,
       sentAt: new Date(request.createdAt).toLocaleDateString(),
@@ -494,7 +504,9 @@ export function stateToStore(
         senderId: profile.id,
         senderName: profile.displayName,
         senderAvatar: profile.avatar,
+        senderAvatarUrl: profile.avatarUrl,
         senderAvatarColor: profile.avatarColor,
+        senderAvatarConfig: profile.avatarConfig,
         roomCode: invite.roomCode,
         roomName: invite.roomName,
         createdAt: invite.createdAt,
