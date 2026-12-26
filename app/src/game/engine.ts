@@ -317,7 +317,9 @@ export class RoomEngine {
    * matter how a patch was built (lobby form, reconnect, dev server).
    */
   setSettings(byId: string, patch: Partial<RoomSettings>): EngineEvent[] {
-    if (byId !== this.hostId || this.phase !== 'lobby' || !patch || typeof patch !== 'object') return [];
+    // Host may tweak settings in the lobby and on the results screen between
+    // matches; mid-round changes are still rejected.
+    if (byId !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'gameEnd') || !patch || typeof patch !== 'object') return [];
     const next: RoomSettings = { ...this.settings };
     if (typeof patch.name === 'string') next.name = cleanText(patch.name, 40).trim() || next.name;
     if (typeof patch.isPublic === 'boolean') next.isPublic = patch.isPublic;

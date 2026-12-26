@@ -189,13 +189,12 @@ export function Lobby() {
     setPendingRoom({
       name: tr('Quick play', 'Partie rapide', 'لعب سريع'),
       roundSeconds: 80,
-      language: lang,
+      language: chosen,
       categories: [],
       isPublic: true,
       maxPlayers: 20,
-      pointsGoal: 300,
+      pointsGoal: 4000,
       code,
-      autoStart: true,
     });
     setQuickOpen(false);
     rememberRoom(code);

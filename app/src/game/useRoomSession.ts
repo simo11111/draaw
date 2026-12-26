@@ -88,7 +88,6 @@ export function useRoomSession(code: string): RoomSession {
   const practiceRef = useRef<PracticeRoom | null>(null);
   const socketRef = useRef<RoomSocket | null>(null);
   const recordedRef = useRef(false);
-  const autoStartedRef = useRef(false);
 
   const commitRoom = useCallback((next: RoomView) => { roomRef.current = next; setRoomState(next); }, []);
 
@@ -244,14 +243,6 @@ export function useRoomSession(code: string): RoomSession {
   // ------------------------------------------------------------ match persistence
   const isPractice = mode === 'practice';
   const myId = isPractice ? initialProfile.id : (serverPlayerId ?? initialProfile.id);
-
-  // Quick play: the host starts automatically once a second player arrives.
-  useEffect(() => {
-    if (mode !== 'online' || !initialPending?.autoStart || autoStartedRef.current) return;
-    if (!room || room.phase !== 'lobby' || room.players.length < 2 || room.hostId !== myId) return;
-    autoStartedRef.current = true;
-    socketRef.current?.start();
-  }, [mode, room, myId, initialPending]);
 
   useEffect(() => {
     if (!room || room.phase !== 'gameEnd') {

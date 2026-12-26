@@ -89,7 +89,7 @@ export function Onboarding() {
   if (step === 'welcome') {
     return (
       <div className="relative min-h-screen overflow-hidden bg-ink">
-        <DoodleScene className="opacity-60" />
+        <DoodleScene className="pointer-events-none absolute inset-0 h-full w-full opacity-40" />
         <div className="pointer-events-none absolute -start-32 -top-40 h-[28rem] w-[28rem] rounded-full bg-crimson/25 blur-[110px]" />
         <div className="pointer-events-none absolute -bottom-48 end-0 h-[26rem] w-[26rem] rounded-full bg-accent/10 blur-[120px]" />
         <div className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-6 sm:px-8">

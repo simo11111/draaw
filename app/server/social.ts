@@ -193,6 +193,8 @@ interface ProfileRow {
   display_name: string;
   avatar_seed: string;
   avatar_color?: string | null;
+  avatar_url?: string | null;
+  avatar_config?: { color: string; eyes: string; mouth: string; accessory: string } | null;
   level: number;
   country: string | null;
 }
@@ -203,11 +205,13 @@ interface PublicProfile {
   displayName: string;
   avatar: string;
   avatarColor: string | null;
+  avatarUrl: string | null;
+  avatarConfig: { color: string; eyes: string; mouth: string; accessory: string } | null;
   level: number;
   country: string | null;
 }
 
-const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,level,country';
+const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country';
 
 function toPublicProfile(row: ProfileRow): PublicProfile {
   return {
@@ -216,6 +220,8 @@ function toPublicProfile(row: ProfileRow): PublicProfile {
     displayName: row.display_name || row.username,
     avatar: row.avatar_seed || 'fox',
     avatarColor: row.avatar_color ?? null,
+    avatarUrl: row.avatar_url ?? null,
+    avatarConfig: row.avatar_config ?? null,
     level: row.level ?? 1,
     country: row.country ?? null,
   };
@@ -226,7 +232,7 @@ async function selectProfiles(env: SocialEnv, query: string): Promise<ProfileRow
   if (withColor.ok) return (withColor.data ?? []) as ProfileRow[];
   if (!isColumnError(withColor)) throw dbError(withColor, 'profiles');
   // 0008 may not be applied yet: keep the social system working without colours.
-  const plain = await sb(env, `profiles?select=${query.replace(/\bavatar_color,?/g, '').replace(/^,|,$/g, '')}`);
+  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config),?/g, '').replace(/^,|,$/g, '')}`);
   if (!plain.ok) throw dbError(plain, 'profiles');
   return (plain.data ?? []) as ProfileRow[];
 }

@@ -30,6 +30,7 @@ export interface LadderPlayer {
   username: string;
   displayName: string;
   avatar: string;
+  avatarUrl?: string | null;
   country: string;
   level: number;
   xp: number;
