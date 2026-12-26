@@ -23,7 +23,9 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
     displayName: cloud.display_name,
     avatar: cloud.avatar_seed || base.avatar,
     avatarUrl: cloud.avatar_url ?? undefined,
-    avatarColor: cloud.avatar_color ?? base.avatarColor,
+    // Never inherit the viewer's character: use theirs, or no config at all.
+    avatarConfig: cloud.avatar_config ? normalizeAvatarConfig(cloud.avatar_config) : undefined,
+    avatarColor: cloud.avatar_color ?? undefined,
     avatarFrame: FRAMES.includes(cloud.avatar_frame as PlayerProfile['avatarFrame'])
       ? (cloud.avatar_frame as PlayerProfile['avatarFrame'])
       : base.avatarFrame,
@@ -108,6 +110,9 @@ export function Profile({ username }: { username?: string }) {
             username: demoPlayer.username,
             displayName: demoPlayer.displayName,
             avatar: demoPlayer.avatar,
+            avatarUrl: undefined,
+            avatarConfig: undefined,
+            avatarColor: undefined,
             country: demoPlayer.country,
             level: demoPlayer.level,
             xp: demoPlayer.xp,
