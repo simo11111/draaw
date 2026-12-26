@@ -66,7 +66,7 @@ export interface PlayerProfile {
   username: string;
   displayName: string;
   avatar: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   /** Mascot background colour id (see AVATAR_BACKGROUNDS). */
   avatarColor?: string;
   avatarConfig?: AvatarConfig;

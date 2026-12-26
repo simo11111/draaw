@@ -185,7 +185,7 @@ export function Profile({ username }: { username?: string }) {
     // invalid or empty value is caught here with a readable message.
     const country = normalizeCountryCode(draft.country);
     if (draft.country.trim() && !country) {
-      toast('Pick a valid country from the list (for example MA, FR or US).', 'error');
+      toast(tr('Pick a valid country from the list (for example MA, FR or US).', 'Choisissez un pays valide dans la liste (par exemple MA, FR ou US).', 'اختر بلداً صالحاً من القائمة (مثال: MA أو FR أو US).'), 'error');
       return;
     }
     const desiredUsername = draft.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
@@ -201,12 +201,14 @@ export function Profile({ username }: { username?: string }) {
       bio: draft.bio.slice(0, 180),
       country: country ?? '',
       avatar: draft.avatar,
+      avatarUrl: draft.avatarUrl ?? null,
+      avatarConfig: draft.avatarConfig,
       avatarColor: draft.avatarColor ?? 'auto',
       avatarFrame: draft.avatarFrame,
       privacy: draft.privacy,
     });
     closeEdit();
-    toast('Profile updated', 'success');
+    toast(tr('Profile updated', 'Profil mis à jour', 'تم تحديث الملف'), 'success');
   };
 
   return (
@@ -227,7 +229,7 @@ export function Profile({ username }: { username?: string }) {
           </div>
           <div className="absolute end-4 top-4 flex gap-2">
             {isMe && <Button size="sm" variant="secondary" icon="edit" onClick={() => { setDraft(profile); setEditOpen(true); }}>Edit</Button>}
-            <Button size="sm" variant="secondary" icon="share" onClick={shareProfile}>Share</Button>
+            <Button size="sm" variant="secondary" icon="share" onClick={shareProfile}>{tr('Share', 'Partager', 'مشاركة')}</Button>
           </div>
         </div>
 
@@ -247,7 +249,7 @@ export function Profile({ username }: { username?: string }) {
                   <span className="text-line">•</span>
                   <span>{flagEmoji(subject.country)} {subject.country}</span>
                   <span className="text-line">•</span>
-                  <span>Joined {prettyDate(subject.joinedAt)}</span>
+                  <span>{tr('Joined', 'Inscrit le', 'انضم في')} {prettyDate(subject.joinedAt)}</span>
                 </div>
               </div>
             </div>
@@ -282,7 +284,7 @@ export function Profile({ username }: { username?: string }) {
             </div>
           </div>
 
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">{subject.bio || 'No bio yet.'}</p>
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">{subject.bio || tr('No bio yet.', 'Pas encore de bio.', 'لا توجد نبذة بعد.')}</p>
 
           <div className="mt-4 flex flex-wrap gap-1.5">
             {subject.favoriteCategories.map((category) => (

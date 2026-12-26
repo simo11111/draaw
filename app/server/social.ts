@@ -435,6 +435,28 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
     if (raw && !validAvatarColor(raw)) throw new HttpError(400, 'invalid_avatar_color', 'Unknown avatar colour.');
     patch.avatar_color = raw === '' || raw === 'auto' ? null : raw;
   }
+  if (body.avatarUrl !== undefined) {
+    if (body.avatarUrl === null) {
+      patch.avatar_url = null;
+    } else {
+      const url = readString(body.avatarUrl, 500);
+      if (!/^https:\/\//i.test(url)) throw new HttpError(400, 'invalid_avatar_url', 'Avatar photo must be an https URL.');
+      patch.avatar_url = url;
+    }
+  }
+  if (body.avatarConfig !== undefined) {
+    if (body.avatarConfig === null) {
+      patch.avatar_config = null;
+    } else if (body.avatarConfig && typeof body.avatarConfig === 'object') {
+      const cfg = body.avatarConfig as Record<string, unknown>;
+      const part = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+      const config = { color: part(cfg.color, 20), eyes: part(cfg.eyes, 30), mouth: part(cfg.mouth, 30), accessory: part(cfg.accessory, 30) };
+      if (!config.color && !config.eyes && !config.mouth && !config.accessory) throw new HttpError(400, 'invalid_avatar_config', 'Avatar character is empty.');
+      patch.avatar_config = config;
+    } else {
+      throw new HttpError(400, 'invalid_avatar_config', 'Avatar character must be an object.');
+    }
+  }
   if (body.avatarFrame !== undefined) {
     const frame = readString(body.avatarFrame, 16);
     if (!['none', 'bronze', 'silver', 'gold', 'crimson'].includes(frame)) {
@@ -461,8 +483,10 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
   });
   if (!updated.ok) {
     if (updated.code === '23505') throw new HttpError(409, 'username_taken', 'That username is already taken. Try another one.');
-    if (patch.avatar_color !== undefined && isColumnError(updated)) {
+    if ((patch.avatar_color !== undefined || patch.avatar_url !== undefined || patch.avatar_config !== undefined) && isColumnError(updated)) {
       delete patch.avatar_color;
+      delete patch.avatar_url;
+      delete patch.avatar_config;
       if (!Object.keys(patch).length) return json({ ok: true });
       const retry = await sb(env, `profiles?id=eq.${identity.profileId}`, { method: 'PATCH', body: patch, prefer: 'return=minimal' });
       if (!retry.ok) throw dbError(retry, 'profiles');

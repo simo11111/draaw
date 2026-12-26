@@ -882,18 +882,18 @@ export function GameRoom({ code }: { code: string }) {
               </div>
               <h1 className="mt-3 font-display text-xl font-bold">
                 {joinError.code === 'bad_password'
-                  ? 'This room is locked'
+                  ? tr('This room is locked', 'Ce salon est verrouillé', 'هذه الغرفة مقفلة')
                   : joinError.code === 'room_full'
-                    ? 'This room is full'
+                    ? tr('This room is full', 'Ce salon est complet', 'هذه الغرفة ممتلئة')
                     : joinError.code === 'already_connected'
-                      ? 'Already open in another tab'
+                      ? tr('Already open in another tab', 'Déjà ouvert dans un autre onglet', 'مفتوح في تبويب آخر')
                       : joinError.code === 'kicked'
-                        ? 'You were removed from this room'
-                        : 'Could not join the room'}
+                        ? tr('You were removed from this room', 'Vous avez été retiré de ce salon', 'تمت إزالتك من هذه الغرفة')
+                        : tr('Could not join the room', 'Impossible de rejoindre le salon', 'تعذر الانضمام إلى الغرفة')}
               </h1>
               {joinError.code !== 'kicked' && <p className="mt-1 text-sm text-muted">{joinError.message}</p>}
               {joinError.code === 'kicked' && (
-                <p className="mt-1 text-sm text-muted">The host removed you. Ask them to allow you back from the room lobby, or join another room.</p>
+                <p className="mt-1 text-sm text-muted">{tr('The host removed you. Ask them to allow you back from the room lobby, or join another room.', 'L’hôte vous a retiré. Demandez-lui de vous réadmettre depuis le salon, ou rejoignez-en un autre.', 'أزالك المضيف. اطلب منه السماح لك بالعودة من الغرفة، أو انضم إلى غرفة أخرى.')}</p>
               )}
               {joinError.code === 'bad_password' && (
                 <form
@@ -907,32 +907,32 @@ export function GameRoom({ code }: { code: string }) {
                     type="password"
                     value={joinPassword}
                     onChange={(event) => setJoinPassword(event.target.value)}
-                    placeholder="Room password"
+                    placeholder={tr('Room password', 'Mot de passe du salon', 'كلمة سر الغرفة')}
                     autoFocus
                     className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-ink-2 px-3 text-sm text-cream placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
                   />
-                  <Button type="submit" icon="door" disabled={!joinPassword.trim()}>Enter</Button>
+                  <Button type="submit" icon="door" disabled={!joinPassword.trim()}>{tr('Enter', 'Entrer', 'دخول')}</Button>
                 </form>
               )}
               {joinError.code === 'already_connected' && (
-                <p className="mt-2 text-[11px] text-muted">Close the other tab or window, then try again. Reconnecting with the same saved session is automatic.</p>
+                <p className="mt-2 text-[11px] text-muted">{tr('Close the other tab or window, then try again. Reconnecting with the same saved session is automatic.', 'Fermez l’autre onglet ou fenêtre, puis réessayez. La reconnexion avec la même session est automatique.', 'أغلق التبويب أو النافذة الأخرى ثم حاول مرة أخرى. إعادة الاتصال بنفس الجلسة تلقائية.')}</p>
               )}
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 
-                <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
+                <Button variant="ghost" onClick={() => go('/lobby')}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
               </div>
             </>
           ) : session.status === 'open' || session.status === 'connecting' || session.status === 'reconnecting' ? (
             <>
-              <LoadingMark label="Connecting to the room" />
-              <p className="mt-2 max-w-sm text-xs text-muted">Connecting to the live room. Please wait while the server confirms your player session.</p>
+              <LoadingMark label={tr('Connecting to the room', 'Connexion au salon', 'جارٍ الاتصال بالغرفة')} />
+              <p className="mt-2 max-w-sm text-xs text-muted">{tr('Connecting to the live room. Please wait while the server confirms your player session.', 'Connexion à la salle en direct. Veuillez patienter pendant que le serveur confirme votre session.', 'جارٍ الاتصال بالغرفة المباشرة. انتظر قليلاً بينما يؤكد الخادم جلستك.')}</p>
             </>
           ) : (
             <>
-              <EmptyState icon="alert" title="Room unavailable" text="The live server could not confirm this room. Check your connection, practise with bots, or return to the lobby." />
+              <EmptyState icon="alert" title={tr('Room unavailable', 'Salon indisponible', 'الغرفة غير متاحة')} text={tr('The live server could not confirm this room. Check your connection, practise with bots, or return to the lobby.', 'Le serveur n’a pas pu confirmer ce salon. Vérifiez votre connexion, entraînez-vous avec des bots ou retournez au salon.', 'تعذر على الخادم تأكيد هذه الغرفة. تحقق من اتصالك، تدرّب مع البوتات، أو عد إلى اللوبي.')} />
               <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="secondary" icon="pencil" onClick={session.switchToPractice}>Practice with bots</Button>
-                <Button variant="ghost" onClick={() => go('/lobby')}>Back to lobby</Button>
+                <Button variant="secondary" icon="pencil" onClick={session.switchToPractice}>{tr('Practice with bots', 'S’entraîner avec des bots', 'التدرّب مع البوتات')}</Button>
+                <Button variant="ghost" onClick={() => go('/lobby')}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
               </div>
             </>
           )}

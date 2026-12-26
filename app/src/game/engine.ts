@@ -239,7 +239,7 @@ export class RoomEngine {
     };
     this.players.set(id, player);
     if (!this.hostId || !this.players.get(this.hostId)?.connected) this.hostId = id;
-    this.system(`${clean} joined the room`, 'join');
+    this.system(this.loc(`${clean} joined the room`, `${clean} a rejoint le salon`, `انضم ${clean} إلى الغرفة`), 'join');
     return this.state();
   }
 
@@ -247,7 +247,7 @@ export class RoomEngine {
     const player = this.players.get(id);
     if (!player) return [];
     player.connected = false;
-    this.system(`${player.name} left`, 'leave');
+    this.system(this.loc(`${player.name} left`, `${player.name} est parti`, `غادر ${player.name}`), 'leave');
     if (this.phase === 'lobby' || this.phase === 'gameEnd') {
       this.players.delete(id);
     } else if (id === this.drawerId) {
@@ -273,11 +273,11 @@ export class RoomEngine {
     this.players.delete(targetId);
     this.turnOrder = this.turnOrder.filter((pid) => pid !== targetId);
     if (this.turnIndex >= this.turnOrder.length) this.turnIndex = 0;
-    this.system(`${target.name} was removed by the host`, 'system');
+    this.system(this.loc(`${target.name} was removed by the host`, `${target.name} a été retiré par l’hôte`, `أزال المضيف ${target.name}`), 'system');
     this.ensureHost();
     // A kick is deliberate: if it leaves nobody to play against, the match ends.
     if (this.phase !== 'lobby' && this.phase !== 'gameEnd' && this.drawPool().length < MIN_PLAYERS) {
-      this.system('Not enough players left - ending the match', 'system');
+      this.system(this.loc('Not enough players left - ending the match', 'Pas assez de joueurs - fin de la partie', 'لا يوجد لاعبون كافون — انتهت المباراة'), 'system');
       return this.endGame();
     }
     if (targetId === this.drawerId && (this.phase === 'drawing' || this.phase === 'choosing')) {
@@ -369,7 +369,7 @@ export class RoomEngine {
       p.roundPoints = 0;
       p.guessed = false;
     }
-    this.system('The game is starting. Get your pencils ready!', 'system');
+    this.system(this.loc('The game is starting. Get your pencils ready!', 'La partie commence. Préparez vos crayons !', 'المباراة تبدأ. جهّزوا أقلامكم!'), 'system');
     return this.startTurn(now);
   }
 
@@ -456,7 +456,7 @@ export class RoomEngine {
   skipTurn(playerId: string, now = Date.now()): EngineEvent[] {
     if (this.phase !== 'drawing' || playerId !== this.drawerId) return [];
     const drawer = this.players.get(playerId);
-    this.system(`${drawer?.name ?? 'The drawer'} skipped the turn`, 'system');
+    this.system(this.loc(`${drawer?.name ?? 'The drawer'} skipped the turn`, `${drawer?.name ?? 'Le dessinateur'} a passé son tour`, `تخطى ${drawer?.name ?? 'الرسام'} دوره`), 'system');
     return this.endRound(now, 'skipped');
   }
 
@@ -497,7 +497,7 @@ export class RoomEngine {
         avatar: player.avatar,
         avatarUrl: player.avatarUrl,
         avatarConfig: player.avatarConfig,
-        text: `${player.name} guessed the word! +${points}`,
+        text: this.loc(`${player.name} guessed the word! +${points}`, `${player.name} a deviné le mot ! +${points}`, `${player.name} خمّن الكلمة! +${points}`),
       });
       const events: EngineEvent[] = [{ type: 'chat', message }];
       if (this.allGuessersGuessed()) {
@@ -582,8 +582,8 @@ export class RoomEngine {
     this.phase = 'roundEnd';
     this.deadline = now + 6000;
     this.timeLeft = 6;
-    if (reveal) this.system(`The word was "${result.word}"`, 'system');
-    else if (this.word) this.system('Nobody guessed the word this time', 'system');
+    if (reveal) this.system(this.loc(`The word was "${result.word}"`, `Le mot était « ${result.word} »`, `الكلمة كانت "${result.word}"`), 'system');
+    else if (this.word) this.system(this.loc('Nobody guessed the word this time', 'Personne n’a trouvé le mot cette fois', 'لم يخمّن أحد الكلمة هذه المرة'), 'system');
     const events: EngineEvent[] = [{ type: 'roundEnd', result }];
     return [...events, ...this.state()];
   }
@@ -621,7 +621,7 @@ export class RoomEngine {
     this.deadline = 0;
     this.timeLeft = 0;
     const winner = this.ranking()[0];
-    this.system(winner ? `${winner.name} wins the match!` : 'The match is over', 'system');
+    this.system(winner ? this.loc(`${winner.name} wins the match!`, `${winner.name} remporte la partie !`, `فاز ${winner.name} بالمباراة!`) : this.loc('The match is over', 'La partie est terminée', 'انتهت المباراة'), 'system');
     const events: EngineEvent[] = [{ type: 'gameEnd', winnerId: winner?.id ?? null }];
     return [...events, ...this.state()];
   }
@@ -655,7 +655,7 @@ export class RoomEngine {
         this.loneSince = now;
       } else if (now - this.loneSince > 20_000) {
         this.loneSince = null;
-        this.system('Not enough players left - ending the match', 'system');
+        this.system(this.loc('Not enough players left - ending the match', 'Pas assez de joueurs - fin de la partie', 'لا يوجد لاعبون كافون — انتهت المباراة'), 'system');
         return this.endGame();
       }
     } else {
@@ -872,6 +872,12 @@ export class RoomEngine {
 
   private system(text: string, kind: ChatMessage['kind'] = 'system'): ChatMessage {
     return this.pushMessage({ kind, text });
+  }
+
+  /** Room-language message: settings.language drives every system line. */
+  private loc(en: string, fr: string, ar: string): string {
+    const lang = this.settings.language;
+    return lang === 'fr' ? fr : lang === 'ar' || lang === 'ary' ? ar : en;
   }
 
   private state(): EngineEvent[] {
