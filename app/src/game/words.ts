@@ -75,6 +75,46 @@ const PACKS: Record<Language, Row[]> = {
     ['surfing','sports','easy'],['skiing','sports','easy'],['cycling','sports','easy'],['running','sports','easy'],['wrestling','sports','medium'],
     ['archery','sports','medium'],['fencing','sports','medium'],['skating','sports','easy'],['hockey','sports','easy'],['rugby','sports','easy'],
     ['cricket','sports','medium'],['badminton','sports','medium'],['handball','sports','easy'],['diving','sports','easy'],['climbing','sports','easy'],
+    // extra animals (drawable pack)
+    ['walrus','animals','easy'],['otter','animals','easy'],['beaver','animals','easy'],['moose','animals','easy'],['buffalo','animals','easy'],
+    ['llama','animals','easy'],['alpaca','animals','easy'],['ostrich','animals','easy'],['turkey','animals','easy'],['gorilla','animals','easy'],
+    ['chimpanzee','animals','easy'],['seal','animals','easy'],['skunk','animals','easy'],['raccoon','animals','easy'],['porcupine','animals','easy'],
+    ['armadillo','animals','easy'],['caterpillar','animals','easy'],['ladybug','animals','easy'],['dragonfly','animals','easy'],['firefly','animals','easy'],
+    ['grasshopper','animals','easy'],
+    // extra food (drawable pack)
+    ['popcorn','food','easy'],['pretzel','food','easy'],['muffin','food','easy'],['croissant','food','easy'],['bagel','food','easy'],
+    ['brownie','food','easy'],['lollipop','food','easy'],['marshmallow','food','easy'],['french fries','food','easy'],['hot dog','food','easy'],
+    ['burrito','food','easy'],['dumpling','food','easy'],['meatball','food','easy'],['sausage','food','easy'],['bacon','food','easy'],
+    ['olives','food','easy'],['almonds','food','easy'],['coconut','food','easy'],['melon','food','easy'],['fig','food','easy'],
+    ['dates','food','easy'],
+    // extra objects (drawable pack)
+    ['comb','objects','easy'],['hairbrush','objects','easy'],['sponge','objects','easy'],['mop','objects','easy'],['vacuum','objects','easy'],
+    ['refrigerator','objects','easy'],['oven','objects','easy'],['toaster','objects','easy'],['kettle','objects','easy'],['teapot','objects','easy'],
+    ['frying pan','objects','easy'],['pot','objects','easy'],['bowl','objects','easy'],['chopsticks','objects','easy'],['tray','objects','easy'],
+    ['jar','objects','easy'],['suitcase','objects','easy'],['tent','objects','easy'],['sleeping bag','objects','easy'],['flashlight','objects','easy'],
+    ['battery','objects','easy'],['magnet','objects','easy'],['binoculars','objects','easy'],['telescope','objects','easy'],['microscope','objects','easy'],
+    ['globe','objects','easy'],['map','objects','easy'],['compass','objects','easy'],['anchor','objects','easy'],['rope','objects','easy'],
+    ['balloon','objects','easy'],['kite','objects','easy'],['puzzle','objects','easy'],['chess','objects','easy'],['dice','objects','easy'],
+    ['playing cards','objects','easy'],['violin','objects','easy'],['trumpet','objects','easy'],['flute','objects','easy'],['helmet','objects','easy'],
+    ['gloves','objects','easy'],['scarf','objects','easy'],['boots','objects','easy'],['sneakers','objects','easy'],['sandals','objects','easy'],
+    ['pajamas','objects','easy'],['crown','objects','easy'],['magic wand','objects','easy'],['treasure chest','objects','easy'],
+    // extra places (drawable pack)
+    ['bakery','places','easy'],['pharmacy','places','easy'],['barbershop','places','easy'],['gas station','places','easy'],['parking','places','easy'],
+    ['highway','places','easy'],['tunnel','places','easy'],['dam','places','easy'],['windmill','places','easy'],['barn','places','easy'],
+    ['greenhouse','places','easy'],['pier','places','easy'],['aquarium','places','easy'],['gym','places','easy'],
+    // extra nature (drawable pack)
+    ['snowflake','nature','easy'],['icicle','nature','easy'],['fog','nature','easy'],['pond','nature','easy'],['stream','nature','easy'],
+    ['cliff','nature','easy'],['canyon','nature','easy'],['savanna','nature','easy'],['oasis','nature','easy'],['coral reef','nature','easy'],
+    ['seashell','nature','easy'],['pebble','nature','easy'],['pinecone','nature','easy'],['acorn','nature','easy'],['stump','nature','easy'],
+    ['dune','nature','easy'],
+    // extra actions (drawable pack)
+    ['camping','actions','easy'],['hiking','actions','easy'],['rowing','actions','easy'],['juggling','actions','easy'],['yawning','actions','easy'],
+    ['meditating','actions','easy'],
+    // extra culture (drawable pack)
+    ['werewolf','culture','easy'],['doctor','culture','easy'],['nurse','culture','easy'],['teacher','culture','easy'],['farmer','culture','easy'],
+    ['chef','culture','easy'],['firefighter','culture','easy'],['policeman','culture','easy'],['prince','culture','easy'],
+    // extra sports (drawable pack)
+    ['soccer','sports','easy'],['gymnastics','sports','easy'],['snowboarding','sports','easy'],['ping pong','sports','easy'],
   ],
 
   fr: [
@@ -141,6 +181,47 @@ const PACKS: Record<Language, Row[]> = {
     ['surf','sports','easy'],['ski','sports','easy'],['cyclisme','sports','easy'],['course','sports','easy'],['lutte','sports','medium'],
     ['tir à l arc','sports','medium'],['escrime','sports','medium'],['patinage','sports','easy'],['hockey','sports','easy'],['rugby','sports','easy'],
     ['cricket','sports','medium'],['badminton','sports','medium'],['handball','sports','easy'],['plongée','sports','easy'],['escalade','sports','easy'],
+    // extra animals (drawable pack)
+    ['morse','animals','easy'],['loutre','animals','easy'],['castor','animals','easy'],['orignal','animals','easy'],['buffle','animals','easy'],
+    ['lama','animals','easy'],['alpaga','animals','easy'],['autruche','animals','easy'],['dinde','animals','easy'],['gorille','animals','easy'],
+    ['chimpanzé','animals','easy'],['phoque','animals','easy'],['mouffette','animals','easy'],['raton laveur','animals','easy'],['porc-épic','animals','easy'],
+    ['tatou','animals','easy'],['chenille','animals','easy'],['coccinelle','animals','easy'],['libellule','animals','easy'],['luciole','animals','easy'],
+    ['sauterelle','animals','easy'],
+    // extra food (drawable pack)
+    ['pop-corn','food','easy'],['bretzel','food','easy'],['muffin','food','easy'],['croissant','food','easy'],['bagel','food','easy'],
+    ['brownie','food','easy'],['sucette','food','easy'],['guimauve','food','easy'],['frites','food','easy'],['hot-dog','food','easy'],
+    ['burrito','food','easy'],['saucisse','food','easy'],['bacon','food','easy'],['olives','food','easy'],['amandes','food','easy'],
+    ['noix de coco','food','easy'],['melon','food','easy'],['figue','food','easy'],['dattes','food','easy'],
+    // extra objects (drawable pack)
+    ['peigne','objects','easy'],['brosse','objects','easy'],['éponge','objects','easy'],['serpillière','objects','easy'],['aspirateur','objects','easy'],
+    ['réfrigérateur','objects','easy'],['four','objects','easy'],['grille-pain','objects','easy'],['bouilloire','objects','easy'],['théière','objects','easy'],
+    ['poêle','objects','easy'],['casserole','objects','easy'],['bol','objects','easy'],['baguettes','objects','easy'],['plateau','objects','easy'],
+    ['bocal','objects','easy'],['valise','objects','easy'],['tente','objects','easy'],['sac de couchage','objects','easy'],['lampe torche','objects','easy'],
+    ['pile','objects','easy'],['aimant','objects','easy'],['jumelles','objects','easy'],['télescope','objects','easy'],['microscope','objects','easy'],
+    ['globe terrestre','objects','easy'],['carte','objects','easy'],['boussole','objects','easy'],['ancre','objects','easy'],['corde','objects','easy'],
+    ['ballon','objects','easy'],['cerf-volant','objects','easy'],['puzzle','objects','easy'],['échecs','objects','easy'],['dés','objects','easy'],
+    ['cartes à jouer','objects','easy'],['violon','objects','easy'],['trompette','objects','easy'],['flûte','objects','easy'],['casque','objects','easy'],
+    ['gants','objects','easy'],['écharpe','objects','easy'],['bottes','objects','easy'],['baskets','objects','easy'],['sandales','objects','easy'],
+    ['pyjama','objects','easy'],['couronne','objects','easy'],['baguette magique','objects','easy'],['coffre au trésor','objects','easy'],
+    // extra places (drawable pack)
+    ['boulangerie','places','easy'],['pharmacie','places','easy'],['salon de coiffure','places','easy'],['station-service','places','easy'],['parking','places','easy'],
+    ['autoroute','places','easy'],['tunnel','places','easy'],['barrage','places','easy'],['moulin','places','easy'],['grange','places','easy'],
+    ['serre','places','easy'],['jetée','places','easy'],['aquarium','places','easy'],['salle de sport','places','easy'],
+    // extra nature (drawable pack)
+    ['flocon de neige','nature','easy'],['glaçon','nature','easy'],['brouillard','nature','easy'],['mare','nature','easy'],['ruisseau','nature','easy'],
+    ['falaise','nature','easy'],['canyon','nature','easy'],['savane','nature','easy'],['oasis','nature','easy'],['récif de corail','nature','easy'],
+    ['coquillage','nature','easy'],['galet','nature','easy'],['pomme de pin','nature','easy'],['gland','nature','easy'],['souche','nature','easy'],
+    ['dune','nature','easy'],
+    // extra actions (drawable pack)
+    ['camper','actions','easy'],['randonner','actions','easy'],['patiner','actions','easy'],['surfer','actions','easy'],['plonger','actions','easy'],
+    ['ramer','actions','easy'],['faire du vélo','actions','easy'],['jongler','actions','easy'],['bâiller','actions','easy'],['méditer','actions','easy'],
+    ['boxer','actions','easy'],
+    // extra culture (drawable pack)
+    ['loup-garou','culture','easy'],['docteur','culture','easy'],['infirmière','culture','easy'],['enseignant','culture','easy'],['fermier','culture','easy'],
+    ['chef cuisinier','culture','easy'],['pompier','culture','easy'],['policier','culture','easy'],['prince','culture','easy'],['cow-boy','culture','easy'],
+    // extra sports (drawable pack)
+    ['basket-ball','sports','easy'],['tir à l\'arc','sports','easy'],['gymnastique','sports','easy'],['skateboard','sports','easy'],['snowboard','sports','easy'],
+    ['tennis de table','sports','easy'],
   ],
   ar: [
     ['قطة','animals','easy'],['كلب','animals','easy'],['حصان','animals','easy'],['بقرة','animals','easy'],['خروف','animals','easy'],
@@ -205,6 +286,44 @@ const PACKS: Record<Language, Row[]> = {
     ['ركوب الدراجات','sports','medium'],['جري','sports','easy'],['مصارعة','sports','medium'],['رماية','sports','medium'],['مبارزة','sports','medium'],
     ['هوكي','sports','easy'],['رجبي','sports','easy'],['كريكيت','sports','medium'],['تنس الريشة','sports','medium'],['كرة يد','sports','easy'],
     ['غطس','sports','easy'],['تسلق','sports','easy'],
+    // extra animals (drawable pack)
+    ['غوريلا','animals','easy'],['شمبانزي','animals','easy'],['فقمة','animals','easy'],['راكون','animals','easy'],['نيص','animals','easy'],
+    ['قندس','animals','easy'],['قضاعة','animals','easy'],['جاموس','animals','easy'],['لاما','animals','easy'],['نعامة','animals','easy'],
+    ['ديك رومي','animals','easy'],['يرقة','animals','easy'],['خنفساء','animals','easy'],['يعسوب','animals','easy'],
+    // extra food (drawable pack)
+    ['فشار','food','easy'],['كرواسون','food','easy'],['مافن','food','easy'],['حلوى مصاصة','food','easy'],['غزل البنات','food','easy'],
+    ['مارشميلو','food','easy'],['بطاطس مقلية','food','easy'],['نقانق','food','easy'],['زيتون','food','easy'],['لوز','food','easy'],
+    ['جوز الهند','food','easy'],['شمام','food','easy'],['تين','food','easy'],['تمر','food','easy'],['بوريتو','food','easy'],
+    // extra objects (drawable pack)
+    ['مشط','objects','easy'],['فرشاة','objects','easy'],['إسفنجة','objects','easy'],['مكنسة كهربائية','objects','easy'],['ثلاجة','objects','easy'],
+    ['فرن','objects','easy'],['محمصة','objects','easy'],['غلاية','objects','easy'],['إبريق شاي','objects','easy'],['مقلاة','objects','easy'],
+    ['قدر','objects','easy'],['زبدية','objects','easy'],['عيدان أكل','objects','easy'],['صينية','objects','easy'],['حقيبة سفر','objects','easy'],
+    ['خيمة','objects','easy'],['كيس نوم','objects','easy'],['مصباح يدوي','objects','easy'],['بطارية','objects','easy'],['منظار','objects','easy'],
+    ['تلسكوب','objects','easy'],['مجهر','objects','easy'],['خريطة','objects','easy'],['بوصلة','objects','easy'],['مرساة','objects','easy'],
+    ['حبل','objects','easy'],['بالون','objects','easy'],['طائرة ورقية','objects','easy'],['أحجية','objects','easy'],['شطرنج','objects','easy'],
+    ['نرد','objects','easy'],['أوراق لعب','objects','easy'],['كمان','objects','easy'],['بوق','objects','easy'],['خوذة','objects','easy'],
+    ['قفازات','objects','easy'],['وشاح','objects','easy'],['أحذية رياضية','objects','easy'],['صنادل','objects','easy'],['بيجاما','objects','easy'],
+    ['تاج','objects','easy'],['عصا سحرية','objects','easy'],['صندوق كنز','objects','easy'],['مغناطيس','objects','easy'],
+    // extra places (drawable pack)
+    ['مخبز','places','easy'],['صيدلية','places','easy'],['حلاق','places','easy'],['محطة وقود','places','easy'],['موقف سيارات','places','easy'],
+    ['طريق سريع','places','easy'],['نفق','places','easy'],['سد','places','easy'],['طاحونة هواء','places','easy'],['حظيرة','places','easy'],
+    ['دفيئة','places','easy'],['رصيف ميناء','places','easy'],['حوض سمك','places','easy'],['صالة بولينغ','places','easy'],['ناد رياضي','places','easy'],
+    // extra nature (drawable pack)
+    ['ندفة ثلج','nature','easy'],['جليدة','nature','easy'],['ضباب','nature','easy'],['بركة','nature','easy'],['جدول','nature','easy'],
+    ['جرف','nature','easy'],['أخدود','nature','easy'],['سافانا','nature','easy'],['واحة','nature','easy'],['شعاب مرجانية','nature','easy'],
+    ['صدفة','nature','easy'],['حصاة','nature','easy'],['مخروط صنوبر','nature','easy'],['بلوطة','nature','easy'],['جذع شجرة','nature','easy'],
+    ['كثبان رملية','nature','easy'],
+    // extra actions (drawable pack)
+    ['حفر','actions','easy'],['صيد سمك','actions','easy'],['تخييم','actions','easy'],['تنزه','actions','easy'],['ركوب أمواج','actions','easy'],
+    ['غوص','actions','easy'],['تجديف','actions','easy'],['ركوب دراجة','actions','easy'],['قيادة سيارة','actions','easy'],['لعب بالكرات','actions','easy'],
+    ['ضحك','actions','easy'],['بكاء','actions','easy'],['تثاؤب','actions','easy'],['تلويح','actions','easy'],['تصفيق','actions','easy'],
+    ['تأمل','actions','easy'],['رمي','actions','easy'],['إمساك','actions','easy'],
+    // extra culture (drawable pack)
+    ['مستذئب','culture','easy'],['يونيكورن','culture','easy'],['طبيب','culture','easy'],['ممرضة','culture','easy'],['معلم','culture','easy'],
+    ['فلاح','culture','easy'],['طباخ','culture','easy'],['رجل إطفاء','culture','easy'],['شرطي','culture','easy'],['أمير','culture','easy'],
+    ['لاعب خفة','culture','easy'],['جنية','culture','easy'],['قزم','culture','easy'],
+    // extra sports (drawable pack)
+    ['كرة قاعدة','sports','easy'],['جمباز','sports','easy'],['تزلج بلوح','sports','easy'],['تنس ريشة','sports','easy'],['تنس طاولة','sports','easy'],
   ],
   ary: [
     ['مش','animals','easy'],['كلب','animals','easy'],['عود','animals','easy'],['بقرة','animals','easy'],['حولي','animals','easy'],
@@ -269,6 +388,41 @@ const PACKS: Record<Language, Row[]> = {
     ['ملاكمة','sports','easy'],['كاراتيه','sports','easy'],['جودو','sports','easy'],['عومان','sports','easy'],['ركمجة','sports','medium'],
     ['تزلج','sports','easy'],['بيكالة','sports','easy'],['جري','sports','easy'],['مصارعة','sports','medium'],['رماية','sports','medium'],
     ['هوكي','sports','easy'],['روڭبي','sports','easy'],['كرة اليد','sports','easy'],['غطس','sports','easy'],['تسلق','sports','easy'],
+    // extra animals (drawable pack)
+    ['غوريلا','animals','easy'],['شمبانزي','animals','easy'],['فقمة','animals','easy'],['راكون','animals','easy'],['نيص','animals','easy'],
+    ['قندس','animals','easy'],['جاموس','animals','easy'],['لاما','animals','easy'],['نعامة','animals','easy'],['ديك رومي','animals','easy'],
+    ['يرقة','animals','easy'],['خنفسة','animals','easy'],['يعسوب','animals','easy'],
+    // extra food (drawable pack)
+    ['بطاطا مقلية','food','easy'],['كرواصون','food','easy'],['فشار','food','easy'],['قاطو','food','easy'],['كسكس','food','easy'],
+    ['طنجية','food','easy'],['لوز','food','easy'],['تمر','food','easy'],['كرموس','food','easy'],['دلع','food','easy'],
+    ['نقانق','food','easy'],
+    // extra objects (drawable pack)
+    ['مشطة','objects','easy'],['فرشاية','objects','easy'],['سبونج','objects','easy'],['مكنسة كهربائية','objects','easy'],['تلاجة','objects','easy'],
+    ['فران','objects','easy'],['مقلاة','objects','easy'],['طنجرة','objects','easy'],['زلافة','objects','easy'],['حقيبة سفر','objects','easy'],
+    ['خيمة','objects','easy'],['مصباح','objects','easy'],['بطارية','objects','easy'],['منظار','objects','easy'],['تيليسكوب','objects','easy'],
+    ['خريطة','objects','easy'],['بوصلة','objects','easy'],['حبل','objects','easy'],['بالون','objects','easy'],['طيارة ورقية','objects','easy'],
+    ['شطرنج','objects','easy'],['أوراق لعب','objects','easy'],['كمان','objects','easy'],['قفازات','objects','easy'],['صندالة','objects','easy'],
+    ['بيجاما','objects','easy'],['تاج','objects','easy'],['صندوق الكنز','objects','easy'],['مغناطيس','objects','easy'],
+    // extra places (drawable pack)
+    ['فرماسية','places','easy'],['حجام','places','easy'],['محطة بنزين','places','easy'],['باركينغ','places','easy'],['طريق سيار','places','easy'],
+    ['تونيل','places','easy'],['سد','places','easy'],['طاحونة','places','easy'],['حظيرة','places','easy'],['زريبة','places','easy'],
+    ['أكواريوم','places','easy'],['قاعة رياضة','places','easy'],
+    // extra nature (drawable pack)
+    ['ندفة تلج','nature','easy'],['ضباب','nature','easy'],['جرف','nature','easy'],['رمال','nature','easy'],['واحة','nature','easy'],
+    ['مرجان','nature','easy'],['صدفة','nature','easy'],['حصاة','nature','easy'],['بلوطة','nature','easy'],['جذع شجرة','nature','easy'],
+    // extra actions (drawable pack)
+    ['طلوع الشجرة','actions','easy'],['تصياد الحوت','actions','easy'],['بات برا','actions','easy'],['تنزه','actions','easy'],['ركوب الموج','actions','easy'],
+    ['غوص','actions','easy'],['جدف','actions','easy'],['ركوب بيسكلات','actions','easy'],['سوغ طوموبيل','actions','easy'],['لعب بالكرات','actions','easy'],
+    ['تثاوب','actions','easy'],['لوح بيدو','actions','easy'],['صفق','actions','easy'],['تأمل','actions','easy'],['بوكس','actions','easy'],
+    ['شد','actions','easy'],
+    // extra culture (drawable pack)
+    ['سحارة','culture','easy'],['مصاص الدماء','culture','easy'],['راجل ذيب','culture','easy'],['حورية البحر','culture','easy'],['يونيكورن','culture','easy'],
+    ['بوليسي','culture','easy'],['طبيب','culture','easy'],['فرملية','culture','easy'],['أستاذ','culture','easy'],['فلاح','culture','easy'],
+    ['طباخ','culture','easy'],['بومبيي','culture','easy'],['أمير','culture','easy'],['بهلوان','culture','easy'],['جنية','culture','easy'],
+    ['قزم','culture','easy'],
+    // extra sports (drawable pack)
+    ['باسكيت','sports','easy'],['ڤولي','sports','easy'],['جمناستيك','sports','easy'],['سكيت','sports','easy'],['بادمينتون','sports','easy'],
+    ['ريغبي','sports','easy'],['كريكيت','sports','easy'],['بينغ بونغ','sports','easy'],
   ],
 };
 
