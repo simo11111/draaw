@@ -22,7 +22,7 @@ export function Friends() {
     refreshSocial,
     joinInvite,
     dismissInvite,
-    sendRoomInvite,
+    inviteFriendNow,
     profile,
     sendFriendRequestToId,
     acceptRequest,
@@ -30,11 +30,9 @@ export function Friends() {
     removeFriend,
     blockUser,
     unblockUser,
-    toast,
     go,
     tr,
     lang,
-    recentRoomCodes,
     cloudUser,
     isGuest,
   } = useApp();
@@ -95,14 +93,6 @@ export function Friends() {
       window.clearTimeout(timer);
     };
   }, [search, profile.id, profile.username, blocked, lang]);
-
-  const invite = (friend: (typeof friends)[number]) => {
-    if (recentRoomCodes.length === 0) {
-      toast(tr('Open a room first, then invite friends.', 'Ouvrez d’abord un salon, puis invitez des amis.', 'افتح غرفة أولًا ثم ادعُ أصدقاءك.'), 'error');
-      return;
-    }
-    sendRoomInvite(friend, recentRoomCodes[0]);
-  };
 
   const friendFor = (player: { id: string; username: string }) =>
     uniqueFriends.find((friend) => friend.userId === player.id) ??
@@ -221,7 +211,7 @@ export function Friends() {
                       <Badge tone="danger">{tr('Blocked', 'Bloqué', 'محظور')}</Badge>
                     ) : friend ? (
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        <Button size="sm" variant="secondary" icon="play" onClick={() => invite(friend)}>
+                        <Button size="sm" variant="secondary" icon="play" onClick={() => inviteFriendNow(friend)}>
                           {tr('Invite', 'Inviter', 'دعوة')}
                         </Button>
                         <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })}>
@@ -352,7 +342,7 @@ export function Friends() {
 
       {tab === 'friends' ? (
         socialLoading && uniqueFriends.length === 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label={tr('Loading friends', 'Chargement des amis', 'جارٍ تحميل الأصدقاء')}>
+          <div className="mx-auto w-full max-w-3xl space-y-2" aria-busy="true" aria-label={tr('Loading friends', 'Chargement des amis', 'جارٍ تحميل الأصدقاء')}>
             {[0, 1, 2].map((key) => (
               <Card key={key} className="animate-pulse-soft p-4">
                 <div className="flex items-start gap-3">
@@ -363,85 +353,71 @@ export function Friends() {
                     <div className="h-2.5 w-1/3 rounded bg-white/5" />
                   </div>
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <div className="h-8 rounded-lg bg-white/5" />
-                  <div className="h-8 rounded-lg bg-white/5" />
-                  <div className="h-8 rounded-lg bg-white/5" />
-                </div>
               </Card>
             ))}
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mx-auto w-full max-w-3xl space-y-2">
             {visibleFriends.map((friend) => {
               const presence = friend.presence ?? (friend.online ? 'online' : 'offline');
               const statusLabel = tr(...PRESENCE_LABEL[presence]);
               const dotClass =
                 presence === 'in_room' ? 'bg-gold shadow-[0_0_0_3px_rgba(245,198,107,0.18)]' : presence === 'online' ? 'bg-success' : 'bg-muted/50';
               const textClass = presence === 'in_room' ? 'text-gold' : presence === 'online' ? 'text-success' : 'text-muted';
+              const inRoom = presence === 'in_room';
               return (
-                <Card key={friend.id} className="group animate-message-in p-4 transition hover:border-accent/40">
-                  <div className="flex items-start gap-3">
+                <Card key={friend.id} className="group animate-message-in p-3 transition hover:border-accent/40">
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      className="relative focus-ring rounded-full"
+                      className="relative shrink-0 focus-ring rounded-full"
                       onClick={() => go('/profile/' + friend.username)}
                       aria-label={tr(`View ${friend.displayName}'s profile`, `Voir le profil de ${friend.displayName}`, `عرض ملف ${friend.displayName}`)}
                     >
-                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={56} frame={presence === 'in_room' ? 'crimson' : 'none'} />
+                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={48} frame={inRoom ? 'crimson' : 'none'} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 rounded-full border-2 border-card ${dotClass}`} />
                     </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-cream">{friend.displayName}</span>
+                        <span className="truncate text-sm font-semibold text-cream"><bdi>{friend.displayName}</bdi></span>
                         <LevelBadge level={friend.level} size="sm" />
                       </div>
                       <div className="truncate text-[11px] text-muted">@{friend.username}</div>
-                      <div className={`mt-1.5 flex items-center gap-1.5 text-[11px] ${textClass}`} title={statusLabel}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${presence === 'offline' ? 'bg-muted' : presence === 'in_room' ? 'bg-gold' : 'bg-success'}`} />
+                      <div className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${textClass}`} title={statusLabel}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${presence === 'offline' ? 'bg-muted' : inRoom ? 'bg-gold' : 'bg-success'}`} />
                         <span className="truncate">
                           {statusLabel}
-                          {presence === 'in_room' && friend.roomCode ? ` · ${friend.roomCode}` : ''}
+                          {inRoom && friend.roomCode ? <span className="font-mono"> · {friend.roomCode}</span> : null}
                         </span>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setBlockTarget({ userId: friend.userId ?? friend.id, name: friend.displayName, username: friend.username })}
-                      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted/70 transition hover:bg-danger/15 hover:text-danger"
-                      aria-label={tr(`Block ${friend.displayName}`, `Bloquer ${friend.displayName}`, `حظر ${friend.displayName}`)}
-                      title={tr('Block player', 'Bloquer le joueur', 'حظر اللاعب')}
-                    >
-                      <Icon name="ban" size={13} />
-                    </button>
-                  </div>
-                  <div className="mt-4 grid grid-cols-3 gap-2">
-                    <Button size="sm" variant="secondary" icon="play" disabled={!socialReady} onClick={() => invite(friend)}>
-                      {tr('Invite', 'Inviter', 'دعوة')}
-                    </Button>
-                    <span
-                      className="inline-flex"
-                      title={tr('Direct messages are coming soon.', 'Les messages privés arrivent bientôt.', 'الرسائل المباشرة قادمة قريبًا.')}
-                    >
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon="chat"
-                        disabled
-                        aria-disabled="true"
-                        title={tr('Direct messages are coming soon.', 'Les messages privés arrivent bientôt.', 'الرسائل المباشرة قادمة قريبًا.')}
-                        className="w-full cursor-not-allowed opacity-50"
-                      >
-                        {tr('Message', 'Message', 'رسالة')}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button size="sm" variant={inRoom ? 'ghost' : 'secondary'} icon="send" disabled={!socialReady || inRoom} title={inRoom ? tr('Already in a room', 'Déjà dans un salon', 'موجود في غرفة') : undefined} onClick={() => inviteFriendNow(friend)}>
+                        {inRoom ? tr('In room', 'En salon', 'في غرفة') : tr('Invite', 'Inviter', 'دعوة')}
                       </Button>
-                    </span>
-                    <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })}>
-                      {tr('Remove', 'Retirer', 'إزالة')}
-                    </Button>
+                      <span className="inline-flex" title={tr('Direct messages are coming soon.', 'Les messages privés arrivent bientôt.', 'الرسائل المباشرة قادمة قريبًا.')}>
+                        <Button size="sm" variant="ghost" icon="chat" disabled aria-disabled="true" aria-label={tr('Message', 'Message', 'رسالة')} className="cursor-not-allowed px-2 opacity-50" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })}
+                        className="grid h-8 w-8 place-items-center rounded-lg text-muted/70 transition hover:bg-white/5 hover:text-cream"
+                        aria-label={tr(`Remove ${friend.displayName}`, `Retirer ${friend.displayName}`, `إزالة ${friend.displayName}`)}
+                        title={tr('Remove friend', 'Retirer l’ami', 'إزالة الصديق')}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBlockTarget({ userId: friend.userId ?? friend.id, name: friend.displayName, username: friend.username })}
+                        className="grid h-8 w-8 place-items-center rounded-lg text-muted/70 transition hover:bg-danger/15 hover:text-danger"
+                        aria-label={tr(`Block ${friend.displayName}`, `Bloquer ${friend.displayName}`, `حظر ${friend.displayName}`)}
+                        title={tr('Block player', 'Bloquer le joueur', 'حظر اللاعب')}
+                      >
+                        <Icon name="ban" size={14} />
+                      </button>
+                    </div>
                   </div>
-                  <p className="mt-2 text-center text-[9px] text-muted/70">
-                    {tr('Direct messages are coming soon.', 'Les messages privés arrivent bientôt.', 'الرسائل المباشرة قادمة قريبًا.')}
-                  </p>
                 </Card>
               );
             })}

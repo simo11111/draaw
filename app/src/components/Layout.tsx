@@ -134,7 +134,8 @@ function ProfileMenu() {
 }
 
 export function Header() {
-  const { t, go, settings, updateSettings } = useApp();
+  const { t, tr, go, settings, updateSettings, friends, setFriendsDrawerOpen } = useApp();
+  const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const route = useRoute();
   const active = (path: string) => route === path || route.startsWith(path + '/');
   return (
@@ -161,6 +162,17 @@ export function Header() {
           </button>
         </nav>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFriendsDrawerOpen(true)}
+            aria-label={tr('Friends', 'Amis', 'الأصدقاء')}
+            className="focus-ring relative grid h-10 w-10 place-items-center rounded-xl border border-line/80 bg-ink-2/50 text-muted transition hover:border-accent/40 hover:text-cream"
+          >
+            <Icon name="users" size={17} />
+            {onlineFriendCount > 0 && (
+              <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-success px-1 text-[10px] font-bold text-ink">{onlineFriendCount}</span>
+            )}
+          </button>
           <LangMenu />
           <div className="hidden sm:block">
             <IconButton

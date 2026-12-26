@@ -1146,7 +1146,8 @@ export function GameRoom({ code }: { code: string }) {
 }
 
 function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: RoomView; onShare: () => void; soundOn: boolean; onToggleSound: () => void; status: SessionStatus }) {
-  const { tr, toast } = useApp();
+  const { tr, toast, setFriendsDrawerOpen, friends } = useApp();
+  const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const connection =
     status === 'open' ? 'live' : status === 'local' ? 'practice' : status === 'connecting' || status === 'reconnecting' ? 'reconnecting' : 'offline';
   const copyCode = async () => {
@@ -1170,6 +1171,17 @@ function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: R
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFriendsDrawerOpen(true)}
+            aria-label={tr('Friends', 'Amis', 'الأصدقاء')}
+            className="focus-ring relative grid h-10 w-10 place-items-center rounded-xl border border-line bg-ink-2 text-muted transition hover:border-accent/40 hover:text-cream"
+          >
+            <Icon name="users" size={17} />
+            {onlineFriendCount > 0 && (
+              <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-success px-1 text-[10px] font-bold text-ink">{onlineFriendCount}</span>
+            )}
+          </button>
           <IconButton name={soundOn ? 'volume' : 'volumeOff'} label={soundOn ? 'Mute game sounds' : 'Unmute game sounds'} onClick={onToggleSound} />
           <IconButton name="link" label="Copy invite link" onClick={onShare} />
           <div className="hidden sm:block">

@@ -713,6 +713,10 @@ interface AppStore {
   /** Saves the first-visit guest profile and enters the app. */
   completeOnboarding: (input: OnboardingInput) => Promise<string | null>;
   signOut: () => void;
+  friendsDrawerOpen: boolean;
+  setFriendsDrawerOpen: (open: boolean) => void;
+  /** Invite now: current room if in one, otherwise auto-create a room and invite. */
+  inviteFriendNow: (friend: Friend) => void;
   /** Permanently deletes the guest account on this device (server row + local session). */
   deleteGuestAccount: () => Promise<void>;
   lang: UiLanguage;
@@ -764,6 +768,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [socialMissing, setSocialMissing] = useState<string[]>([]);
   const [socialLoading, setSocialLoading] = useState(false);
   const [socialReady, setSocialReady] = useState(false);
+  const [friendsDrawerOpen, setFriendsDrawerOpen] = useState(false);
   const [authScreen, setAuthScreen] = useState(false);
   const [cloudUser, setCloudUser] = useState<{ id: string; email?: string } | null>(null);
   const [authReady, setAuthReady] = useState(!supabase);
@@ -1653,6 +1658,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, [ensureSocialIdentity, toast, toastError]);
 
+  const inviteFriendNow = useCallback((friend: Friend) => {
+    const currentLang = dataRef.current.settings.language;
+    const presence = friend.presence ?? (friend.online ? 'online' : 'offline');
+    if (presence === 'in_room') {
+      toast(tri(currentLang, 'That friend is already in a room.', 'Cet ami est déjà dans un salon.', 'هذا الصديق موجود بالفعل في غرفة.'), 'info');
+      return;
+    }
+    if (activeRoomCode) {
+      sendRoomInvite(friend, activeRoomCode);
+      setFriendsDrawerOpen(false);
+      return;
+    }
+    const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+    const roomName = tri(currentLang, `Game with ${friend.displayName}`, `Partie avec ${friend.displayName}`, `لعبة مع ${friend.displayName}`);
+    setPendingRoom({
+      name: roomName,
+      roundSeconds: 80,
+      language: currentLang,
+      categories: [],
+      isPublic: false,
+      maxPlayers: 20,
+      pointsGoal: 4000,
+      code,
+      intent: 'create',
+    });
+    rememberRoom(code);
+    setFriendsDrawerOpen(false);
+    sendRoomInvite(friend, code, roomName);
+    navigate(`/room/${code}`);
+  }, [activeRoomCode, rememberRoom, sendRoomInvite, toast]);
+
   const dismissInvite = useCallback((id: string) => {
     setRoomInvites((prev) => prev.filter((invite) => invite.id !== id));
     if (!ensureSocialIdentity()) return;
@@ -1916,6 +1952,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     completeOnboarding,
     signOut,
     deleteGuestAccount,
+    friendsDrawerOpen,
+    setFriendsDrawerOpen,
+    inviteFriendNow,
     lang,
     dir,
     t: (key) => translate(lang, key),
@@ -1947,7 +1986,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, deleteGuestAccount, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, deleteGuestAccount, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
