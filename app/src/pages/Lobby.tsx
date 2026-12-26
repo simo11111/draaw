@@ -32,6 +32,12 @@ const LANG_FILTERS = [
 
 const THEME_FILTERS = ['all', 'animals', 'food', 'culture', 'places', 'sports', 'objects', 'nature'];
 
+function categoryLabel(id: string, lang: string): string {
+  const meta = CATEGORY_META[id as keyof typeof CATEGORY_META];
+  if (!meta) return id;
+  return lang === 'fr' ? meta.fr : lang === 'ar' || lang === 'ary' ? meta.ar : meta.en;
+}
+
 function toDemoRoom(room: LiveRoom): DemoRoom {
   return {
     code: room.code,
@@ -49,7 +55,7 @@ function toDemoRoom(room: LiveRoom): DemoRoom {
 }
 
 export function Lobby() {
-  const { profile, friends, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, sendRoomInvite, lang } = useApp();
+  const { profile, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, lang } = useApp();
   const createMode = window.location.hash.includes('create=1') || window.location.hash.includes('?create');
   const [langFilter, setLangFilter] = useState('all');
   const [themeFilter, setThemeFilter] = useState('all');
@@ -220,11 +226,8 @@ export function Lobby() {
       code: clean,
       intent: 'join',
     });
-    rememberRoom(clean);
     go(`/room/${clean}`);
   };
-
-  const onlineFriends = friends.filter((friend) => friend.online);
 
   if (createMode) {
     return <CreateRoom />;
@@ -236,7 +239,7 @@ export function Lobby() {
         kicker={tr('The lobby', 'Le hall', 'الردهة')}
         title={
           <span className="flex flex-wrap items-center gap-3">
-            {tr('Ready to doodle', 'Prêt à gribouiller', 'مستعد للرسم')}, {profile.displayName.split(' ')[0]}?
+            {tr('Ready to doodle,', 'Prêt à gribouiller,', 'مستعد للرسم،')} <bdi>{profile.displayName.split(' ')[0]}</bdi>{lang === 'ar' ? '؟' : '?'}
             <LevelBadge level={profile.level} />
           </span>
         }
@@ -284,7 +287,7 @@ export function Lobby() {
               <div className="mt-3 flex items-center gap-1.5">
                 <input
                   value={code}
-                  onChange={(event) => setCode(event.target.value.toUpperCase().slice(0, 6))}
+                  onChange={(event) => { const raw = event.target.value.toUpperCase(); const marker = '#/ROOM/'; const at = raw.indexOf(marker); const segment = at >= 0 ? raw.slice(at + marker.length) : raw; setCode(segment.replace(/[^A-Z0-9]/g, '').slice(0, 6)); }}
                   onKeyDown={(event) => event.key === 'Enter' && joinCode()}
                   placeholder={tr('Room code', 'Code du salon', 'رمز الغرفة')}
                   className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-ink-2 px-2 font-mono text-xs uppercase tracking-widest text-cream placeholder:font-body placeholder:tracking-normal placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
@@ -323,14 +326,14 @@ export function Lobby() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="me-1 text-[10px] uppercase tracking-wider text-muted">{t('language')}</span>
                 {LANG_FILTERS.map((filter) => (
-                  <Chip key={filter.id} active={langFilter === filter.id} onClick={() => setLangFilter(filter.id)}>{filter.label}</Chip>
+                  <Chip key={filter.id} active={langFilter === filter.id} onClick={() => setLangFilter(filter.id)}>{filter.id === 'all' ? t('all') : filter.label}</Chip>
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="me-1 text-[10px] uppercase tracking-wider text-muted">{tr('Theme', 'Thème', 'الثيم')}</span>
                 {THEME_FILTERS.map((theme) => (
                   <Chip key={theme} active={themeFilter === theme} onClick={() => setThemeFilter(theme)} className="capitalize">
-                    {theme === 'all' ? t('all') : CATEGORY_META[theme as keyof typeof CATEGORY_META]?.en ?? theme}
+                    {theme === 'all' ? t('all') : categoryLabel(theme, lang)}
                   </Chip>
                 ))}
               </div>
@@ -379,41 +382,6 @@ export function Lobby() {
 
         {/* sidebar */}
         <aside className="min-w-0 space-y-4">
-          <Card className="p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold">{tr('Friends online', 'Amis en ligne', 'الأصدقاء المتصلون')}</h2>
-              <span className="inline-flex items-center gap-1 text-[10px] text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" />{onlineFriends.length}</span>
-            </div>
-            <div className="mt-3 space-y-2">
-              {onlineFriends.slice(0, 4).map((friend) => (
-                <div key={friend.id} className="flex items-center gap-2.5">
-                  <div className="relative">
-                    <Avatar seed={friend.avatar} name={friend.displayName} size={32} />
-                    <span className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-success" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-cream">{friend.displayName}</div>
-                    <div className="truncate text-[10px] text-muted">{friend.status}</div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      if (recentRoomCodes.length === 0) {
-                        toast(tr('Open a room first, then invite friends.', 'Ouvrez un salon avant d’inviter.', 'افتح غرفة أولاً ثم ادعُ أصدقاءك.'), 'error');
-                        return;
-                      }
-                      sendRoomInvite(friend, recentRoomCodes[0]);
-                    }}
-                    className="rounded-lg border border-line px-2 py-1 text-[10px] text-muted transition hover:border-accent/50 hover:text-cream"
-                  >
-                    {tr('Invite', 'Inviter', 'دعوة')}
-                  </button>
-                </div>
-              ))}
-              {onlineFriends.length === 0 && <p className="text-xs text-muted">{tr('No friends online right now.', 'Aucun ami en ligne.', 'لا يوجد أصدقاء متصلون الآن.')}</p>}
-            </div>
-            <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => go('/friends')}>{t('friends')} <Icon name="arrowRight" size={13} className="rtl:rotate-180" /></Button>
-          </Card>
-
           <Card className="p-4">
             <h2 className="font-display text-sm font-bold">{tr('Recent rooms', 'Salons récents', 'غرف حديثة')}</h2>
             <div className="mt-2 space-y-1">

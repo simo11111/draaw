@@ -46,6 +46,7 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
   onOpenActions?: () => void;
   compact?: boolean;
 }) {
+  const { tr } = useApp();
   const isDrawer = player.id === drawerId;
   return (
     <button
@@ -53,11 +54,11 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
       onClick={onOpenActions}
       disabled={!onOpenActions}
       className={`group animate-message-in flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start transition enabled:hover:bg-white/[0.06] disabled:cursor-default ${!player.connected ? 'opacity-45' : ''}`}
-      aria-label={onOpenActions ? `Player actions for ${player.name}` : undefined}
+      aria-label={onOpenActions ? tr(`Player actions for ${player.name}`, `Actions pour ${player.name}`, `إجراءات اللاعب ${player.name}`) : undefined}
     >
       <div className="relative shrink-0">
         <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
-        <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? 'online' : 'offline'} />
+        <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? tr('Online', 'En ligne', 'متصل') : tr('Offline', 'Hors ligne', 'غير متصل')} />
         {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white animate-pulse-soft"><Icon name="pencil" size={9} /></span>}
         {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
       </div>
@@ -65,10 +66,10 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
         <div className="flex items-center gap-1">
           <span className="truncate text-xs font-semibold text-cream"><bdi>{player.name}</bdi></span>
           {player.id === hostId && <Icon name="crown" size={11} className="shrink-0 text-gold" />}
-          {player.isBot && <span className="rounded bg-white/5 px-1 text-[8px] uppercase tracking-wider text-muted">bot</span>}
-          {player.id === hostId && <span className="sr-only">host</span>}
+          {player.isBot && <span className="rounded bg-white/5 px-1 text-[8px] uppercase tracking-wider text-muted">{tr('Bot', 'Bot', 'بوت')}</span>}
+          {player.id === hostId && <span className="sr-only">{tr('host', 'hôte', 'المضيف')}</span>}
         </div>
-        {!compact && <div className="text-[10px] text-muted">{isDrawer ? 'drawing now' : guessed ? 'guessed it' : player.connected ? 'ready' : 'disconnected'}</div>}
+        {!compact && <div className="text-[10px] text-muted">{isDrawer ? tr('Drawing now', 'En train de dessiner', 'يرسم الآن') : guessed ? tr('Guessed it', 'A trouvé', 'خمّن الكلمة') : player.connected ? tr('Ready', 'Prêt', 'جاهز') : tr('Disconnected', 'Déconnecté', 'غير متصل')}</div>}
       </div>
       <span key={player.score} className="animate-score-pop font-display text-xs font-bold text-cream">{player.score}</span>
       {onOpenActions && <Icon name="chevronRight" size={12} className="shrink-0 text-muted/50 transition group-hover:text-cream rtl:rotate-180" />}
@@ -255,7 +256,7 @@ function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) 
 // ------------------------------------------------------------------ lobby
 
 function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onOpenPlayer: (player: PlayerView) => void }) {
-  const { profile, toast, friends, sendRoomInvite, go, tr } = useApp();
+  const { profile, toast, friends, sendRoomInvite, go, tr, lang } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seconds, setSeconds] = useState(room.settings.roundSeconds);
   const [goal, setGoal] = useState(room.settings.pointsGoal);
@@ -367,16 +368,16 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
         <Card className="overflow-hidden">
           <div className="relative flex h-36 items-center justify-between overflow-hidden border-b border-line bg-[radial-gradient(130%_130%_at_0%_0%,rgba(163,22,45,0.45),rgba(25,13,18,0.3))] px-6">
             <div className="relative z-10">
-              <div className="text-[10px] uppercase tracking-[0.24em] text-muted">Room code</div>
-              <div className="mt-1 flex items-center gap-2"><span className="font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</span><button type="button" onClick={() => void copyRoomCode()} className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-ink-2 text-muted hover:border-accent/50 hover:text-cream" aria-label="Copy room ID" title="Copy room ID"><Icon name="copy" size={15} /></button></div>
-              <button onClick={share} className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:underline"><Icon name="link" size={11} /> copy invite link</button>
+              <div className="text-[10px] uppercase tracking-[0.24em] text-muted">{tr('Room code', 'Code du salon', 'رمز الغرفة')}</div>
+              <div className="mt-1 flex items-center gap-2"><span className="font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</span><button type="button" onClick={() => void copyRoomCode()} className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-ink-2 text-muted hover:border-accent/50 hover:text-cream" aria-label={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')} title={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')}><Icon name="copy" size={15} /></button></div>
+              <button onClick={share} className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:underline"><Icon name="link" size={11} /> {tr('Copy invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة')}</button>
             </div>
             <RoomDoodle variant={room.code.charCodeAt(0) % 4} className="relative z-10 h-24 w-28 opacity-90" />
             <div className="absolute -end-10 -top-10 h-40 w-40 rounded-full bg-accent/15 blur-2xl" />
           </div>
           <div className="p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">In the room</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('In the room', 'Dans le salon', 'في الغرفة')}</h2>
               <span className="text-[10px] text-muted">{room.players.length}/{room.settings.maxPlayers}</span>
             </div>
             <div className="space-y-1">
@@ -385,7 +386,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
               ))}
             </div>
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5 text-[11px] text-muted">
-              <Icon name="users" size={13} /> Invite friends with the code or link - they appear here instantly.
+              <Icon name="users" size={13} /> {tr('Invite friends with the code or link - they appear here instantly.', 'Invitez des amis avec le code ou le lien - ils apparaîtront ici instantanément.', 'ادعُ أصدقاءك بالرمز أو الرابط — سيظهرون هنا فوراً.')}
             </div>
           </div>
         </Card>
@@ -512,7 +513,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
             <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{tr('Word categories', 'Catégories de mots', 'فئات الكلمات')}</div>
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(CATEGORY_META) as WordCategory[]).filter((c) => c !== 'custom').map((category) => (
-                <Chip key={category} active={categories.includes(category)} onClick={() => toggleCategory(category)}>{CATEGORY_META[category].icon} {CATEGORY_META[category].en}</Chip>
+                <Chip key={category} active={categories.includes(category)} onClick={() => toggleCategory(category)}>{CATEGORY_META[category].icon} {lang === 'fr' ? CATEGORY_META[category].fr : lang === 'ar' ? CATEGORY_META[category].ar : CATEGORY_META[category].en}</Chip>
               ))}
             </div>
           </div>
@@ -663,7 +664,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
 // ------------------------------------------------------------------ page
 
 export function GameRoom({ code }: { code: string }) {
-  const { toast, go, settings, updateSettings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend, profile, cloudUser, tr } = useApp();
+  const { toast, go, settings, updateSettings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend, profile, cloudUser, tr, rememberRoom } = useApp();
   const session = useRoomSession(code);
   const { room } = session;
   const [tool, setTool] = useState<DrawTool>('pen');
@@ -678,6 +679,12 @@ export function GameRoom({ code }: { code: string }) {
   const [reportBusy, setReportBusy] = useState(false);
 
   const isDrawer = room?.drawerId === session.myId;
+
+  // Only remember rooms the server actually confirmed (welcome received),
+  // so mistyped codes never pollute the recent-rooms list.
+  useEffect(() => {
+    if (room) rememberRoom(code);
+  }, [room?.code, code, rememberRoom]);
 
   // A new turn always begins with the default pen and colour: a drawer must
   // never inherit the previous drawer's last tool.
