@@ -464,14 +464,21 @@ export class RoomEngine {
     const answer = normalizeAnswer(this.word);
     const attempt = normalizeAnswer(clean);
     if (attempt === answer) {
-      // Order-based scoring: first correct guesser gets 300, then 280,
-      // stepping down by 20 down to a floor of 20 for everyone after.
+      // Order-based scoring: 1st 300, 2nd 200, 3rd 150, 4th 100, 5th+ 50.
       this.guessOrder++;
-      const points = Math.max(20, 300 - (this.guessOrder - 1) * 20);
+      const rewardTable = [300, 200, 150, 100];
+      const points = rewardTable[this.guessOrder - 1] ?? 50;
       player.guessed = true;
       player.score += points;
       player.roundPoints += points;
       player.correctGuesses += 1;
+      // Drawer earns +15 for each correct guesser.
+      const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
+      if (drawer) {
+        drawer.score += 15;
+        drawer.roundPoints += 15;
+        drawer.drawerPoints += 15;
+      }
       const message = this.pushMessage({
         kind: 'correct',
         playerId,
@@ -538,15 +545,14 @@ export class RoomEngine {
       .filter((p) => p.guessed && p.roundPoints > 0)
       .sort((a, b) => b.roundPoints - a.roundPoints)
       .map((p, index) => ({ playerId: p.id, name: p.name, points: p.roundPoints, order: index + 1 }));
-    // A skipped turn earns the drawer nothing; otherwise the drawer is paid
-    // for every successful guess plus a small bonus for a fully solved round.
-    // The drawer earns one point per player who recognized the drawing -
-    // a small reward, not the old per-guess bonus.
-    const drawerPoints = guesses.length;
-    if (drawer) {
-      drawer.score += drawerPoints;
-      drawer.roundPoints = drawerPoints;
-      drawer.drawerPoints += drawerPoints;
+    // Drawer earned +15 per correct guess during the round.
+    // Bonus: +30 if everyone guessed before time ran out.
+    let drawerPoints = drawer?.roundPoints ?? 0;
+    if (drawer && reason === 'all-guessed' && guesses.length > 0) {
+      drawer.score += 30;
+      drawer.roundPoints += 30;
+      drawer.drawerPoints += 30;
+      drawerPoints = drawer.roundPoints;
     }
     // Nobody found the word: keep it secret in the recap and in the chat.
     const reveal = guesses.length > 0;

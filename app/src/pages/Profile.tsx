@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { levelProgress, rankForLevel, useApp, type PlayerProfile } from '../store';
 import { PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input } from '../components/ui';
+import { AvatarBuilder, normalizeAvatarConfig } from '../components/AvatarBuilder';
+import { uploadAvatar } from '../lib/supabase';
 import { ACHIEVEMENTS, LADDER } from '../data/demo';
 import { flagEmoji, prettyDate } from '../lib/format';
 import { countryOptions, normalizeCountryCode } from '../lib/countries';
@@ -10,9 +12,7 @@ import type { WordCategory } from '../game/types';
 import { isSupabaseConfigured } from '../config';
 import { fetchProfileByUsername, type CloudProfile } from '../lib/supabase';
 
-import { AVATAR_BACKGROUNDS, AVATAR_SEEDS } from '../lib/avatar';
 import { useRoute } from '../router';
-const AVATARS = AVATAR_SEEDS;
 const FRAMES: PlayerProfile['avatarFrame'][] = ['none', 'bronze', 'silver', 'gold', 'crimson'];
 
 function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfile {
@@ -49,6 +49,7 @@ export function Profile({ username }: { username?: string }) {
   const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, lang, sendFriendRequest } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState(profile);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [cloud, setCloud] = useState<CloudProfile | null>(null);
   const [cloudState, setCloudState] = useState<'idle' | 'loading' | 'found' | 'missing'>('idle');
   const route = useRoute();
@@ -221,7 +222,7 @@ export function Profile({ username }: { username?: string }) {
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
             <div className="flex items-end gap-4">
               <div className="rounded-full bg-card p-1">
-                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} name={subject.displayName} size={92} frame={subject.avatarFrame} />
+                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} />
               </div>
               <div className="pb-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -359,7 +360,7 @@ export function Profile({ username }: { username?: string }) {
                 {friends.slice(0, 5).map((friend) => (
                   <div key={friend.id} className="flex items-center gap-2.5">
                     <div className="relative">
-                      <Avatar seed={friend.avatar} imageUrl={(friend as any).avatarUrl} size={28} />
+                      <Avatar seed={friend.avatar} imageUrl={(friend as any).avatarUrl} config={(friend as any).avatarConfig} size={28} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -387,17 +388,17 @@ export function Profile({ username }: { username?: string }) {
       <Modal
         open={editOpen}
         onClose={closeEdit}
-        title="Edit your profile"
+        title={tr('Edit your profile', 'Modifier votre profil', 'تعديل ملفك')}
         size="lg"
-        footer={<><Button variant="ghost" onClick={closeEdit}>Cancel</Button><Button icon="check" onClick={() => void saveProfile()}>Save profile</Button></>}
+        footer={<><Button variant="ghost" onClick={closeEdit}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button><Button icon="check" onClick={() => void saveProfile()}>{tr('Save profile', 'Enregistrer', 'حفظ الملف')}</Button></>}
       >
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Display name" value={draft.displayName} maxLength={28} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
-            <Input label="Username" value={draft.username} maxLength={16} onChange={(e) => setDraft({ ...draft, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })} hint="3-16 characters: lowercase letters, numbers and underscore. Must be unique." />
+            <Input label={tr('Display name', 'Nom affiché', 'الاسم الظاهر')} value={draft.displayName} maxLength={28} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
+            <Input label={tr('Username', "Nom d'utilisateur", 'اسم المستخدم')} value={draft.username} maxLength={16} onChange={(e) => setDraft({ ...draft, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })} hint={tr('3-16 characters: lowercase letters, numbers and underscore. Must be unique.', '3 à 16 caractères : minuscules, chiffres et _.', 'من 3 إلى 16: أحرف صغيرة وأرقام و _.')} />
           </div>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Bio</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Bio', 'Bio', 'النبذة')}</span>
             <textarea
               value={draft.bio}
               onChange={(e) => setDraft({ ...draft, bio: e.target.value.slice(0, 180) })}
@@ -407,47 +408,79 @@ export function Profile({ username }: { username?: string }) {
             <span className="mt-1 block text-end text-[10px] text-muted">{draft.bio.length}/180</span>
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Country" value={draft.country} onChange={(e) => setDraft({ ...draft, country: e.target.value })}>
-              <option value="">Not set</option>
+            <Select label={tr('Country', 'Pays', 'البلد')} value={draft.country} onChange={(e) => setDraft({ ...draft, country: e.target.value })}>
+              <option value="">{tr('Not set', 'Non défini', 'غير محدد')}</option>
               {countryOptions(lang).map(({ code, name }) => <option key={code} value={code}>{flagEmoji(code)} {name}</option>)}
             </Select>
             <div>
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Privacy</span>
-              <Segmented value={draft.privacy} onChange={(privacy) => setDraft({ ...draft, privacy })} options={[{ value: 'public', label: 'Public' }, { value: 'friends', label: 'Friends' }, { value: 'private', label: 'Private' }]} />
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Privacy', 'Confidentialité', 'الخصوصية')}</span>
+              <Segmented value={draft.privacy} onChange={(privacy) => setDraft({ ...draft, privacy })} options={[{ value: 'public', label: tr('Public', 'Public', 'عام') }, { value: 'friends', label: tr('Friends', 'Amis', 'الأصدقاء') }, { value: 'private', label: tr('Private', 'Privé', 'خاص') }]} />
             </div>
           </div>
           <div>
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Avatar</span>
-            <div className="flex flex-wrap gap-2">
-              {AVATARS.map((seed) => (
-                <button key={seed} onClick={() => setDraft({ ...draft, avatar: seed })} className={`rounded-full p-0.5 transition ${draft.avatar === seed ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-line'}`} aria-label={`Avatar ${seed}`}>
-                  <Avatar seed={seed} size={44} />
-                </button>
-              ))}
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Profile photo', 'Photo de profil', 'صورة الملف')}</span>
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line/60 bg-ink-2/40 p-3">
+              <Avatar seed={draft.avatar} imageUrl={draft.avatarUrl} bg={draft.avatarColor} config={draft.avatarConfig} name={draft.displayName} size={64} frame={draft.avatarFrame} />
+              <div className="flex flex-wrap gap-2">
+                <label className={`cursor-pointer rounded-lg border border-line bg-ink-2 px-3 py-2 text-[11px] text-cream transition hover:border-accent/50 ${photoBusy ? 'opacity-60 pointer-events-none' : ''}`}>
+                  {photoBusy ? tr('Uploading…', 'Envoi…', 'جارٍ الرفع…') : tr('Upload photo', 'Téléverser une photo', 'رفع صورة')}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={photoBusy} onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setPhotoBusy(true);
+                    try {
+                      const bmp = await createImageBitmap(file);
+                      const scale = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+                      const canvas = document.createElement('canvas');
+                      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+                      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+                      const ctx = canvas.getContext('2d');
+                      if (!ctx) throw new Error('no ctx');
+                      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+                      const blob: Blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/jpeg', 0.86));
+                      const resized = new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
+                      const result = await uploadAvatar(resized);
+                      if (result.error || !result.url) {
+                        toast(result.error ?? tr('Upload failed.', 'Échec de l’envoi.', 'فشل الرفع.'), 'error');
+                      } else {
+                        setDraft((d) => ({ ...d, avatarUrl: result.url ?? undefined }));
+                        toast(tr('Photo updated. Save profile to keep it.', 'Photo mise à jour. Enregistrez le profil.', 'تم تحديث الصورة. احفظ الملف للاحتفاظ بها.'), 'success');
+                      }
+                    } catch {
+                      toast(tr('Could not process this image.', 'Impossible de traiter cette image.', 'تعذر معالجة هذه الصورة.'), 'error');
+                    } finally {
+                      setPhotoBusy(false);
+                      e.target.value = '';
+                    }
+                  }} />
+                </label>
+                {draft.avatarUrl && (
+                  <Button type="button" size="sm" variant="ghost" onClick={() => { setDraft((d) => ({ ...d, avatarUrl: undefined })); toast(tr('Photo removed. Save profile to apply.', 'Photo supprimée. Enregistrez pour appliquer.', 'تمت إزالة الصورة. احفظ للتطبيق.'), 'info'); }}>
+                    {tr('Remove photo', 'Supprimer la photo', 'إزالة الصورة')}
+                  </Button>
+                )}
+              </div>
+            </div>
+            <p className="mt-1.5 text-[10px] text-muted">{tr('A real photo is shown first. Without a photo, your character avatar is used.', 'Une vraie photo est affichée en premier. Sans photo, votre personnage est utilisé.', 'تُعرض الصورة الحقيقية أولاً. بدون صورة يتم استخدام شخصيتك.')}</p>
+          </div>
+
+          <div>
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Character avatar', 'Personnage', 'الشخصية')}</span>
+            <div className="rounded-xl border border-line/60 bg-ink-2/40 p-4">
+              <AvatarBuilder
+                value={normalizeAvatarConfig(draft.avatarConfig ?? { color: draft.avatarColor ?? '#7A1020', eyes: 'happy', mouth: 'smile', accessory: 'none' })}
+                onChange={(avatarConfig) => setDraft((d) => ({ ...d, avatarConfig, avatarColor: avatarConfig.color, avatar: avatarConfig.eyes }))}
+                labels={{ color: tr('Color', 'Couleur', 'اللون'), eyes: tr('Eyes', 'Yeux', 'العيون'), mouth: tr('Mouth', 'Bouche', 'الفم'), accessory: tr('Accessory', 'Accessoire', 'إكسسوار'), random: tr('Randomize', 'Aléatoire', 'عشوائي') }}
+              />
             </div>
           </div>
+
           <div>
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Background color</span>
-            <div className="flex flex-wrap gap-2">
-              {AVATAR_BACKGROUNDS.map((bg) => (
-                <button
-                  key={bg.id}
-                  type="button"
-                  onClick={() => setDraft({ ...draft, avatarColor: bg.id })}
-                  className={`h-9 w-9 rounded-full border-2 transition ${(draft.avatarColor ?? 'auto') === bg.id ? 'border-accent scale-110' : 'border-line/60 hover:border-accent/40'}`}
-                  style={{ background: `linear-gradient(135deg, ${bg.from}, ${bg.to})` }}
-                  aria-label={`Background ${bg.label}`}
-                  title={bg.label}
-                />
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Avatar frame</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Avatar frame', "Cadre d'avatar", 'إطار الصورة')}</span>
             <div className="flex flex-wrap gap-3">
               {FRAMES.map((frame) => (
                 <button key={frame} onClick={() => setDraft({ ...draft, avatarFrame: frame })} className={`rounded-full p-0.5 transition ${draft.avatarFrame === frame ? 'ring-2 ring-accent' : ''}`} aria-label={`Frame ${frame}`}>
-                  <Avatar seed={draft.avatar} imageUrl={draft.avatarUrl} bg={draft.avatarColor} size={40} frame={frame} />
+                  <Avatar seed={draft.avatar} imageUrl={draft.avatarUrl} bg={draft.avatarColor} config={draft.avatarConfig} size={40} frame={frame} />
                 </button>
               ))}
             </div>

@@ -196,7 +196,7 @@ export function Landing() {
               {ladder.slice(0, 3).map((player, index) => (
                 <div key={player.id} className="flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.025]">
                   <span className={`w-5 text-center font-display text-sm font-bold ${index === 0 ? 'text-gold' : index === 1 ? 'text-[#c7c9d1]' : index === 2 ? 'text-[#b87b52]' : 'text-muted'}`}>{index + 1}</span>
-                  <Avatar seed={player.avatar} name={player.displayName} size={34} frame={index === 0 ? 'gold' : 'none'} />
+                  <Avatar seed={player.avatar} config={(player as any).avatarConfig} name={player.displayName} size={34} frame={index === 0 ? 'gold' : 'none'} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-semibold text-cream">{player.displayName}</span>

@@ -143,7 +143,8 @@ describe('multiplayer room over WebSockets', () => {
     if (roundEnd.t !== 'roundEnd') throw new Error('expected round end');
     expect(roundEnd.result.word).toBe(word);
     expect(roundEnd.result.guesses.length).toBe(1);
-    expect(roundEnd.result.drawerPoints).toBe(1);
+    // Drawer: +15 per correct guesser +30 all-guessed bonus (1 guesser) = 45.
+    expect(roundEnd.result.drawerPoints).toBe(45);
 
     a.close();
     b.close();

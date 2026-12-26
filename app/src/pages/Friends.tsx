@@ -17,7 +17,6 @@ export function Friends() {
     roomInvites,
     blocked,
     socialError,
-    socialMissing,
     socialLoading,
     socialReady,
     refreshSocial,
@@ -287,7 +286,7 @@ export function Friends() {
           <div className="divide-y divide-line/40">
             {roomInvites.map((roomInvite) => (
               <div key={roomInvite.id} className="animate-message-in flex flex-wrap items-center gap-3 px-4 py-3">
-                <Avatar seed={roomInvite.senderAvatar} bg={roomInvite.senderAvatarColor} name={roomInvite.senderName} size={36} />
+                <Avatar seed={roomInvite.senderAvatar} bg={roomInvite.senderAvatarColor} config={(roomInvite as any).senderAvatarConfig} name={roomInvite.senderName} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-cream">
                     {roomInvite.senderName} {tr('invited you', 'vous a invité', 'دعاك')}
@@ -487,7 +486,7 @@ export function Friends() {
             <div className="divide-y divide-line/40">
               {incoming.map((request) => (
                 <div key={request.id} className="animate-message-in flex items-center gap-2.5 p-3">
-                  <Avatar seed={request.avatar} bg={request.avatarColor} name={request.displayName} size={36} />
+                  <Avatar seed={request.avatar} bg={request.avatarColor} config={(request as any).avatarConfig} name={request.displayName} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-xs font-semibold">{request.displayName}</span>
@@ -529,7 +528,7 @@ export function Friends() {
             <div className="divide-y divide-line/40">
               {outgoing.map((request) => (
                 <div key={request.id} className="flex items-center gap-2.5 p-3">
-                  <Avatar seed={request.avatar} bg={request.avatarColor} name={request.displayName} size={36} />
+                  <Avatar seed={request.avatar} bg={request.avatarColor} config={(request as any).avatarConfig} name={request.displayName} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-semibold">{request.displayName}</div>
                     <div className="truncate text-[10px] text-muted">@{request.username} · {tr('waiting', 'en attente', 'قيد الانتظار')} · {request.sentAt}</div>

@@ -243,7 +243,7 @@ export function CreateRoom() {
           <Card className="p-4">
             <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="users" size={14} /> {tr('Who’s coming?', 'Qui vient ?', 'من سيأتي؟')}</h3>
             <div className="mt-3 flex items-center gap-2.5">
-              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} size={32} frame={profile.avatarFrame} />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={32} frame={profile.avatarFrame} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-semibold">{profile.displayName} <Badge tone="gold" className="ms-1">{t('host')}</Badge></div>
                 <div className="text-[10px] text-muted">@{profile.username}</div>

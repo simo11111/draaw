@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { RANK_TIERS, rankForLevel, type RankTier } from '../store';
 import { avatarPalette, avatarSeedOrHash, resolveAvatarImage } from '../lib/avatar';
+import { AvatarFace } from './AvatarFace';
+import type { AvatarConfig } from '../store';
 
 // ------------------------------------------------------------------ icons
 
@@ -177,7 +179,7 @@ function Mascot({ variant }: { variant: string }) {
   }
 }
 
-export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', className = '' }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; className?: string }) {
+export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', config, className = '' }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; config?: AvatarConfig | null; className?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const image = resolveAvatarImage(seed, imageUrl);
   const palette = avatarPalette(seed, bg);
@@ -197,7 +199,11 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', cl
       aria-label={name}
       title={name}
     >
-      {image ? <img src={image} alt={name ?? "Player avatar"} className="h-full w-full object-cover" /> : (
+      {image ? (
+        <img src={image} alt={name ?? "Player avatar"} className="h-full w-full object-cover" />
+      ) : config ? (
+        <AvatarFace config={config} size={size} name={name} />
+      ) : (
       <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
         <defs>
           <linearGradient id={`av-${uid}`} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
@@ -521,17 +527,17 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : 'Dialog'}
-        className={`card-surface animate-pop my-8 w-full ${widths[size]} overflow-hidden`}
+        className={`card-surface animate-pop my-4 flex w-full ${widths[size]} max-h-[calc(100dvh-2rem)] flex-col overflow-hidden`}
         onClick={(event) => event.stopPropagation()}
       >
         {title && (
-          <div className="flex items-center justify-between gap-4 border-b border-line/70 px-5 py-4">
+          <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line/70 px-5 py-4">
             <h3 className="font-display text-base font-bold">{title}</h3>
             <IconButton name="x" label="Close" onClick={onClose} />
           </div>
         )}
-        <div className="p-5">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line/70 px-5 py-4">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+        {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line/70 bg-card/95 px-5 py-4 backdrop-blur">{footer}</div>}
       </div>
     </div>
   );

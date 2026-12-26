@@ -130,7 +130,7 @@ describe('authoritative game flow', () => {
     expect(engine.players.get(guesser)?.guessed).toBe(true);
   });
 
-  it('scores correct guesses by order: 300, 280, 260 ... down to 20 from the eleventh on', () => {
+  it('scores correct guesses by order: 300, 200, 150, 100, then 50', () => {
     const engine = new RoomEngine('ORDER1', { ...DEFAULT_SETTINGS, roundSeconds: 60, language: 'en', categories: ['animals'] }, () => 0.42);
     engine.addPlayer('p1', 'P1', 'fox', { isHost: true });
     for (let index = 2; index <= 13; index++) engine.addPlayer(`p${index}`, `P${index}`, 'owl');
@@ -145,7 +145,7 @@ describe('authoritative game flow', () => {
       engine.guess(id, word, now + 1000);
       scored.push(engine.players.get(id)?.roundPoints ?? 0);
     }
-    expect(scored).toEqual([300, 280, 260, 240, 220, 200, 180, 160, 140, 120, 100, 80]);
+    expect(scored).toEqual([300, 200, 150, 100, 50, 50, 50, 50, 50, 50, 50, 50]);
   });
 
   it('skips a drawer who does not choose a word in time, silently', () => {
@@ -222,8 +222,8 @@ describe('authoritative game flow', () => {
     for (const guesser of guessers) engine.guess(guesser, word);
     expect(engine.phase).toBe('roundEnd');
     expect(engine.lastRound?.guesses.length).toBe(2);
-    // The drawer earns one point per player who guessed right.
-    expect(engine.players.get(drawer)?.score).toBe(2);
+    // Drawer earns +15 per correct guesser and +30 when everyone guessed.
+    expect(engine.players.get(drawer)?.score).toBe(60);
 
     const next = engine.tick(Date.now() + 6500);
     expect(next.length).toBeGreaterThan(0);

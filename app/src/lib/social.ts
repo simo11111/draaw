@@ -16,12 +16,21 @@ export const PRESENCE_STALE_MS = 55_000;
 
 export type SocialPresence = 'online' | 'in_room' | 'offline';
 
+export interface AvatarConfig {
+  color: string;
+  eyes: string;
+  mouth: string;
+  accessory: string;
+}
+
 export interface SocialProfile {
   id: string;
   username: string;
   displayName: string;
   avatar: string;
   avatarColor?: string | null;
+  avatarConfig?: AvatarConfig | null;
+  avatarUrl?: string | null;
   level: number;
   country?: string | null;
 }
@@ -105,6 +114,15 @@ export function ensureGuestToken(): string {
     /* storage unavailable: token lives for this page only */
   }
   return token;
+}
+
+/** Deletes the guest credential so the next guest session gets a fresh identity. */
+export function clearGuestToken(): void {
+  try {
+    localStorage.removeItem(GUEST_TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 // ---------------------------------------------------------------- presence helpers
@@ -209,6 +227,8 @@ export interface GuestProfilePatch {
   displayName?: string;
   avatar?: string;
   avatarColor?: string | null;
+  avatarConfig?: AvatarConfig | null;
+  avatarUrl?: string | null;
   avatarFrame?: string;
   bio?: string;
   country?: string | null;

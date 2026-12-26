@@ -46,7 +46,7 @@ function AccountConnection() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { profile, cloudUser, updateProfile, changeUsername, toast, signOut } = useApp();
+  const { profile, cloudUser, isGuest, updateProfile, changeUsername, toast, signOut, tr } = useApp();
   const [username, setUsername] = useState(profile.username);
   const [newUsername, setNewUsername] = useState(profile.username);
   const [usernameBusy, setUsernameBusy] = useState(false);
@@ -54,9 +54,22 @@ function AccountConnection() {
 
   if (!supabase) {
     return (
-      <div className="rounded-xl border border-line/70 bg-ink-2/50 p-3.5 text-[11px] leading-relaxed text-muted">
-        <div className="flex items-center gap-1.5 font-semibold text-cream"><Icon name="user" size={13} className="text-accent" /> Guest profile</div>
-        <p className="mt-1">You are playing as <span className="text-cream">{profile.displayName}</span>. Create an account to keep your profile and progress across devices.</p>
+      <div className="space-y-3">
+        <div className="rounded-xl border border-line/70 bg-ink-2/50 p-3.5 text-[11px] leading-relaxed text-muted">
+          <div className="flex items-center gap-1.5 font-semibold text-cream"><Icon name="user" size={13} className="text-accent" /> {tr('Guest profile', 'Profil invité', 'ملف ضيف')}</div>
+          <p className="mt-1">{tr('You are playing as', 'Vous jouez en tant que', 'أنت تلعب باسم')} <span className="text-cream">{profile.displayName}</span>.</p>
+        </div>
+        {isGuest && (
+          <div className="rounded-xl border border-danger/30 bg-danger/5 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold text-cream">{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</div>
+                <p className="mt-0.5 text-[10px] text-muted">{tr('Leave this guest session and return to the welcome screen.', 'Quitter cette session invité et revenir à l’accueil.', 'اترك جلسة الضيف وارجع إلى شاشة الترحيب.')}</p>
+              </div>
+              <Button type="button" size="sm" variant="danger" icon="logout" onClick={signOut}>{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</Button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -119,17 +132,17 @@ function AccountConnection() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5">
           <div className="flex items-center gap-2 text-[11px]">
             <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            <span className="text-success">Signed in</span>
+            <span className="text-success">{tr('Signed in', 'Connecté', 'تم تسجيل الدخول')}</span>
             <span className="text-muted">{cloudUser.email ?? cloudUser.id}</span>
           </div>
-          <Button type="button" size="sm" variant="ghost" icon="logout" onClick={signOut}>Sign out</Button>
+          <Button type="button" size="sm" variant="ghost" icon="logout" onClick={signOut}>{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</Button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-[11px] font-semibold text-muted">Avatar image</label>
             <div className="flex items-center gap-3">
-              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} name={profile.displayName} size={48} frame={profile.avatarFrame} />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={48} frame={profile.avatarFrame} />
               <label className="cursor-pointer rounded-lg border border-line bg-ink-2 px-3 py-2 text-[11px] text-cream transition hover:border-accent/50">
                 {busy ? 'Uploading…' : 'Choose image'}
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} disabled={busy} />
@@ -196,6 +209,17 @@ function AccountConnection() {
         </Button>
       </div>
       {message && <p className="text-[11px] text-muted">{message}</p>}
+      {isGuest && (
+        <div className="mt-4 rounded-xl border border-danger/30 bg-danger/5 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-semibold text-cream">{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</div>
+              <p className="mt-0.5 text-[10px] text-muted">{tr('Leave this guest session and return to the welcome screen.', 'Quitter cette session invité et revenir à l’accueil.', 'اترك جلسة الضيف وارجع إلى شاشة الترحيب.')}</p>
+            </div>
+            <Button type="button" size="sm" variant="danger" icon="logout" onClick={signOut}>{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</Button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }
@@ -233,7 +257,7 @@ export function Settings() {
         <div className="min-w-0 space-y-4">
           <SectionCard id="account" title={tr('Account', 'Compte', 'الحساب')} subtitle="Your identity on MIMO DRAW" icon="user">
             <div className="flex flex-wrap items-center gap-4">
-              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} name={profile.displayName} size={64} frame={profile.avatarFrame} />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={64} frame={profile.avatarFrame} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-lg font-bold">{profile.displayName}</span>
@@ -281,7 +305,7 @@ export function Settings() {
                     aria-label={`Avatar ${seed}`}
                     title={seed}
                   >
-                    <Avatar seed={seed} imageUrl={profile.avatarUrl} bg={profile.avatarColor} size={40} />
+                    <Avatar seed={seed} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={40} />
                   </button>
                 ))}
               </div>

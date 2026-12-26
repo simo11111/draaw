@@ -33,6 +33,7 @@ export interface CloudProfile {
   avatar_url: string | null;
   avatar_seed: string;
   avatar_color?: string | null;
+  avatar_config?: { color: string; eyes: string; mouth: string; accessory: string } | null;
   avatar_frame: string;
   country: string | null;
   bio: string | null;
@@ -56,7 +57,7 @@ export interface CloudProfile {
 
 /** Only columns the database lets a player edit. */
 export type CloudProfilePatch = Partial<
-  Pick<CloudProfile, 'username' | 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_color' | 'avatar_frame' | 'country' | 'bio' | 'privacy'>
+  Pick<CloudProfile, 'username' | 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_color' | 'avatar_config' | 'avatar_frame' | 'country' | 'bio' | 'privacy'>
 >;
 
 export async function fetchCloudProfile(userId: string): Promise<CloudProfile | null> {
@@ -93,6 +94,7 @@ export async function saveCloudProfile(patch: CloudProfilePatch): Promise<{ erro
     'avatar_url',
     'avatar_seed',
     'avatar_color',
+    'avatar_config',
     'avatar_frame',
     'country',
     'bio',
@@ -109,6 +111,12 @@ export async function saveCloudProfile(patch: CloudProfilePatch): Promise<{ erro
   }
   if (error?.code === '42501' && clean.username !== undefined) {
     return { error: 'Changing your username needs the database update. Ask the owner to apply migration 0006.' };
+  }
+  // If the avatar_config column isn't there yet (migration 0010 pending), retry without it.
+  if (error && clean.avatar_config !== undefined && /avatar_config|schema cache|column/i.test(error.message ?? '')) {
+    const { avatar_config: _ignored, ...fallback } = clean as Record<string, unknown>;
+    const retry = await supabase.from('profiles').update(fallback).eq('id', userData.user.id);
+    return { error: retry.error?.message ?? null };
   }
   return { error: error?.message ?? null };
 }

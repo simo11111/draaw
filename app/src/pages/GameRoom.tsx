@@ -56,7 +56,7 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
       aria-label={onOpenActions ? `Player actions for ${player.name}` : undefined}
     >
       <div className="relative shrink-0">
-        <Avatar seed={player.avatar} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
+        <Avatar seed={player.avatar} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
         <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? 'online' : 'offline'} />
         {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white animate-pulse-soft"><Icon name="pencil" size={9} /></span>}
         {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
@@ -108,7 +108,7 @@ function MessageLine({ message, players }: { message: ChatMessage; players: Play
   return (
     <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
       {playerAvatar && (
-        <Avatar seed={playerAvatar} name={message.name ?? 'Player'} size={18} className="shrink-0" />
+        <Avatar seed={playerAvatar} config={(message as any).avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" />
       )}
       <bdi className="shrink-0 font-semibold" style={{ color: nameColor }}>{message.name}</bdi>
       <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
@@ -512,7 +512,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       </Modal>
 
       <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-muted">
-        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} size={14} /> you are {profile.displayName} · {room.hostId === session.myId ? 'host' : 'guest'}
+        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={14} /> you are {profile.displayName} · {room.hostId === session.myId ? 'host' : 'guest'}
       </div>
     </div>
   );
@@ -595,7 +595,7 @@ function Podium({ room }: { room: RoomView }) {
         return (
           <div key={player.id} className="flex w-24 flex-col items-center sm:w-28">
             <div className="relative mb-1">
-              <Avatar seed={player.avatar} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
+              <Avatar seed={player.avatar} config={(player as any).avatarConfig} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
               <span className="absolute -bottom-1 start-1/2 -translate-x-1/2 rounded-full border border-ink px-1.5 py-0.5 text-[9px] font-bold" style={{ background: medal.color, color: '#1a0d12' }}>{place}</span>
             </div>
             <div className="max-w-full truncate text-xs font-semibold text-cream">{player.name}</div>
@@ -631,7 +631,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
           {room.ranking.map((player, index) => (
             <div key={player.id} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${player.id === session.myId ? 'bg-accent/8' : ''}`}>
               <span className={`w-5 text-center font-display text-xs font-bold ${index === 0 ? 'text-gold' : 'text-muted'}`}>{index + 1}</span>
-              <Avatar seed={player.avatar} size={26} />
+              <Avatar seed={player.avatar} config={(player as any).avatarConfig} size={26} />
               <span className="min-w-0 flex-1 truncate text-xs font-medium text-cream">{player.name} {player.id === session.myId && <span className="text-accent">(you)</span>} {player.isBot && <span className="text-[9px] text-muted">bot</span>}</span>
               <span className="font-display text-xs font-bold">{player.score}</span>
             </div>
@@ -825,7 +825,7 @@ export function GameRoom({ code }: { code: string }) {
       {actionTarget && (
         <div className="space-y-2">
           <div className="flex items-center gap-3 rounded-xl border border-line bg-ink-2/50 p-3">
-            <Avatar seed={actionTarget.avatar} name={actionTarget.name} size={44} />
+            <Avatar seed={actionTarget.avatar} config={(actionTarget as any).avatarConfig} name={actionTarget.name} size={44} />
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-cream">{actionTarget.name}</div>
               <div className="text-[10px] text-muted">

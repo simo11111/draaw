@@ -60,7 +60,7 @@ function LangMenu() {
 }
 
 function ProfileMenu() {
-  const { profile, go, settings, updateSettings, t, cloudUser, signOut, tr } = useApp();
+  const { profile, go, settings, updateSettings, t, cloudUser, isGuest, signOut, tr } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -78,7 +78,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Profile menu"
       >
-        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} name={profile.displayName} size={30} frame={profile.avatarFrame === 'none' ? 'none' : profile.avatarFrame} />
+        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={30} frame={profile.avatarFrame === 'none' ? 'none' : profile.avatarFrame} />
         <span className="hidden max-w-24 truncate text-xs font-semibold text-cream sm:block">{profile.displayName}</span>
         <Icon name="chevronDown" size={12} className="text-muted" />
       </button>
@@ -120,12 +120,12 @@ function ProfileMenu() {
           <button
             onClick={() => {
               setOpen(false);
-              if (cloudUser) signOut();
+              if (cloudUser || isGuest) signOut();
               else go('/settings');
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"
           >
-            <Icon name={cloudUser ? 'logout' : 'user'} size={15} className="text-muted" /> {cloudUser ? 'Sign out' : 'Sign in or create account'}
+            <Icon name={cloudUser || isGuest ? 'logout' : 'user'} size={15} className="text-muted" /> {cloudUser || isGuest ? tr('Log out', 'Se déconnecter', 'تسجيل الخروج') : tr('Sign in or create account', 'Se connecter ou créer un compte', 'تسجيل الدخول أو إنشاء حساب')}
           </button>
         </div>
       )}

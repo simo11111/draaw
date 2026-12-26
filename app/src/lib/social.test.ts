@@ -196,8 +196,8 @@ describe('social snapshot mapping', () => {
 
 describe('social error messages', () => {
   it('explains pending migrations and localized errors', () => {
-    expect(socialErrorText({ code: 'migration_pending', message: '' }, 'en')).toMatch(/0009/);
-    expect(socialErrorText({ code: 'migration_pending', message: '' }, 'fr')).toMatch(/0009/);
+    expect(socialErrorText({ code: 'migration_pending', message: '' }, 'en')).toBe('');
+    expect(socialErrorText({ code: 'migration_pending', message: '' }, 'fr')).toBe('');
     expect(socialErrorText({ code: 'username_taken', message: '' }, 'ar')).toContain('مستخدم');
     expect(socialErrorText({ code: 'not_friends', message: '' }, 'fr')).toMatch(/amis/);
     expect(socialErrorText({ code: 'network', message: '' }, 'en')).toMatch(/connection/i);

@@ -8,6 +8,7 @@ import { normalizeUsername, usernameProblem } from './lib/avatar';
 import {
   PRESENCE_HEARTBEAT_MS,
   checkUsernameFree,
+  clearGuestToken,
   effectivePresence,
   ensureGuestToken,
   fetchSocialState,
@@ -46,6 +47,20 @@ import {
   type CloudSettings,
 } from './lib/supabase';
 
+export interface AvatarConfig {
+  color: string;
+  eyes: string;
+  mouth: string;
+  accessory: string;
+}
+
+export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
+  color: '#7A1020',
+  eyes: 'happy',
+  mouth: 'smile',
+  accessory: 'none',
+};
+
 export interface PlayerProfile {
   id: string;
   username: string;
@@ -54,6 +69,7 @@ export interface PlayerProfile {
   avatarUrl?: string;
   /** Mascot background colour id (see AVATAR_BACKGROUNDS). */
   avatarColor?: string;
+  avatarConfig?: AvatarConfig;
   avatarFrame: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson';
   background: string;
   bio: string;
@@ -93,6 +109,7 @@ export interface Friend {
   avatar: string;
   avatarUrl?: string;
   avatarColor?: string | null;
+  avatarConfig?: AvatarConfig | null;
   level: number;
   online: boolean;
   /** Live presence: online, in a room, or offline (stale heartbeat). */
@@ -144,6 +161,7 @@ export interface OnboardingInput {
   displayName?: string;
   avatar: string;
   avatarColor?: string | null;
+  avatarConfig?: AvatarConfig;
 }
 
 export interface MatchRecord {
@@ -235,6 +253,7 @@ export function mergeCloudProfile(prev: PlayerProfile, cloud: CloudProfile): Pla
     avatar: cloud.avatar_seed || prev.avatar,
     avatarUrl: cloud.avatar_url ?? undefined,
     avatarColor: cloud.avatar_color ?? prev.avatarColor,
+    avatarConfig: cloud.avatar_config ?? prev.avatarConfig,
     avatarFrame: (CLOUD_FRAMES as readonly string[]).includes(cloud.avatar_frame)
       ? (cloud.avatar_frame as PlayerProfile['avatarFrame'])
       : prev.avatarFrame,
@@ -575,6 +594,16 @@ function writeGuest(value: boolean): void {
   }
 }
 
+function clearSessionStorage(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(GUEST_KEY);
+  } catch {
+    /* ignore */
+  }
+  clearGuestToken();
+}
+
 function seed(): Persisted {
   return {
     profile: PROFILE_SEED,
@@ -807,6 +836,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setRoomInvites([]);
         setBlocked([]);
         lastSocialSignatureRef.current = '';
+        // During an intentional sign-out/guest switch we fully reset state ourselves.
+        if (signingOutRef.current) {
+          localProfileRef.current = null;
+          return;
+        }
         if (localProfileRef.current) {
           const local = localProfileRef.current;
           localProfileRef.current = null;
@@ -1305,6 +1339,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
       if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
       if (normalized.avatarColor !== undefined) cloud.avatar_color = normalized.avatarColor;
+      if (normalized.avatarConfig !== undefined) cloud.avatar_config = normalized.avatarConfig as any;
       if (normalized.avatarFrame !== undefined) cloud.avatar_frame = normalized.avatarFrame;
       if (normalized.country !== undefined) cloud.country = normalized.country || null;
       if (normalized.bio !== undefined) cloud.bio = normalized.bio;
@@ -1331,6 +1366,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (normalized.displayName !== undefined) socialPatch.displayName = normalized.displayName;
       if (normalized.avatar !== undefined) socialPatch.avatar = normalized.avatar;
       if (normalized.avatarColor !== undefined) socialPatch.avatarColor = normalized.avatarColor ?? null;
+      if (normalized.avatarConfig !== undefined) socialPatch.avatarConfig = normalized.avatarConfig;
+      if (normalized.avatarUrl !== undefined) socialPatch.avatarUrl = normalized.avatarUrl ?? null;
       if (normalized.avatarFrame !== undefined) socialPatch.avatarFrame = normalized.avatarFrame;
       if (normalized.country !== undefined) socialPatch.country = normalized.country || null;
       if (normalized.bio !== undefined) socialPatch.bio = normalized.bio;
@@ -1657,6 +1694,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         displayName,
         avatar: input.avatar || prev.profile.avatar,
         avatarColor: input.avatarColor ?? prev.profile.avatarColor,
+        avatarConfig: input.avatarConfig ?? prev.profile.avatarConfig,
       },
     }));
     setAuthScreen(false);
@@ -1681,26 +1719,83 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const go = useCallback((path: string) => navigate(path), []);
 
   const continueAsGuest = useCallback(() => {
-    // With no completed onboarding this simply closes the account screen so
-    // the visitor lands on the guest setup step.
-    setAuthScreen(false);
-    if (!dataRef.current.onboarded) return;
-    setIsGuest(true);
-    setSessionNotice(null);
-    writeGuest(true);
+    const switchToFreshGuest = () => {
+      clearSessionStorage();
+      setCloudUser(null);
+      setSocialReady(false);
+      setRoomInvites([]);
+      setBlocked([]);
+      setSocialError(null);
+      setSocialMissing([]);
+      setPendingRoom(null);
+      lastSocialSignatureRef.current = '';
+      localProfileRef.current = null;
+      setSessionNotice(null);
+      setData(seed());
+      setIsGuest(false);
+      writeGuest(false);
+      setAuthScreen(false);
+      navigate('/home');
+    };
+
+    // When a cloud session exists (or a previous identity is present), sign out
+    // fully first so the guest never inherits the previous account.
+    if (cloudUserRef.current || supabase) {
+      signingOutRef.current = true;
+      void (async () => {
+        try {
+          if (cloudUserRef.current) {
+            await sendSocialPresence('offline').catch(() => {});
+          }
+          await signOutCloud();
+        } finally {
+          switchToFreshGuest();
+          window.setTimeout(() => {
+            signingOutRef.current = false;
+          }, 1500);
+        }
+      })();
+      return;
+    }
+
+    // No cloud configured: still wipe any stale local guest identity.
+    switchToFreshGuest();
   }, []);
 
   const signOut = useCallback(() => {
-    if (cloudUserRef.current || (isGuestRef.current && socialReadyRef.current)) {
-      void sendSocialPresence('offline');
-    }
-    // A voluntary sign-out must not look like an expired session.
-    signingOutRef.current = true;
-    void signOutCloud().finally(() => {
+    const finish = () => {
+      clearSessionStorage();
+      setCloudUser(null);
+      setIsGuest(false);
+      writeGuest(false);
+      setSocialReady(false);
+      setRoomInvites([]);
+      setBlocked([]);
+      setSocialError(null);
+      setSocialMissing([]);
+      setSessionNotice(null);
+      setAuthScreen(false);
+      setPendingRoom(null);
+      lastSocialSignatureRef.current = '';
+      localProfileRef.current = null;
+      setData(seed());
+      navigate('/home');
       window.setTimeout(() => {
         signingOutRef.current = false;
       }, 1500);
-    });
+    };
+
+    signingOutRef.current = true;
+    void (async () => {
+      try {
+        if (cloudUserRef.current || (isGuestRef.current && socialReadyRef.current)) {
+          await sendSocialPresence('offline').catch(() => {});
+        }
+        await signOutCloud();
+      } finally {
+        finish();
+      }
+    })();
   }, []);
 
   const clearSessionNotice = useCallback(() => setSessionNotice(null), []);

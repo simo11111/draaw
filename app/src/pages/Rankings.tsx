@@ -149,7 +149,7 @@ export function Rankings() {
                 <button type="button" key={player.id} onClick={() => go(`/profile/${player.username}`)} className="flex flex-col items-center rounded-2xl p-1 transition hover:bg-white/[0.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
                   {place === 1 && <Icon name="crown" size={22} className="mb-1 text-gold" />}
                   <div className="relative mb-1.5">
-                    <Avatar seed={player.avatar} name={player.displayName} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
+                    <Avatar seed={player.avatar} config={(player as any).avatarConfig} name={player.displayName} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
                     <span className={`absolute -bottom-1 start-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full border-2 border-card font-display text-[9px] font-extrabold ${place === 1 ? 'bg-gold text-[#2b1a05]' : place === 2 ? 'bg-[#c7c9d1] text-[#2a2b31]' : 'bg-[#b87b52] text-[#2a1608]'}`}>{place}</span>
                   </div>
                   <div className="max-w-full truncate text-center text-xs font-bold text-cream sm:text-sm">{player.displayName}</div>
@@ -211,7 +211,7 @@ export function Rankings() {
                 <button type="button" onClick={() => go(`/profile/${player.username}`)} className="flex min-w-0 flex-1 items-center gap-2.5 text-start sm:gap-3">
                   <span className={`w-8 text-center font-display text-sm font-bold ${place === 1 ? 'text-gold' : place <= 3 ? 'text-cream' : 'text-muted'}`}>{place}</span>
                   <div className="relative shrink-0">
-                    <Avatar seed={player.avatar} name={player.displayName} size={32} frame={isYou ? profile.avatarFrame : 'none'} />
+                    <Avatar seed={player.avatar} config={(player as any).avatarConfig} name={player.displayName} size={32} frame={isYou ? profile.avatarFrame : 'none'} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
