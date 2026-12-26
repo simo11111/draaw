@@ -265,7 +265,8 @@ function validAvatarSeed(value: string): boolean {
 }
 
 function validAvatarColor(value: string): boolean {
-  return /^[a-zA-Z0-9_-]{1,30}$/.test(value);
+  // Legacy colour ids, or a #RRGGBB hex picked in the avatar builder.
+  return /^[a-zA-Z0-9_-]{1,30}$/.test(value) || /^#[0-9A-Fa-f]{6}$/.test(value);
 }
 
 async function areFriends(env: SocialEnv, a: string, b: string): Promise<boolean> {

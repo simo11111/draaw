@@ -224,11 +224,11 @@ export function Profile({ username }: { username?: string }) {
             <path d="M120 106c8-16 18-22 30-14M160 92c6-10 14-12 22-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
           <div className="absolute start-5 top-4 flex items-center gap-2">
-            <Badge tone="accent"><Icon name="sparkles" size={10} /> {rank.name} rank</Badge>
-            {subject.privacy !== 'public' && <Badge tone="neutral"><Icon name="lock" size={10} /> {subject.privacy}</Badge>}
+            <Badge tone="accent"><Icon name="sparkles" size={10} /> {rank.name} {tr('rank', 'rang', 'رتبة')}</Badge>
+            {subject.privacy !== 'public' && <Badge tone="neutral"><Icon name="lock" size={10} /> {subject.privacy === 'friends' ? tr('Friends', 'Amis', 'الأصدقاء') : tr('Private', 'Privé', 'خاص')}</Badge>}
           </div>
           <div className="absolute end-4 top-4 flex gap-2">
-            {isMe && <Button size="sm" variant="secondary" icon="edit" onClick={() => { setDraft(profile); setEditOpen(true); }}>Edit</Button>}
+            {isMe && <Button size="sm" variant="secondary" icon="edit" onClick={() => { setDraft(profile); setEditOpen(true); }}>{tr('Edit', 'Modifier', 'تعديل')}</Button>}
             <Button size="sm" variant="secondary" icon="share" onClick={shareProfile}>{tr('Share', 'Partager', 'مشاركة')}</Button>
           </div>
         </div>
