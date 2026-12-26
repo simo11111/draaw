@@ -256,7 +256,7 @@ function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) 
 // ------------------------------------------------------------------ lobby
 
 function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onOpenPlayer: (player: PlayerView) => void }) {
-  const { profile, toast, friends, sendRoomInvite, go, tr, lang } = useApp();
+  const { profile, toast, tr, lang } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seconds, setSeconds] = useState(room.settings.roundSeconds);
   const [goal, setGoal] = useState(room.settings.pointsGoal);
@@ -267,7 +267,13 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
   const [removePassword, setRemovePassword] = useState(false);
   // Used to confirm that the server really applied a save before saying so.
   const savedFrom = useRef<string | null>(null);
+  const savedVersion = useRef<number | null>(null);
+  const lastPatch = useRef<Partial<RoomSettings> | null>(null);
+  const saveRetried = useRef(false);
+  const latestVersion = useRef(room.version);
+  latestVersion.current = room.version;
   const saveTimer = useRef<number | null>(null);
+  const connectedCount = room.players.filter((player) => player.connected).length;
   const invite = roomInvite(room.code);
 
   // The room snapshot is the single source of truth: whenever the engine
@@ -284,16 +290,21 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
     setRemovePassword(false);
   }, [room.settings, settingsOpen]);
 
-  // Confirm a save only once the applied snapshot differs from the old one.
+  // Confirm a save once the server acks with a newer snapshot (the version
+  // bumps on every applied change, even when values clamp to the same JSON).
   useEffect(() => {
-    if (!savedFrom.current) return;
+    if (!savedFrom.current && savedVersion.current === null) return;
     const now = JSON.stringify([room.settings, room.hasPassword]);
-    if (now === savedFrom.current) return;
+    const changed = savedFrom.current !== null && now !== savedFrom.current;
+    const acked = savedVersion.current !== null && room.version !== savedVersion.current;
+    if (!changed && !acked) return;
     savedFrom.current = null;
+    savedVersion.current = null;
+    saveRetried.current = false;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = null;
     toast(tr('Room settings updated', 'Paramètres du salon mis à jour', 'تم تحديث إعدادات الغرفة'), 'success');
-  }, [room.settings, room.hasPassword, toast]);
+  }, [room.settings, room.hasPassword, room.version, toast]);
 
   useEffect(() => () => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -334,13 +345,28 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
     }
     // Say "updated" only after the authoritative snapshot changed.
     savedFrom.current = JSON.stringify([room.settings, room.hasPassword]);
+    savedVersion.current = room.version;
+    lastPatch.current = patch;
+    saveRetried.current = false;
     session.updateRoomSettings(patch);
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      if (!savedFrom.current) return;
-      savedFrom.current = null;
-      toast(tr('The room settings did not change - check the limits.', 'Les paramètres n’ont pas changé - vérifiez les limites.', 'لم تتغير إعدادات الغرفة — تحقق من الحدود المسموحة.'), 'error');
-    }, 4000);
+    const armTimer = () => {
+      saveTimer.current = window.setTimeout(() => {
+        if (!savedFrom.current && savedVersion.current === null) return;
+        if (!saveRetried.current && lastPatch.current) {
+          // First send may have been lost in a socket reconnect: retry once.
+          saveRetried.current = true;
+          savedVersion.current = latestVersion.current;
+          session.updateRoomSettings(lastPatch.current);
+          armTimer();
+          return;
+        }
+        savedFrom.current = null;
+        savedVersion.current = null;
+        toast(tr('The room settings did not change - check the limits.', 'Les paramètres n’ont pas changé - vérifiez les limites.', 'لم تتغير إعدادات الغرفة — تحقق من الحدود المسموحة.'), 'error');
+      }, 4000);
+    };
+    armTimer();
   };
 
   const toggleCategory = (category: WordCategory) => {
@@ -395,7 +421,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
           <Card className="p-5">
             <div className="flex items-center gap-2">
               {session.isHost ? (
-                <Button className="w-full" size="lg" icon="play" onClick={session.start} disabled={room.players.length < 2}>
+                <Button className="w-full" size="lg" icon="play" onClick={session.start} disabled={connectedCount < 2}>
                   {tr('Start drawing', 'Commencer à dessiner', 'ابدأ الرسم')}
                 </Button>
               ) : (
@@ -404,7 +430,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
                 </Button>
               )}
             </div>
-            {room.players.length < 2 && <p className="mt-2 text-center text-[10px] text-muted">{tr('At least 2 players are needed to start.', 'Il faut au moins 2 joueurs pour commencer.', 'يلزم لاعبان على الأقل للبدء.')}</p>}
+            {connectedCount < 2 && <p className="mt-2 text-center text-[10px] text-muted">{tr('At least 2 players are needed to start.', 'Il faut au moins 2 joueurs pour commencer.', 'يلزم لاعبان متصلان على الأقل للبدء.')}</p>}
             
             <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
               {[
@@ -425,31 +451,6 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
             <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />
           </Card>
 
-          <Card className="p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="users" size={13} /> {tr('Invite friends', 'Inviter des amis', 'دعوة الأصدقاء')}</h3>
-              <button onClick={() => go('/friends')} className="text-[10px] text-accent hover:underline">{tr('See all', 'Voir tout', 'عرض الكل')}</button>
-            </div>
-            <div className="mt-2.5 space-y-1">
-              {friends.slice(0, 5).map((friend) => {
-                const inRoom = friend.presence === 'in_room' || Boolean((friend as any).roomCode);
-                return (
-                <div key={friend.id} className="flex items-center gap-2 rounded-lg px-1 py-1">
-                  <div className="relative">
-                    <Avatar seed={friend.avatar} imageUrl={(friend as any).avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={26} />
-                    <span className={`absolute -bottom-0.5 -end-0.5 h-2 w-2 rounded-full border border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
-                  </div>
-                  <span className="min-w-0 flex-1 truncate text-[11px] text-cream"><bdi>{friend.displayName}</bdi></span>
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" icon="send" disabled={inRoom} title={inRoom ? tr('In a room', 'Dans un salon', 'في غرفة') : undefined} onClick={() => sendRoomInvite(friend, room.code, room.settings.name)}>
-                    {inRoom ? tr('In room', 'En salon', 'في غرفة') : tr('Invite', 'Inviter', 'دعوة')}
-                  </Button>
-                </div>
-              );})}
-              {friends.length === 0 && (
-                <p className="py-2 text-[11px] text-muted">{tr('Add friends from the Friends page, then invite them here.', 'Ajoutez des amis depuis la page Amis, puis invitez-les ici.', 'أضف أصدقاء من صفحة الأصدقاء ثم ادعهم هنا.')}</p>
-              )}
-            </div>
-          </Card>
 
           {session.isHost && room.kickedPlayers && room.kickedPlayers.length > 0 && (
             <Card className="p-4">
@@ -900,7 +901,19 @@ export function GameRoom({ code }: { code: string }) {
                         ? tr('You were removed from this room', 'Vous avez été retiré de ce salon', 'تمت إزالتك من هذه الغرفة')
                         : tr('Could not join the room', 'Impossible de rejoindre le salon', 'تعذر الانضمام إلى الغرفة')}
               </h1>
-              {joinError.code !== 'kicked' && <p className="mt-1 text-sm text-muted">{joinError.message}</p>}
+              {joinError.code !== 'kicked' && (
+                <p className="mt-1 text-sm text-muted">
+                  {joinError.code === 'room_not_found'
+                    ? tr('That room code does not exist. Check the code and try again.', 'Ce code de salon n’existe pas. Vérifiez le code et réessayez.', 'رمز الغرفة غير موجود. تحقق من الرمز وحاول مرة أخرى.')
+                    : joinError.code === 'bad_password'
+                      ? tr('That room password is not right.', 'Ce mot de passe est incorrect.', 'كلمة سر الغرفة غير صحيحة.')
+                      : joinError.code === 'room_full'
+                        ? tr('This room is full. Try another room.', 'Ce salon est complet. Essayez-en un autre.', 'هذه الغرفة ممتلئة. جرّب غرفة أخرى.')
+                        : joinError.code === 'bad_identity'
+                          ? tr('Choose a name and try again.', 'Choisissez un nom et réessayez.', 'اختر اسماً وحاول مرة أخرى.')
+                          : joinError.message}
+                </p>
+              )}
               {joinError.code === 'kicked' && (
                 <p className="mt-1 text-sm text-muted">{tr('The host removed you. Ask them to allow you back from the room lobby, or join another room.', 'L’hôte vous a retiré. Demandez-lui de vous réadmettre depuis le salon, ou rejoignez-en un autre.', 'أزالك المضيف. اطلب منه السماح لك بالعودة من الغرفة، أو انضم إلى غرفة أخرى.')}</p>
               )}

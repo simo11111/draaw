@@ -189,6 +189,9 @@ export class RoomEngine {
   guessOrder = 0;
   seq = 0;
   drawerDisconnectedAt: number | null = null;
+  /** Host disconnected recently: reclaimable for a short grace window. */
+  formerHostId = '';
+  hostGraceUntil = 0;
   /** When the room first dropped below two connected players. */
   loneSince: number | null = null;
   /** player id -> name for players the host removed; kept until the room dies. */
@@ -211,6 +214,11 @@ export class RoomEngine {
     if (this.kicked.has(id)) return [];
     const existing = this.players.get(id);
     if (existing) {
+      if (id === this.formerHostId && Date.now() < this.hostGraceUntil) {
+        this.hostId = id;
+        this.formerHostId = '';
+        this.hostGraceUntil = 0;
+      }
       existing.connected = true;
       existing.name = cleanText(name, 24).trim() || existing.name;
       existing.avatar = avatar || existing.avatar;
@@ -238,7 +246,13 @@ export class RoomEngine {
       drawerPoints: 0,
     };
     this.players.set(id, player);
-    if (!this.hostId || !this.players.get(this.hostId)?.connected) this.hostId = id;
+    if (id === this.formerHostId && Date.now() < this.hostGraceUntil) {
+      this.hostId = id;
+      this.formerHostId = '';
+      this.hostGraceUntil = 0;
+    } else if (!this.hostId || !this.players.get(this.hostId)?.connected) {
+      if (!(this.formerHostId && Date.now() < this.hostGraceUntil)) this.hostId = id;
+    }
     this.system(this.loc(`${clean} joined the room`, `${clean} a rejoint le salon`, `انضم ${clean} إلى الغرفة`), 'join');
     return this.state();
   }
@@ -253,7 +267,11 @@ export class RoomEngine {
     } else if (id === this.drawerId) {
       this.drawerDisconnectedAt = now;
     }
-    this.ensureHost();
+    if (id === this.hostId) {
+      this.formerHostId = id;
+      this.hostGraceUntil = now + 30_000;
+    }
+    this.ensureHost(now);
     return this.state();
   }
 
@@ -301,11 +319,17 @@ export class RoomEngine {
     return this.state();
   }
 
-  private ensureHost(): void {
+  private ensureHost(now = Date.now()): void {
     const host = this.players.get(this.hostId);
     if (host?.connected) return;
+    // A host who just refreshed/disconnected keeps the crown for 30s.
+    if (this.formerHostId && this.formerHostId === this.hostId && now < this.hostGraceUntil) return;
     const next = [...this.players.values()].find((p) => p.connected && !p.isBot);
     this.hostId = next?.id ?? '';
+    if (next) {
+      this.formerHostId = '';
+      this.hostGraceUntil = 0;
+    }
     for (const p of this.players.values()) p.isHost = p.id === this.hostId;
   }
 
@@ -648,6 +672,7 @@ export class RoomEngine {
   }
 
   tick(now = Date.now()): EngineEvent[] {
+    this.ensureHost(now);
     // One player alone cannot play: after a short grace for reconnects the
     // match ends instead of skipping turns forever.
     if ((this.phase === 'choosing' || this.phase === 'drawing') && this.drawPool().length < MIN_PLAYERS) {

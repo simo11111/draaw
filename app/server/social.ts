@@ -511,6 +511,98 @@ async function handleGuestDelete(request: Request, env: SocialEnv): Promise<Resp
   return json({ ok: true });
 }
 
+interface DmRow {
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+function toDmMessage(row: DmRow) {
+  return { id: row.id, senderId: row.sender_id, receiverId: row.receiver_id, body: row.body, createdAt: row.created_at, readAt: row.read_at };
+}
+
+async function handleDmSend(request: Request, env: SocialEnv): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const body = await readBody(request);
+  const receiverId = readString(body.toUserId ?? body.receiverId, 64);
+  const text = readString(body.body ?? body.text, 500);
+  if (!UUID_RE.test(receiverId)) throw new HttpError(400, 'invalid_receiver', 'Choose a player to message.');
+  if (!text) throw new HttpError(400, 'empty_message', 'Write a message first.');
+  if (receiverId === identity.profileId) throw new HttpError(400, 'dm_self', 'You cannot message yourself.');
+  if (await isBlockedEitherWay(env, identity.profileId, receiverId)) {
+    throw new HttpError(403, 'blocked', 'You cannot message this player.');
+  }
+  if (!(await areFriends(env, identity.profileId, receiverId))) {
+    throw new HttpError(403, 'not_friends', 'You can only message friends. Add them first.');
+  }
+  const inserted = await sb(env, 'dm_messages', {
+    method: 'POST',
+    body: { sender_id: identity.profileId, receiver_id: receiverId, body: text },
+    prefer: 'return=representation',
+  });
+  if (!inserted.ok) throw dbError(inserted, 'dm_messages');
+  const row = ((inserted.data ?? []) as DmRow[])[0];
+  return json({ ok: true, message: row ? toDmMessage(row) : null });
+}
+
+async function handleDmConversation(request: Request, env: SocialEnv, url: URL): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const partnerId = (url.searchParams.get('with') ?? '').trim();
+  if (!UUID_RE.test(partnerId)) throw new HttpError(400, 'invalid_receiver', 'Choose a player to message.');
+  const filter = `or=(and(sender_id.eq.${identity.profileId},receiver_id.eq.${partnerId}),and(sender_id.eq.${partnerId},receiver_id.eq.${identity.profileId}))`;
+  const rows = await sb(env, `dm_messages?select=*&${filter}&order=created_at.asc&limit=100`);
+  if (!rows.ok) throw dbError(rows, 'dm_messages');
+  // Opening the conversation marks the partner's messages as read.
+  await sb(env, `dm_messages?sender_id=eq.${partnerId}&receiver_id=eq.${identity.profileId}&read_at=is.null`, {
+    method: 'PATCH',
+    body: { read_at: new Date().toISOString() },
+    prefer: 'return=minimal',
+  });
+  return json({ messages: ((rows.data ?? []) as DmRow[]).map(toDmMessage) });
+}
+
+async function handleDmRead(request: Request, env: SocialEnv): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const body = await readBody(request);
+  const partnerId = readString(body.with ?? body.toUserId, 64);
+  if (!UUID_RE.test(partnerId)) throw new HttpError(400, 'invalid_receiver', 'Choose a player to message.');
+  const updated = await sb(env, `dm_messages?sender_id=eq.${partnerId}&receiver_id=eq.${identity.profileId}&read_at=is.null`, {
+    method: 'PATCH',
+    body: { read_at: new Date().toISOString() },
+    prefer: 'return=minimal',
+  });
+  if (!updated.ok) throw dbError(updated, 'dm_messages');
+  return json({ ok: true });
+}
+
+async function handleDmInbox(request: Request, env: SocialEnv): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const rows = await sb(
+    env,
+    `dm_messages?select=*&or=(sender_id.eq.${identity.profileId},receiver_id.eq.${identity.profileId})&order=created_at.desc&limit=300`,
+  );
+  if (!rows.ok) throw dbError(rows, 'dm_messages');
+  const byPartner = new Map<string, { userId: string; lastBody: string; lastAt: string; unread: number }>();
+  for (const row of (rows.data ?? []) as DmRow[]) {
+    const partnerId = row.sender_id === identity.profileId ? row.receiver_id : row.sender_id;
+    const existing = byPartner.get(partnerId);
+    if (!existing) {
+      byPartner.set(partnerId, {
+        userId: partnerId,
+        lastBody: row.body,
+        lastAt: row.created_at,
+        unread: row.receiver_id === identity.profileId && !row.read_at ? 1 : 0,
+      });
+    } else if (row.receiver_id === identity.profileId && !row.read_at) {
+      existing.unread += 1;
+    }
+  }
+  return json({ conversations: [...byPartner.values()] });
+}
+
 async function handleState(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
   const me = identity.profileId;
@@ -939,6 +1031,10 @@ export async function handleSocial(request: Request, env: SocialEnv, url: URL): 
     if (path === '/social/register' && method === 'POST') return await handleRegisterGuest(request, env);
     if (path === '/social/profile' && method === 'POST') return await handleProfile(request, env);
     if (path === '/social/guest/delete' && method === 'POST') return await handleGuestDelete(request, env);
+    if (path === '/social/dm/send' && method === 'POST') return await handleDmSend(request, env);
+    if (path === '/social/dm/conversation' && isGet) return await handleDmConversation(request, env, url);
+    if (path === '/social/dm/inbox' && isGet) return await handleDmInbox(request, env);
+    if (path === '/social/dm/read' && method === 'POST') return await handleDmRead(request, env);
     if (path === '/social/state' && isGet) return await handleState(request, env);
     if (path === '/social/search' && isGet) return await handleSearch(request, env, url);
     if (path === '/social/request' && method === 'POST') return await handleRequestSend(request, env);

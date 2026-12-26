@@ -268,7 +268,16 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
         case 'reaction': events = engine.reaction(peer.playerId, String(message.emoji ?? '')); break;
         case 'kick': events = engine.kick(peer.playerId, String(message.playerId ?? '')); break;
         case 'unkick': events = engine.unkick(peer.playerId, String(message.playerId ?? '')); break;
-        case 'settings': events = engine.setSettings(peer.playerId, sanitizeSettings(message.settings) ?? {}); break;
+        case 'settings': {
+          if (peer.playerId !== engine.hostId) {
+            send(ws, { t: 'error', code: 'settings_rejected', message: 'Only the host can change room settings.' });
+          } else if (engine.phase !== 'lobby' && engine.phase !== 'gameEnd') {
+            send(ws, { t: 'error', code: 'settings_rejected', message: 'Settings can only change between rounds.' });
+          } else {
+            events = engine.setSettings(peer.playerId, sanitizeSettings(message.settings) ?? {});
+          }
+          break;
+        }
         case 'ping': send(ws, { t: 'pong', ts: Date.now() }); break;
         case 'leave': events = engine.removePlayer(peer.playerId); ws.close(1000, 'left'); break;
         case 'stroke': {

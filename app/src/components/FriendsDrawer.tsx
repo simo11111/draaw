@@ -14,7 +14,7 @@ function presenceOf(friend: Friend): 'online' | 'in_room' | 'offline' {
 
 /** Vertical friends list that slides in from the side; invite right from a row. */
 export function FriendsDrawer() {
-  const { friends, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, go, tr, dir } = useApp();
+  const { friends, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, setDmFriend, dmUnread, go, tr, dir } = useApp();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -122,6 +122,9 @@ export function FriendsDrawer() {
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-sm font-semibold text-cream"><bdi>{friend.displayName}</bdi></span>
                         <LevelBadge level={friend.level} size="sm" />
+                        {friend.userId && dmUnread[friend.userId] ? (
+                          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{dmUnread[friend.userId]}</span>
+                        ) : null}
                       </div>
                       <div className="truncate text-[11px] text-muted">@{friend.username}</div>
                       <div className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${inRoom ? 'text-gold' : presence === 'online' ? 'text-success' : 'text-muted'}`}>
@@ -132,6 +135,7 @@ export function FriendsDrawer() {
                         </span>
                       </div>
                     </div>
+                    <Button size="sm" variant="ghost" icon="chat" className="shrink-0 px-2" aria-label={tr('Message', 'Message', 'رسالة')} title={tr('Message', 'Message', 'رسالة')} onClick={() => { close(); setDmFriend(friend); }} />
                     <Button
                       size="sm"
                       variant={inRoom || offline ? 'ghost' : 'secondary'}

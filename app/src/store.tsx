@@ -12,6 +12,7 @@ import {
   deleteSocialGuest,
   effectivePresence,
   ensureGuestToken,
+  fetchDmInbox,
   fetchSocialState,
   readGuestToken,
   registerGuestSocial,
@@ -717,6 +718,10 @@ interface AppStore {
   setFriendsDrawerOpen: (open: boolean) => void;
   /** Invite now: current room if in one, otherwise auto-create a room and invite. */
   inviteFriendNow: (friend: Friend) => void;
+  dmFriend: Friend | null;
+  setDmFriend: (friend: Friend | null) => void;
+  dmUnread: Record<string, number>;
+  setDmUnread: (next: Record<string, number>) => void;
   /** Permanently deletes the guest account on this device (server row + local session). */
   deleteGuestAccount: () => Promise<void>;
   lang: UiLanguage;
@@ -769,6 +774,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [socialLoading, setSocialLoading] = useState(false);
   const [socialReady, setSocialReady] = useState(false);
   const [friendsDrawerOpen, setFriendsDrawerOpen] = useState(false);
+  const [dmFriend, setDmFriend] = useState<Friend | null>(null);
+  const [dmUnread, setDmUnread] = useState<Record<string, number>>({});
   const [authScreen, setAuthScreen] = useState(false);
   const [cloudUser, setCloudUser] = useState<{ id: string; email?: string } | null>(null);
   const [authReady, setAuthReady] = useState(!supabase);
@@ -1085,6 +1092,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       if (!state) return;
       setSocialError(null);
+      void fetchDmInbox().then(({ conversations }) => {
+        if (!conversations) return;
+        const next: Record<string, number> = {};
+        for (const conversation of conversations) {
+          if (conversation.unread > 0) next[conversation.userId] = conversation.unread;
+        }
+        setDmUnread(next);
+      });
       setSocialMissing(state.missingTables ?? []);
       const me = { id: dataRef.current.profile.id, username: dataRef.current.profile.username };
       const mapped = stateToStore(state, me);
@@ -1955,6 +1970,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     friendsDrawerOpen,
     setFriendsDrawerOpen,
     inviteFriendNow,
+    dmFriend,
+    setDmFriend,
+    dmUnread,
+    setDmUnread,
     lang,
     dir,
     t: (key) => translate(lang, key),
@@ -1986,7 +2005,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, deleteGuestAccount, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, deleteGuestAccount, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, dmFriend, setDmFriend, dmUnread, setDmUnread, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

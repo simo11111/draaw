@@ -246,6 +246,44 @@ export async function deleteSocialGuest(): Promise<{ error?: SocialError }> {
   return result.error ? { error: result.error } : {};
 }
 
+// ---------------------------------------------------------------- direct messages
+
+export interface DmMessage {
+  id: string;
+  senderId: string;
+  receiverId: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface DmConversationSummary {
+  userId: string;
+  lastBody: string;
+  lastAt: string;
+  unread: number;
+}
+
+export async function sendDirectMessage(toUserId: string, body: string): Promise<{ message?: DmMessage; error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean; message?: DmMessage }>('/social/dm/send', { method: 'POST', body: { toUserId, body } });
+  return result.error ? { error: result.error } : { message: result.data?.message };
+}
+
+export async function fetchDmConversation(userId: string): Promise<{ messages?: DmMessage[]; error?: SocialError }> {
+  const result = await socialCall<{ messages?: DmMessage[] }>(`/social/dm/conversation?with=${encodeURIComponent(userId)}`);
+  return result.error ? { error: result.error } : { messages: result.data?.messages ?? [] };
+}
+
+export async function fetchDmInbox(): Promise<{ conversations?: DmConversationSummary[]; error?: SocialError }> {
+  const result = await socialCall<{ conversations?: DmConversationSummary[] }>('/social/dm/inbox');
+  return result.error ? { error: result.error } : { conversations: result.data?.conversations ?? [] };
+}
+
+export async function markDmRead(userId: string): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/dm/read', { method: 'POST', body: { with: userId } });
+  return result.error ? { error: result.error } : {};
+}
+
 export async function fetchSocialState(): Promise<{ state?: SocialState; error?: SocialError }> {
   const result = await socialCall<SocialState>('/social/state');
   return result.error ? { error: result.error } : { state: result.data };

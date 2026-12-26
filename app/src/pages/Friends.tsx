@@ -23,6 +23,8 @@ export function Friends() {
     joinInvite,
     dismissInvite,
     inviteFriendNow,
+    setDmFriend,
+    dmUnread,
     profile,
     sendFriendRequestToId,
     acceptRequest,
@@ -381,6 +383,9 @@ export function Friends() {
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-sm font-semibold text-cream"><bdi>{friend.displayName}</bdi></span>
                         <LevelBadge level={friend.level} size="sm" />
+                        {friend.userId && dmUnread[friend.userId] ? (
+                          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{dmUnread[friend.userId]}</span>
+                        ) : null}
                       </div>
                       <div className="truncate text-[11px] text-muted">@{friend.username}</div>
                       <div className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${textClass}`} title={statusLabel}>
@@ -395,9 +400,7 @@ export function Friends() {
                       <Button size="sm" variant={inRoom ? 'ghost' : 'secondary'} icon="send" disabled={!socialReady || inRoom} title={inRoom ? tr('Already in a room', 'Déjà dans un salon', 'موجود في غرفة') : undefined} onClick={() => inviteFriendNow(friend)}>
                         {inRoom ? tr('In room', 'En salon', 'في غرفة') : tr('Invite', 'Inviter', 'دعوة')}
                       </Button>
-                      <span className="inline-flex" title={tr('Direct messages are coming soon.', 'Les messages privés arrivent bientôt.', 'الرسائل المباشرة قادمة قريبًا.')}>
-                        <Button size="sm" variant="ghost" icon="chat" disabled aria-disabled="true" aria-label={tr('Message', 'Message', 'رسالة')} className="cursor-not-allowed px-2 opacity-50" />
-                      </span>
+                      <Button size="sm" variant="ghost" icon="chat" aria-label={tr('Message', 'Message', 'رسالة')} title={tr('Message', 'Message', 'رسالة')} className="px-2" onClick={() => setDmFriend(friend)} />
                       <button
                         type="button"
                         onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })}

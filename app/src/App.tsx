@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
 import { FriendsDrawer } from './components/FriendsDrawer';
+import { DmPanel } from './components/DmPanel';
 import { AchievementCelebration, Button, Icon, ToastViewport } from './components/ui';
 import { getMusicStatus, onMusicFailure, playSound, setMusic } from './lib/audio';
 import { Landing } from './pages/Landing';
@@ -153,6 +154,7 @@ function Screens() {
       {!immersive && <Footer />}
       {!immersive && <MobileNav />}
       <FriendsDrawer />
+      <DmPanel />
       {latestInvite && page !== 'confirm' && page !== 'blocked' && (
         <div className="fixed bottom-20 end-3 z-40 w-[min(92vw,340px)] animate-slide-up lg:bottom-6 lg:end-6" role="status" aria-live="polite">
           <div className="rounded-2xl border border-accent/40 bg-ink-2/95 p-3 shadow-card backdrop-blur-xl">

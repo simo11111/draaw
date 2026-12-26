@@ -57,8 +57,20 @@ describe('room membership', () => {
   it('makes the first player host and transfers the host when they leave', () => {
     const engine = makeEngine();
     expect(engine.hostId).toBe('a');
-    engine.removePlayer('a');
+    const now = Date.now();
+    engine.removePlayer('a', now);
+    // Grace window: a refreshing host reclaims the crown before transfer.
+    expect(engine.hostId).toBe('a');
+    engine.tick(now + 31_000);
     expect(engine.hostId).toBe('b');
+  });
+
+  it('lets a returning host reclaim the crown during the grace window', () => {
+    const engine = makeEngine();
+    const now = Date.now();
+    engine.removePlayer('a', now);
+    engine.addPlayer('a', 'Ana', 'cat');
+    expect(engine.hostId).toBe('a');
   });
 
   it('excludes bots from the drawing rotation', () => {

@@ -486,9 +486,16 @@ export class RoomDO {
       case 'unkick':
         events = engine.unkick(att.playerId, String(message.playerId ?? '').slice(0, 64));
         break;
-      case 'settings':
-        events = engine.setSettings(att.playerId, sanitizeSettings(message.settings) ?? {});
+      case 'settings': {
+        if (att.playerId !== engine.hostId) {
+          this.send(ws, { t: 'error', code: 'settings_rejected', message: 'Only the host can change room settings.' });
+        } else if (engine.phase !== 'lobby' && engine.phase !== 'gameEnd') {
+          this.send(ws, { t: 'error', code: 'settings_rejected', message: 'Settings can only change between rounds.' });
+        } else {
+          events = engine.setSettings(att.playerId, sanitizeSettings(message.settings) ?? {});
+        }
         break;
+      }
       case 'leave':
         events = engine.removePlayer(att.playerId);
         ws.close(1000, 'left');
