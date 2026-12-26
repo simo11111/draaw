@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
@@ -46,10 +46,13 @@ function Screens() {
     dismissAchievementCelebration,
     toast,
     tr,
+    go,
+    lastRoomCode,
   } = useApp();
   const immersive = page === 'room' || page === 'blocked';
   const latestInvite = roomInvites[0];
   const playedInvites = useRef<Set<string>>(new Set());
+  const [dismissedRoom, setDismissedRoom] = useState<string | null>(null);
 
   // Background music on every page, including inside a game.
   useEffect(() => {
@@ -155,6 +158,21 @@ function Screens() {
       {!immersive && <MobileNav />}
       <FriendsDrawer />
       <DmPanel />
+      {lastRoomCode && page !== 'room' && dismissedRoom !== lastRoomCode && (
+        <div className="fixed bottom-20 end-3 z-40 flex items-center gap-1.5 lg:bottom-6 lg:end-6">
+          <Button size="sm" icon="play" onClick={() => go(`/room/${lastRoomCode}`)}>
+            {tr('Back to room', 'Retour au salon', 'العودة إلى الغرفة')} <span className="font-mono">{lastRoomCode}</span>
+          </Button>
+          <button
+            type="button"
+            onClick={() => setDismissedRoom(lastRoomCode)}
+            aria-label={tr('Dismiss', 'Fermer', 'إغلاق')}
+            className="grid h-8 w-8 place-items-center rounded-full border border-line bg-ink-2/90 text-muted backdrop-blur transition hover:text-cream"
+          >
+            <Icon name="x" size={13} />
+          </button>
+        </div>
+      )}
       {latestInvite && page !== 'confirm' && page !== 'blocked' && (
         <div className="fixed bottom-20 end-3 z-40 w-[min(92vw,340px)] animate-slide-up lg:bottom-6 lg:end-6" role="status" aria-live="polite">
           <div className="rounded-2xl border border-accent/40 bg-ink-2/95 p-3 shadow-card backdrop-blur-xl">

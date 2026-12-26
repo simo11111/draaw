@@ -48,7 +48,7 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
 }
 
 export function Profile({ username }: { username?: string }) {
-  const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, requests, lang, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser } = useApp();
+  const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, requests, lang, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, setDmFriend } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState(profile);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -288,7 +288,7 @@ export function Profile({ username }: { username?: string }) {
               {!isMe && relation.kind === 'friend' && (
                 <>
                   <Button size="sm" variant="secondary" icon="check" disabled>{tr('Friends', 'Amis', 'أصدقاء')}</Button>
-                  <Button size="sm" variant="ghost" icon="chat" onClick={() => toast(tr('Direct messages are not available yet.', 'Les messages privés ne sont pas encore disponibles.', 'الرسائل الخاصة غير متاحة بعد.'))}>{tr('Message', 'Message', 'رسالة')}</Button>
+                  <Button size="sm" variant="ghost" icon="chat" onClick={() => setDmFriend(relation.friend)}>{tr('Message', 'Message', 'رسالة')}</Button>
                   <Button size="sm" variant="ghost" icon="x" onClick={() => removeFriend(relation.friend.id)}>{tr('Remove', 'Retirer', 'إزالة')}</Button>
                   <Button size="sm" variant="ghost" icon="ban" onClick={() => { const uid = relation.friend.userId ?? relation.friend.id; blockUser(uid); toast(tr('Player blocked.', 'Joueur bloqué.', 'تم حظر اللاعب.'), 'success'); }}>{tr('Block', 'Bloquer', 'حظر')}</Button>
                 </>
@@ -300,7 +300,7 @@ export function Profile({ username }: { username?: string }) {
 
           <div className="mt-4 flex flex-wrap gap-1.5">
             {subject.favoriteCategories.map((category) => (
-              <Chip key={category} icon="heart">{CATEGORY_META[category as WordCategory]?.en ?? category}</Chip>
+              <Chip key={category} icon="heart">{CATEGORY_META[category as WordCategory] ? (lang === 'fr' ? CATEGORY_META[category as WordCategory].fr : lang === 'ar' ? CATEGORY_META[category as WordCategory].ar : CATEGORY_META[category as WordCategory].en) : category}</Chip>
             ))}
           </div>
         </div>

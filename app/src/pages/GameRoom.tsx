@@ -1161,7 +1161,7 @@ export function GameRoom({ code }: { code: string }) {
 }
 
 function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: RoomView; onShare: () => void; soundOn: boolean; onToggleSound: () => void; status: SessionStatus }) {
-  const { tr, toast, setFriendsDrawerOpen, friends } = useApp();
+  const { tr, toast, setFriendsDrawerOpen, friends, forgetRoom } = useApp();
   const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const connection =
     status === 'open' ? 'live' : status === 'local' ? 'practice' : status === 'connecting' || status === 'reconnecting' ? 'reconnecting' : 'offline';
@@ -1200,10 +1200,10 @@ function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: R
           <IconButton name={soundOn ? 'volume' : 'volumeOff'} label={soundOn ? tr('Mute game sounds', 'Couper le son', 'كتم الصوت') : tr('Unmute game sounds', 'Activer le son', 'تشغيل الصوت')} onClick={onToggleSound} />
           <IconButton name="link" label={tr('Copy invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة')} onClick={onShare} />
           <div className="hidden sm:block">
-            <Button variant="secondary" size="sm" icon="door" onClick={() => navigate('/lobby')}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
+            <Button variant="secondary" size="sm" icon="door" onClick={() => { forgetRoom(); navigate('/lobby'); }}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
           </div>
           <div className="sm:hidden">
-            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={() => navigate('/lobby')} />
+            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={() => { forgetRoom(); navigate('/lobby'); }} />
           </div>
         </div>
       </div>

@@ -19,7 +19,7 @@ const SCOPES: { id: Scope; label: string; icon: 'globe' | 'refresh' | 'clock' | 
 ];
 
 export function Rankings() {
-  const { profile, friends, tr, go, sendFriendRequest } = useApp();
+  const { profile, friends, requests, blocked, tr, go, sendFriendRequest, acceptRequest } = useApp();
   const [scope, setScope] = useState<Scope>('global');
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState(profile.country);
@@ -60,8 +60,15 @@ export function Rankings() {
       setLiveRows(rows);
       setLiveState(rows ? 'ready' : 'error');
     });
+    // Silent refresh so scores and friends state stay current without a reload.
+    const timer = window.setInterval(() => {
+      void fetchLeaderboard(period, 50, options).then((rows) => {
+        if (!cancelled && rows) setLiveRows(rows);
+      });
+    }, 15_000);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, [scope, country, profile.id, friends]);
 
@@ -188,7 +195,7 @@ export function Rankings() {
           )}
         </div>
         <div className="flex items-center gap-2 text-[11px] text-muted">
-          {myPosition > 0 ? <span>You are <span className="font-bold text-cream">#{myPosition}</span> in this board</span> : <span>You are not ranked here yet</span>}
+          {myPosition > 0 ? <span>{tr(`You are #${myPosition} in this board`, `Vous êtes #${myPosition} dans ce classement`, `أنت في المرتبة #${myPosition} في هذا الترتيب`)}</span> : <span>{tr('You are not ranked here yet', 'Vous n’êtes pas encore classé ici', 'لست مصنفاً هنا بعد')}</span>}
         </div>
       </div>
 
@@ -196,11 +203,11 @@ export function Rankings() {
       <Card className="overflow-hidden">
         <div className="hidden items-center gap-3 border-b border-line/70 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-muted sm:flex">
           <span className="w-8 text-center">#</span>
-          <span className="flex-1">Player</span>
-          <span className="w-16 text-center">Level</span>
+          <span className="flex-1">{tr('Player', 'Joueur', 'اللاعب')}</span>
+          <span className="w-16 text-center">{tr('Level', 'Niveau', 'المستوى')}</span>
           <span className="w-20 text-end">XP</span>
-          <span className="w-16 text-end">Wins</span>
-          <span className="w-20 text-end">Points</span>
+          <span className="w-16 text-end">{tr('Wins', 'Victoires', 'انتصارات')}</span>
+          <span className="w-20 text-end">{tr('Points', 'Points', 'النقاط')}</span>
           <span className="w-12 text-end">+/-</span>
         </div>
         <div className="divide-y divide-line/40">
@@ -208,6 +215,10 @@ export function Rankings() {
             const place = list.findIndex((p) => p.id === player.id) + 1;
             const rank = rankForLevel(player.level);
             const isYou = player.id === profile.id;
+            const friend = friends.find((f) => f.userId === player.id || f.id === player.id || f.username.toLowerCase() === player.username.toLowerCase());
+            const incoming = requests.find((r) => r.direction === 'in' && (r.userId === player.id || r.username.toLowerCase() === player.username.toLowerCase()));
+            const outgoing = requests.find((r) => r.direction === 'out' && (r.userId === player.id || r.username.toLowerCase() === player.username.toLowerCase()));
+            const blockedPlayer = blocked.some((b) => b.userId === player.id || b.username.toLowerCase() === player.username.toLowerCase());
             return (
               <div key={player.id} className={`flex items-center gap-2.5 px-3 py-2.5 transition hover:bg-white/[0.025] sm:gap-3 sm:px-4 ${isYou ? 'bg-accent/[0.06]' : ''}`}>
                 <button type="button" onClick={() => go(`/profile/${player.username}`)} className="flex min-w-0 flex-1 items-center gap-2.5 text-start sm:gap-3">
@@ -218,7 +229,7 @@ export function Rankings() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-xs font-semibold text-cream">{player.displayName}</span>
-                      {isYou && <Badge tone="accent">you</Badge>}
+                      {isYou && <Badge tone="accent">{tr('You', 'Vous', 'أنت')}</Badge>}
                     </div>
                     <div className="text-[10px] text-muted">@{player.username} · {flagEmoji(player.country)} {player.country}</div>
                   </div>
@@ -234,12 +245,26 @@ export function Rankings() {
                   </span>
                   <span className="sm:hidden"><LevelBadge level={player.level} size="sm" /></span>
                 </button>
-                {!isYou ? (
-                  <Button size="sm" variant="secondary" icon="plus" onClick={() => sendFriendRequest(player.username)} className="shrink-0 !h-8 !px-2.5 !text-[10px]">
-                    <span className="hidden sm:inline">Add</span>
+                {isYou ? (
+                  <span className="w-10 shrink-0" />
+                ) : blockedPlayer ? (
+                  <Badge tone="danger">{tr('Blocked', 'Bloqué', 'محظور')}</Badge>
+                ) : friend ? (
+                  <Button size="sm" variant="secondary" icon="check" disabled className="shrink-0 !h-8 !px-2.5 !text-[10px]">
+                    <span className="hidden sm:inline">{tr('Friends', 'Amis', 'أصدقاء')}</span>
+                  </Button>
+                ) : incoming ? (
+                  <Button size="sm" icon="check" onClick={() => acceptRequest(incoming.id)} className="shrink-0 !h-8 !px-2.5 !text-[10px]">
+                    <span className="hidden sm:inline">{tr('Accept', 'Accepter', 'قبول')}</span>
+                  </Button>
+                ) : outgoing ? (
+                  <Button size="sm" variant="ghost" icon="clock" disabled className="shrink-0 !h-8 !px-2.5 !text-[10px]">
+                    <span className="hidden sm:inline">{tr('Pending', 'En attente', 'قيد الانتظار')}</span>
                   </Button>
                 ) : (
-                  <span className="w-10 shrink-0" />
+                  <Button size="sm" variant="secondary" icon="plus" onClick={() => sendFriendRequest(player.username)} className="shrink-0 !h-8 !px-2.5 !text-[10px]">
+                    <span className="hidden sm:inline">{tr('Add', 'Ajouter', 'إضافة')}</span>
+                  </Button>
                 )}
               </div>
             );

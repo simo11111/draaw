@@ -722,6 +722,8 @@ interface AppStore {
   setDmFriend: (friend: Friend | null) => void;
   dmUnread: Record<string, number>;
   setDmUnread: (next: Record<string, number>) => void;
+  lastRoomCode: string | null;
+  forgetRoom: () => void;
   /** Permanently deletes the guest account on this device (server row + local session). */
   deleteGuestAccount: () => Promise<void>;
   lang: UiLanguage;
@@ -806,6 +808,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   socialErrorRef.current = socialError;
   const routePath = useRoute();
   const activeRoomCode = /^\/room\/([A-Za-z0-9]{3,12})/.exec(routePath)?.[1]?.toUpperCase() ?? null;
+  const [lastRoomCode, setLastRoomCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (activeRoomCode) setLastRoomCode(activeRoomCode);
+  }, [activeRoomCode]);
+  const forgetRoom = useCallback(() => setLastRoomCode(null), []);
   const socialIdentity = Boolean(cloudUser) || (isGuest && socialReady);
 
   /**
@@ -2011,6 +2018,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDmFriend,
     dmUnread,
     setDmUnread,
+    lastRoomCode,
+    forgetRoom,
     lang,
     dir,
     t: (key) => translate(lang, key),
@@ -2042,7 +2051,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, deleteGuestAccount, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, dmFriend, setDmFriend, dmUnread, setDmUnread, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, deleteGuestAccount, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, dmFriend, setDmFriend, dmUnread, setDmUnread, lastRoomCode, forgetRoom, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
