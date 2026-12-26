@@ -182,6 +182,11 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
           send(ws, { t: 'error', code: 'already_joined', message: 'Already joined.' });
           return;
         }
+        if (!room.engine && (message as { intent?: string }).intent === 'join') {
+          send(ws, { t: 'error', code: 'room_not_found', message: 'That room code does not exist. Check the code and try again.' });
+          ws.close(4004, 'room_not_found');
+          return;
+        }
         if (!room.engine) {
           const settings = sanitizeSettings(message.settings) ?? {};
           room.engine = new RoomEngine(code, {

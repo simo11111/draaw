@@ -35,10 +35,6 @@ export function CreateRoom() {
       toast(tr('Give your room a name.', 'Donnez un nom à votre salon.', 'أعطِ غرفتك اسمًا.'), 'error');
       return;
     }
-    if (visibility === 'private' && password.trim().length > 0 && password.trim().length < 4) {
-      toast(tr('Use at least 4 characters for the password.', 'Mot de passe : 4 caractères minimum.', 'استخدم 4 أحرف على الأقل لكلمة المرور.'), 'error');
-      return;
-    }
     setPendingRoom({
       name: name.trim(),
       roundSeconds,
@@ -49,6 +45,7 @@ export function CreateRoom() {
       maxPlayers,
       pointsGoal,
       code,
+      intent: 'create',
       customWords: customWords.split('\n').map((word) => word.trim()).filter(Boolean),
     });
     rememberRoom(code);

@@ -10,6 +10,7 @@ interface JoinInfo {
   avatarUrl?: string;
   avatarConfig?: { color: string; eyes: string; mouth: string; accessory: string };
   password?: string;
+  intent?: 'create' | 'join';
   settings?: Partial<RoomSettings>;
   reconnectToken?: string;
   /** A Supabase access token, or an async provider that fetches the current one. */
@@ -92,6 +93,10 @@ export class RoomSocket {
           this.closedByUser = true;
           this.ws?.close(4003, 'kicked');
         }
+        if (message.code === 'room_not_found') {
+          this.closedByUser = true;
+          this.ws?.close(4004, 'room_not_found');
+        }
       }
       if (message.t === 'pong') this.lastPong = Date.now();
       this.handlers.onMessage(message);
@@ -133,6 +138,7 @@ export class RoomSocket {
         avatarUrl: this.join.avatarUrl,
         avatarConfig: this.join.avatarConfig,
         password: this.join.password,
+        intent: this.join.intent,
         settings: this.join.settings,
         reconnectToken: this.token,
         accessToken,

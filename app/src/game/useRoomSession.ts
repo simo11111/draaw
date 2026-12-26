@@ -195,7 +195,8 @@ export function useRoomSession(code: string): RoomSession {
         avatarUrl: initialProfile.avatarUrl ?? undefined,
         avatarConfig: initialProfile.avatarConfig,
         password: initialPending?.password,
-        settings: initialPending
+        intent: initialPending?.intent ?? 'join',
+        settings: initialPending && initialPending.intent !== 'join'
           ? {
               name: initialPending.name,
               isPublic: initialPending.isPublic,

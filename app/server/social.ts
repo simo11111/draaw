@@ -498,6 +498,19 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
   return json({ ok: true, username: patch.username });
 }
 
+/** Permanently deletes a guest profile (and cascades its social data). */
+async function handleGuestDelete(request: Request, env: SocialEnv): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  if (identity.kind !== 'guest') {
+    throw new HttpError(403, 'guest_only', 'Only guest accounts can be deleted here. Sign in with a guest session first.');
+  }
+  const unlink = await sb(env, `guest_accounts?profile_id=eq.${identity.profileId}`, { method: 'DELETE' });
+  if (!unlink.ok) throw dbError(unlink, 'guest_accounts');
+  const removed = await sb(env, `profiles?id=eq.${identity.profileId}`, { method: 'DELETE' });
+  if (!removed.ok) throw dbError(removed, 'profiles');
+  return json({ ok: true });
+}
+
 async function handleState(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
   const me = identity.profileId;
@@ -925,6 +938,7 @@ export async function handleSocial(request: Request, env: SocialEnv, url: URL): 
     if (path === '/social/available' && isGet) return await handleAvailable(env, url);
     if (path === '/social/register' && method === 'POST') return await handleRegisterGuest(request, env);
     if (path === '/social/profile' && method === 'POST') return await handleProfile(request, env);
+    if (path === '/social/guest/delete' && method === 'POST') return await handleGuestDelete(request, env);
     if (path === '/social/state' && isGet) return await handleState(request, env);
     if (path === '/social/search' && isGet) return await handleSearch(request, env, url);
     if (path === '/social/request' && method === 'POST') return await handleRequestSend(request, env);

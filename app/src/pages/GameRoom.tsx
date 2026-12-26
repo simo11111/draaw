@@ -881,7 +881,9 @@ export function GameRoom({ code }: { code: string }) {
                 <Icon name={joinError.code === 'bad_password' ? 'lock' : joinError.code === 'room_full' ? 'users' : joinError.code === 'kicked' ? 'x' : 'alert'} size={24} />
               </div>
               <h1 className="mt-3 font-display text-xl font-bold">
-                {joinError.code === 'bad_password'
+                {joinError.code === 'room_not_found'
+                  ? tr('Room not found', 'Salon introuvable', 'الغرفة غير موجودة')
+                  : joinError.code === 'bad_password'
                   ? tr('This room is locked', 'Ce salon est verrouillé', 'هذه الغرفة مقفلة')
                   : joinError.code === 'room_full'
                     ? tr('This room is full', 'Ce salon est complet', 'هذه الغرفة ممتلئة')

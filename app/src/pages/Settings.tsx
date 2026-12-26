@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Progress, Segmented, Select, Toggle } from '../components/ui';
+import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Select, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
 import { AVATAR_BACKGROUNDS, AVATAR_SEEDS } from '../lib/avatar';
 import { isSupabaseConfigured } from '../config';
@@ -46,11 +46,35 @@ function AccountConnection() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { profile, cloudUser, isGuest, updateProfile, changeUsername, toast, signOut, tr } = useApp();
+  const { profile, cloudUser, isGuest, updateProfile, changeUsername, toast, signOut, deleteGuestAccount, tr } = useApp();
   const [username, setUsername] = useState(profile.username);
   const [newUsername, setNewUsername] = useState(profile.username);
   const [usernameBusy, setUsernameBusy] = useState(false);
   const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const deleteBox = isGuest ? (
+    <div className="mt-3 rounded-xl border border-danger/40 bg-danger/10 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-semibold text-cream">{tr('Delete guest account', 'Supprimer le compte invité', 'حذف حساب الضيف')}</div>
+          <p className="mt-0.5 text-[10px] text-muted">{tr('Erase this guest forever. Logging out keeps your saved guest; deleting removes it.', 'Effacer cet invité pour toujours. Se déconnecter conserve l’invité enregistré ; supprimer le retire.', 'امسح هذا الضيف نهائياً. تسجيل الخروج يُبقي الضيف محفوظاً على هذا الجهاز؛ الحذف يزيله.')}</p>
+        </div>
+        <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => setConfirmDelete(true)}>{tr('Delete account', 'Supprimer', 'حذف الحساب')}</Button>
+      </div>
+    </div>
+  ) : null;
+
+  const deleteModal = (
+    <Modal
+      open={confirmDelete}
+      onClose={() => setConfirmDelete(false)}
+      title={tr('Delete guest account', 'Supprimer le compte invité', 'حذف حساب الضيف')}
+      footer={<><Button type="button" variant="ghost" onClick={() => setConfirmDelete(false)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button><Button type="button" variant="danger" icon="trash" onClick={() => { setConfirmDelete(false); void deleteGuestAccount(); }}>{tr('Delete account', 'Supprimer le compte', 'حذف الحساب')}</Button></>}
+    >
+      <p className="text-sm leading-relaxed text-muted">{tr('This permanently deletes your guest profile, friends and history. This cannot be undone. Next time you play as guest on this device, a brand-new account will be created.', 'Ceci supprime définitivement votre profil invité, vos amis et votre historique. Irréversible. La prochaine fois en invité sur cet appareil, un nouveau compte sera créé.', 'هذا يحذف نهائياً ملف الضيف والأصدقاء والسجل. لا يمكن التراجع. في المرة القادمة كضيف على هذا الجهاز سيتم إنشاء حساب جديد.')}</p>
+    </Modal>
+  );
 
   if (!supabase) {
     return (
@@ -64,12 +88,14 @@ function AccountConnection() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-semibold text-cream">{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</div>
-                <p className="mt-0.5 text-[10px] text-muted">{tr('Leave this guest session and return to the welcome screen.', 'Quitter cette session invité et revenir à l’accueil.', 'اترك جلسة الضيف وارجع إلى شاشة الترحيب.')}</p>
+                <p className="mt-0.5 text-[10px] text-muted">{tr('Leave this guest session and return to the welcome screen. Your saved guest stays on this device.', 'Quitter cette session invité et revenir à l’accueil. Votre invité enregistré reste sur cet appareil.', 'اترك جلسة الضيف وارجع إلى شاشة الترحيب. ضيفك المحفوظ يبقى على هذا الجهاز.')}</p>
               </div>
               <Button type="button" size="sm" variant="danger" icon="logout" onClick={signOut}>{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</Button>
             </div>
           </div>
         )}
+        {deleteBox}
+        {deleteModal}
       </div>
     );
   }
@@ -214,12 +240,14 @@ function AccountConnection() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-[11px] font-semibold text-cream">{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</div>
-              <p className="mt-0.5 text-[10px] text-muted">{tr('Leave this guest session and return to the welcome screen.', 'Quitter cette session invité et revenir à l’accueil.', 'اترك جلسة الضيف وارجع إلى شاشة الترحيب.')}</p>
+              <p className="mt-0.5 text-[10px] text-muted">{tr('Leave this guest session and return to the welcome screen. Your saved guest stays on this device.', 'Quitter cette session invité et revenir à l’accueil. Votre invité enregistré reste sur cet appareil.', 'اترك جلسة الضيف وارجع إلى شاشة الترحيب. ضيفك المحفوظ يبقى على هذا الجهاز.')}</p>
             </div>
             <Button type="button" size="sm" variant="danger" icon="logout" onClick={signOut}>{tr('Log out', 'Se déconnecter', 'تسجيل الخروج')}</Button>
           </div>
         </div>
       )}
+      {deleteBox}
+      {deleteModal}
     </form>
   );
 }

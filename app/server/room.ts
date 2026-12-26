@@ -598,6 +598,15 @@ export class RoomDO {
 
     await this.loadEngine();
     let engine = this.engine;
+    if (!engine && (message as { intent?: string }).intent === 'join') {
+      this.send(ws, { t: 'error', code: 'room_not_found', message: 'That room code does not exist. Check the code and try again.' });
+      try {
+        ws.close(4004, 'room_not_found');
+      } catch {
+        /* already closed */
+      }
+      return;
+    }
     if (!engine) {
       const settings = sanitizeSettings(message.settings) ?? {};
       engine = new RoomEngine(this.code, {

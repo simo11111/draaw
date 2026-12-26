@@ -9,9 +9,11 @@ import {
   PRESENCE_HEARTBEAT_MS,
   checkUsernameFree,
   clearGuestToken,
+  deleteSocialGuest,
   effectivePresence,
   ensureGuestToken,
   fetchSocialState,
+  readGuestToken,
   registerGuestSocial,
   respondFriendInvite,
   sendFriendInvite,
@@ -192,6 +194,8 @@ export interface PendingRoom {
   pointsGoal: number;
   code: string;
   autoStart?: boolean;
+  /** 'create' makes a new room with these settings; 'join' must already exist (default on direct navigation). */
+  intent?: 'create' | 'join';
   customWords?: string[];
 }
 
@@ -709,6 +713,8 @@ interface AppStore {
   /** Saves the first-visit guest profile and enters the app. */
   completeOnboarding: (input: OnboardingInput) => Promise<string | null>;
   signOut: () => void;
+  /** Permanently deletes the guest account on this device (server row + local session). */
+  deleteGuestAccount: () => Promise<void>;
   lang: UiLanguage;
   dir: 'ltr' | 'rtl';
   t: (key: CommonKey) => string;
@@ -1679,6 +1685,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         maxPlayers: 20,
         pointsGoal: 300,
         code,
+        intent: 'join',
       });
       setData((prev) => ({
         ...prev,
@@ -1750,6 +1757,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       navigate('/home');
     };
 
+    // A saved guest identity on this device resumes as-is: logging out never
+    // deletes it — only the explicit delete-account action does.
+    if (!cloudUserRef.current && readGuestToken()) {
+      setIsGuest(true);
+      writeGuest(true);
+      setAuthScreen(false);
+      setSessionNotice(null);
+      navigate('/lobby');
+      return;
+    }
+
     // When a cloud session exists (or a previous identity is present), sign out
     // fully first so the guest never inherits the previous account.
     if (cloudUserRef.current || supabase) {
@@ -1776,6 +1794,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     const finish = () => {
+      if (isGuestRef.current && !cloudUserRef.current) {
+        // Soft guest logout: the saved identity (token + local profile) stays
+        // on this device. "Play as guest" resumes it; delete is separate.
+        writeGuest(false);
+        setIsGuest(false);
+        setCloudUser(null);
+        setSocialReady(false);
+        setRoomInvites([]);
+        setBlocked([]);
+        setSocialError(null);
+        setSocialMissing([]);
+        setSessionNotice(null);
+        setAuthScreen(false);
+        setPendingRoom(null);
+        lastSocialSignatureRef.current = '';
+        navigate('/home');
+        window.setTimeout(() => {
+          signingOutRef.current = false;
+        }, 1500);
+        return;
+      }
       clearSessionStorage();
       setCloudUser(null);
       setIsGuest(false);
@@ -1808,6 +1847,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
         finish();
       }
     })();
+  }, []);
+
+  const deleteGuestAccount = useCallback(async () => {
+    signingOutRef.current = true;
+    try {
+      if (isGuestRef.current && socialReadyRef.current) {
+        await sendSocialPresence('offline').catch(() => {});
+      }
+      await deleteSocialGuest().catch(() => {});
+    } finally {
+      clearSessionStorage();
+      setCloudUser(null);
+      setIsGuest(false);
+      writeGuest(false);
+      setSocialReady(false);
+      setRoomInvites([]);
+      setBlocked([]);
+      setSocialError(null);
+      setSocialMissing([]);
+      setSessionNotice(null);
+      setAuthScreen(false);
+      setPendingRoom(null);
+      lastSocialSignatureRef.current = '';
+      localProfileRef.current = null;
+      setData(seed());
+      navigate('/home');
+      window.setTimeout(() => {
+        signingOutRef.current = false;
+      }, 1500);
+    }
   }, []);
 
   const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
@@ -1846,6 +1915,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     continueAsGuest,
     completeOnboarding,
     signOut,
+    deleteGuestAccount,
     lang,
     dir,
     t: (key) => translate(lang, key),
@@ -1877,7 +1947,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingRoom,
     refreshCloudProfile,
     go,
-  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
+  }), [data, cloudUser, authReady, sessionNotice, clearSessionNotice, roomInvites, blocked, roomInvitesError, socialError, socialMissing, socialLoading, socialIdentity, authScreen, isGuest, continueAsGuest, completeOnboarding, signOut, deleteGuestAccount, lang, dir, toasts, toast, achievementCelebration, dismissAchievementCelebration, updateProfile, changeUsername, updateSettings, addXp, recordMatch, unlockAchievement, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, unblockUser, sendRoomInvite, dismissInvite, joinInvite, refreshSocial, rememberRoom, resetDemo, pendingRoom, refreshCloudProfile, go]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

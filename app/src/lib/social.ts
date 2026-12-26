@@ -240,6 +240,12 @@ export async function updateSocialProfile(patch: GuestProfilePatch): Promise<{ e
   return result.error ? { error: result.error } : {};
 }
 
+/** Permanently deletes the guest profile behind the stored guest token. */
+export async function deleteSocialGuest(): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>('/social/guest/delete', { method: 'POST', body: {} });
+  return result.error ? { error: result.error } : {};
+}
+
 export async function fetchSocialState(): Promise<{ state?: SocialState; error?: SocialError }> {
   const result = await socialCall<SocialState>('/social/state');
   return result.error ? { error: result.error } : { state: result.data };
