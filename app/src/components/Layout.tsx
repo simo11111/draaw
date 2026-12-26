@@ -115,7 +115,7 @@ function ProfileMenu() {
             onClick={() => updateSettings({ sound: !settings.sound })}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"
           >
-            <Icon name={settings.sound ? 'volume' : 'volumeOff'} size={15} className="text-muted" /> Sound {settings.sound ? 'on' : 'off'}
+            <Icon name={settings.sound ? 'volume' : 'volumeOff'} size={15} className="text-muted" /> {settings.sound ? tr('Sound on', 'Son activé', 'الصوت يعمل') : tr('Sound off', 'Son coupé', 'الصوت متوقف')}
           </button>
           <button
             onClick={() => {

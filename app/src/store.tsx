@@ -3,7 +3,7 @@ import { dirFor, t as translate, tri, type CommonKey, type UiLanguage } from './
 import { navigate, useRoute } from './router';
 import { normalizeCountryCode } from './lib/countries';
 import { SESSION_EXPIRED_MESSAGE, sessionIsExpired } from './lib/session';
-import { DEFAULT_SOUND_VOLUMES, installAudioUnlock, type SoundVolumes } from './lib/audio';
+import { DEFAULT_SOUND_VOLUMES, installAudioUnlock, playSound, type SoundVolumes } from './lib/audio';
 import { normalizeUsername, usernameProblem } from './lib/avatar';
 import {
   PRESENCE_HEARTBEAT_MS,
@@ -787,6 +787,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toastId = useRef(0);
   const guestRegisteringRef = useRef(false);
   const lastSocialSignatureRef = useRef('');
+  const knownIncomingRef = useRef<Set<string> | null>(null);
+  const dmTotalRef = useRef<number | null>(null);
   const socialFirstLoadRef = useRef(true);
   const socialBusyRef = useRef(false);
   const loadSocialRef = useRef<() => void>(() => {});
@@ -1095,14 +1097,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void fetchDmInbox().then(({ conversations }) => {
         if (!conversations) return;
         const next: Record<string, number> = {};
+        let total = 0;
         for (const conversation of conversations) {
           if (conversation.unread > 0) next[conversation.userId] = conversation.unread;
+          total += conversation.unread;
         }
         setDmUnread(next);
+        if (dmTotalRef.current !== null && total > dmTotalRef.current) {
+          const top = [...conversations].sort((a, b) => b.unread - a.unread)[0];
+          const senderName = top ? dataRef.current.friends.find((f) => f.userId === top.userId)?.displayName : undefined;
+          const currentLang = dataRef.current.settings.language;
+          toast(
+            tri(currentLang, senderName ? `New message from ${senderName}` : 'You have a new message', senderName ? `Nouveau message de ${senderName}` : 'Nouveau message', senderName ? `رسالة جديدة من ${senderName}` : 'لديك رسالة جديدة'),
+            'info',
+          );
+          playSound('invite', dataRef.current.settings.sound, dataRef.current.settings.soundVolumes);
+        }
+        dmTotalRef.current = total;
       });
       setSocialMissing(state.missingTables ?? []);
       const me = { id: dataRef.current.profile.id, username: dataRef.current.profile.username };
       const mapped = stateToStore(state, me);
+      {
+        const incoming = mapped.requests.filter((r) => r.direction === 'in');
+        const incomingIds = new Set(incoming.map((r) => r.id));
+        if (knownIncomingRef.current !== null) {
+          for (const req of incoming) {
+            if (!knownIncomingRef.current.has(req.id)) {
+              const currentLang = dataRef.current.settings.language;
+              toast(
+                tri(currentLang, `New friend request from ${req.displayName}`, `Nouvelle demande d’ami de ${req.displayName}`, `طلب صداقة جديد من ${req.displayName}`),
+                'info',
+              );
+              playSound('invite', dataRef.current.settings.sound, dataRef.current.settings.soundVolumes);
+            }
+          }
+        }
+        knownIncomingRef.current = incomingIds;
+      }
       const signature = JSON.stringify({
         friends: mapped.friends.map((f) => [
           f.userId ?? f.id,
@@ -1110,6 +1142,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           f.displayName,
           f.avatar,
           f.avatarColor ?? null,
+          f.avatarUrl ?? null,
+          f.avatarConfig?.color ?? null,
+          f.avatarConfig?.eyes ?? null,
+          f.avatarConfig?.mouth ?? null,
+          f.avatarConfig?.accessory ?? null,
           f.level,
           f.country,
           f.online,

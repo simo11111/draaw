@@ -256,7 +256,7 @@ function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) 
 // ------------------------------------------------------------------ lobby
 
 function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: ReturnType<typeof useRoomSession>; onOpenPlayer: (player: PlayerView) => void }) {
-  const { profile, toast, tr, lang } = useApp();
+  const { profile, toast, tr, lang, friends, setFriendsDrawerOpen } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seconds, setSeconds] = useState(room.settings.roundSeconds);
   const [goal, setGoal] = useState(room.settings.pointsGoal);
@@ -274,6 +274,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
   latestVersion.current = room.version;
   const saveTimer = useRef<number | null>(null);
   const connectedCount = room.players.filter((player) => player.connected).length;
+  const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const invite = roomInvite(room.code);
 
   // The room snapshot is the single source of truth: whenever the engine
@@ -385,6 +386,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
           <p className="mt-1 text-xs text-muted">{tr(`Hosted by ${room.players.find((p) => p.id === room.hostId)?.name ?? 'someone'}`, `Hébergé par ${room.players.find((p) => p.id === room.hostId)?.name ?? 'quelqu’un'}`, `المضيف ${room.players.find((p) => p.id === room.hostId)?.name ?? 'شخص ما'}`)} · {room.settings.pointsGoal ? tr(`first to ${room.settings.pointsGoal} pts`, `premier à ${room.settings.pointsGoal} pts`, `الهدف ${room.settings.pointsGoal} نقطة`) : tr('endless', 'sans fin', 'بلا نهاية')} · {tr(`${room.settings.roundSeconds}s turns`, `tours de ${room.settings.roundSeconds}s`, `الجولة ${room.settings.roundSeconds} ثانية`)}</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" icon="users" onClick={() => setFriendsDrawerOpen(true)}>{tr('Friends', 'Amis', 'الأصدقاء')}{onlineFriendCount > 0 ? ` (${onlineFriendCount})` : ''}</Button>
           <Button variant="secondary" size="sm" icon="share" onClick={share}>{tr('Invite', 'Inviter', 'دعوة')}</Button>
           {session.isHost && <Button variant="secondary" size="sm" icon="settings" onClick={() => setSettingsOpen(true)}>{tr('Settings', 'Paramètres', 'الإعدادات')}</Button>}
         </div>
@@ -1164,8 +1166,8 @@ function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: R
   const connection =
     status === 'open' ? 'live' : status === 'local' ? 'practice' : status === 'connecting' || status === 'reconnecting' ? 'reconnecting' : 'offline';
   const copyCode = async () => {
-    if (await copyText(room.code)) toast('Room code copied', 'success');
-    else toast('Could not copy the code', 'error');
+    if (await copyText(room.code)) toast(tr('Room code copied', 'Code du salon copié', 'تم نسخ رمز الغرفة'), 'success');
+    else toast(tr('Could not copy the code', 'Impossible de copier le code', 'تعذر نسخ الرمز'), 'error');
   };
   return (
     <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
@@ -1176,7 +1178,7 @@ function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: R
           <div className="min-w-0">
             <div className="hidden truncate text-xs font-semibold text-cream sm:block">{room.settings.name}</div>
             <div className="flex items-center gap-1 text-[9px] text-muted">
-              <button onClick={copyCode} className="font-mono tracking-widest transition hover:text-cream" title="Copy room code" aria-label="Copy room code">{room.code} ⧉</button>
+              <button onClick={copyCode} className="font-mono tracking-widest transition hover:text-cream" title={tr('Copy room code', 'Copier le code', 'نسخ الرمز')} aria-label={tr('Copy room code', 'Copier le code', 'نسخ الرمز')}>{room.code} ⧉</button>
               <span className="hidden sm:inline">·</span>
               <span className="hidden items-center gap-0.5 sm:inline-flex"><Icon name="users" size={8} /> {room.players.length}</span>
               <ConnectionBadge status={connection} className="ms-1" />
@@ -1195,13 +1197,13 @@ function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: R
               <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-success px-1 text-[10px] font-bold text-ink">{onlineFriendCount}</span>
             )}
           </button>
-          <IconButton name={soundOn ? 'volume' : 'volumeOff'} label={soundOn ? 'Mute game sounds' : 'Unmute game sounds'} onClick={onToggleSound} />
-          <IconButton name="link" label="Copy invite link" onClick={onShare} />
+          <IconButton name={soundOn ? 'volume' : 'volumeOff'} label={soundOn ? tr('Mute game sounds', 'Couper le son', 'كتم الصوت') : tr('Unmute game sounds', 'Activer le son', 'تشغيل الصوت')} onClick={onToggleSound} />
+          <IconButton name="link" label={tr('Copy invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة')} onClick={onShare} />
           <div className="hidden sm:block">
             <Button variant="secondary" size="sm" icon="door" onClick={() => navigate('/lobby')}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
           </div>
           <div className="sm:hidden">
-            <IconButton name="door" label="Leave room" onClick={() => navigate('/lobby')} />
+            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={() => navigate('/lobby')} />
           </div>
         </div>
       </div>

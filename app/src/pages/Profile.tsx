@@ -81,18 +81,25 @@ export function Profile({ username }: { username?: string }) {
     }
     let cancelled = false;
     setCloudState('loading');
-    void fetchProfileByUsername(requested).then((row) => {
-      if (cancelled) return;
-      if (row) {
-        setCloud(row);
-        setCloudState('found');
-      } else {
-        setCloud(null);
-        setCloudState('missing');
-      }
-    });
+    const fetchOnce = () =>
+      fetchProfileByUsername(requested).then((row) => {
+        if (cancelled) return;
+        if (row) {
+          setCloud(row);
+          setCloudState('found');
+        } else {
+          setCloud(null);
+          setCloudState('missing');
+        }
+      });
+    void fetchOnce();
+    // Silent refresh so photo/character/stats changes appear without a reload.
+    const timer = window.setInterval(() => {
+      void fetchOnce();
+    }, 10_000);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, [requested]);
 

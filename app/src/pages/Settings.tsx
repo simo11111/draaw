@@ -177,7 +177,7 @@ function AccountConnection() {
             <p className="mt-1.5 text-[10px] text-muted">PNG, JPEG or WebP · up to 2 MB</p>
           </div>
           <form onSubmit={savePassword} className="space-y-2">
-            <Input label="New password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
+            <Input label={tr('New password', 'Nouveau mot de passe', 'كلمة سر جديدة')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
             <Button type="submit" size="sm" variant="secondary" icon="lock" disabled={busy}>Update password</Button>
           </form>
         </div>
@@ -192,7 +192,7 @@ function AccountConnection() {
           <div className="mt-2 flex flex-wrap items-start gap-2">
             <div className="min-w-[180px] flex-1">
               <Input
-                label="New username"
+                label={tr('New username', 'Nouveau pseudo', 'اسم مستخدم جديد')}
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16))}
                 minLength={3}
@@ -215,12 +215,12 @@ function AccountConnection() {
     <form onSubmit={submit} className="space-y-3">
       <div className="flex items-center gap-1.5 text-[11px] text-success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> Account service ready · sign in to sync your progress</div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+        <Input label={tr('Email', 'E-mail', 'البريد الإلكتروني')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
         {mode === 'signup' && (
-          <Input label="Username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="your_name" minLength={3} maxLength={16} required />
+          <Input label={tr('Username', 'Pseudo', 'اسم المستخدم')} value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder="your_name" minLength={3} maxLength={16} required />
         )}
         {mode !== 'reset' && (
-          <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
+          <Input label={tr('Password', 'Mot de passe', 'كلمة السر')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -264,7 +264,7 @@ export function Settings() {
         kicker={tr('Make it yours', 'À votre façon', 'اجعله لك')}
         title={tr('Settings', 'Réglages', 'الإعدادات')}
         subtitle={tr('Sound, language, privacy and everything in between.', 'Son, langue, confidentialité et tout le reste.', 'الصوت واللغة والخصوصية وكل شيء بينها.')}
-        action={<Badge tone="gold"><Icon name="star" size={10} /> Level {profile.level} · {rank.name}</Badge>}
+        action={<Badge tone="gold"><Icon name="star" size={10} /> {tr('Level', 'Niveau', 'المستوى')} {profile.level} · {rank.name}</Badge>}
       />
 
       <div className="grid items-start gap-5 lg:grid-cols-[210px_1fr]">
@@ -278,12 +278,12 @@ export function Settings() {
           </Card>
           <div className="mt-3 rounded-xl border border-line/60 bg-card/40 p-3 text-[10px] leading-relaxed text-muted">
             <Icon name="sparkles" size={11} className="me-1 inline text-accent" />
-            Changes save automatically in this browser.
+            {tr('Changes save automatically in this browser.', 'Les modifications sont enregistrées automatiquement dans ce navigateur.', 'تُحفظ التغييرات تلقائياً في هذا المتصفح.')}
           </div>
         </aside>
 
         <div className="min-w-0 space-y-4">
-          <SectionCard id="account" title={tr('Account', 'Compte', 'الحساب')} subtitle="Your identity on MIMO DRAW" icon="user">
+          <SectionCard id="account" title={tr('Account', 'Compte', 'الحساب')} subtitle={tr('Your identity on MIMO DRAW', 'Votre identité sur MIMO DRAW', 'هويتك في MIMO DRAW')} icon="user">
             <div className="flex flex-wrap items-center gap-4">
               <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={64} frame={profile.avatarFrame} />
               <div className="min-w-0 flex-1">
@@ -305,7 +305,7 @@ export function Settings() {
             </div>
           </SectionCard>
 
-          <SectionCard id="appearance" title={tr('Appearance', 'Apparence', 'المظهر')} subtitle="Theme accent and profile colour" icon="palette">
+          <SectionCard id="appearance" title={tr('Appearance', 'Apparence', 'المظهر')} subtitle={tr('Theme accent and profile colour', 'Couleur du thème et du profil', 'لون السمة والبروفايل')} icon="palette">
             <div className="grid gap-2 sm:grid-cols-3">
               {THEMES.map((theme) => (
                 <button
@@ -356,13 +356,13 @@ export function Settings() {
               </div>
             </div>
             <div className="mt-4">
-              <Select label="Avatar frame" value={profile.avatarFrame} onChange={(e) => updateProfile({ avatarFrame: e.target.value as typeof profile.avatarFrame })}>
+              <Select label={tr('Avatar frame', 'Cadre d’avatar', 'إطار الصورة')} value={profile.avatarFrame} onChange={(e) => updateProfile({ avatarFrame: e.target.value as typeof profile.avatarFrame })}>
                 {['none', 'bronze', 'silver', 'gold', 'crimson'].map((frame) => <option key={frame} value={frame}>{frame}</option>)}
               </Select>
             </div>
           </SectionCard>
 
-          <SectionCard id="language" title={tr('Language', 'Langue', 'اللغة')} subtitle="Interface language and text direction" icon="globe">
+          <SectionCard id="language" title={tr('Language', 'Langue', 'اللغة')} subtitle={tr('Interface language and text direction', 'Langue d’interface et sens du texte', 'لغة الواجهة واتجاه النص')} icon="globe">
             <div className="grid gap-2 sm:grid-cols-3">
               {UI_LANGUAGES.map((language) => (
                 <button
@@ -381,10 +381,10 @@ export function Settings() {
             <p className="mt-3 text-[11px] text-muted">Arabic automatically switches the whole interface to a right-to-left layout. Game words can be English, French, Arabic or Darija independently of the interface language.</p>
           </SectionCard>
 
-          <SectionCard id="audio" title={tr('Sound & music', 'Son et musique', 'الصوت والموسيقى')} subtitle="Game effects and ambient music" icon="volume">
-            <Toggle checked={settings.sound} onChange={(sound) => updateSettings({ sound })} label="Sound effects" description="Guesses, countdown ticks, reactions and medal unlocks" />
+          <SectionCard id="audio" title={tr('Sound & music', 'Son et musique', 'الصوت والموسيقى')} subtitle={tr('Game effects and ambient music', 'Effets sonores et musique d’ambiance', 'المؤثرات الصوتية وموسيقى الخلفية')} icon="volume">
+            <Toggle checked={settings.sound} onChange={(sound) => updateSettings({ sound })} label={tr('Sound effects', 'Effets sonores', 'المؤثرات الصوتية')} description={tr('Guesses, countdown ticks, reactions and medal unlocks', 'Trouvailles, décomptes, réactions et médailles', 'التخمينات وعدّادات الوقت والتفاعلات والميداليات')} />
             <div className="my-2 border-t border-line/50" />
-            <Toggle checked={settings.music} onChange={(music) => updateSettings({ music })} label="Background music" description="A soft crimson lounge loop while you browse the lobby" />
+            <Toggle checked={settings.music} onChange={(music) => updateSettings({ music })} label={tr('Background music', 'Musique de fond', 'موسيقى الخلفية')} description={tr('A soft crimson lounge loop while you browse the lobby', 'Une boucle douce pendant que vous explorez le salon', 'موسيقى هادئة أثناء تصفح اللوبي')} />
             <div className="mt-4 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Effect volume by group</span>
@@ -422,11 +422,11 @@ export function Settings() {
             </div>
           </SectionCard>
 
-          <SectionCard id="notifications" title={tr('Notifications', 'Notifications', 'الإشعارات')} subtitle="What MIMO DRAW tells you about" icon="bell">
-            <Toggle checked={settings.notifications} onChange={(notifications) => updateSettings({ notifications })} label="Game and friend notifications" description="Friend requests, invites and when it is your turn to draw" />
+          <SectionCard id="notifications" title={tr('Notifications', 'Notifications', 'الإشعارات')} subtitle={tr('What MIMO DRAW tells you about', 'Ce que MIMO DRAW vous signale', 'ما يُعلمك به MIMO DRAW')} icon="bell">
+            <Toggle checked={settings.notifications} onChange={(notifications) => updateSettings({ notifications })} label={tr('Game and friend notifications', 'Notifications de jeu et d’amis', 'إشعارات اللعبة والأصدقاء')} description={tr('Friend requests, invites and when it is your turn to draw', 'Demandes d’ami, invitations et votre tour de dessiner', 'طلبات الصداقة والدعوات ودورك في الرسم')} />
           </SectionCard>
 
-          <SectionCard id="privacy" title={tr('Privacy', 'Confidentialité', 'الخصوصية')} subtitle="Who sees your profile and stats" icon="lock">
+          <SectionCard id="privacy" title={tr('Privacy', 'Confidentialité', 'الخصوصية')} subtitle={tr('Who sees your profile and stats', 'Qui voit votre profil et vos stats', 'من يرى ملفك وإحصائياتك')} icon="lock">
             <div className="mb-3">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Profile visibility</span>
               <Segmented value={profile.privacy} onChange={(privacy) => updateProfile({ privacy })} options={[{ value: 'public', label: 'Public' }, { value: 'friends', label: 'Friends' }, { value: 'private', label: 'Private' }]} />
@@ -437,10 +437,10 @@ export function Settings() {
             </div>
           </SectionCard>
 
-          <SectionCard id="accessibility" title={tr('Accessibility', 'Accessibilité', 'إمكانية الوصول')} subtitle="Comfort while drawing and reading" icon="eye">
-            <Toggle checked={settings.reducedMotion} onChange={(reducedMotion) => updateSettings({ reducedMotion })} label="Reduce motion" description="Disable floating, bouncing and long transitions" />
+          <SectionCard id="accessibility" title={tr('Accessibility', 'Accessibilité', 'إمكانية الوصول')} subtitle={tr('Comfort while drawing and reading', 'Confort pour dessiner et lire', 'راحة أثناء الرسم والقراءة')} icon="eye">
+            <Toggle checked={settings.reducedMotion} onChange={(reducedMotion) => updateSettings({ reducedMotion })} label={tr('Reduce motion', 'Réduire les animations', 'تقليل الحركة')} description={tr('Disable floating, bouncing and long transitions', 'Désactive les flottages et les longues transitions', 'يعطّل الحركات والانتقالات الطويلة')} />
             <div className="my-2 border-t border-line/50" />
-            <Toggle checked={settings.highContrast} onChange={(highContrast) => updateSettings({ highContrast })} label="High contrast" description="Stronger borders and brighter secondary text" />
+            <Toggle checked={settings.highContrast} onChange={(highContrast) => updateSettings({ highContrast })} label={tr('High contrast', 'Contraste élevé', 'تباين عالٍ')} description={tr('Stronger borders and brighter secondary text', 'Bordures plus fortes et texte plus lumineux', 'حدود أقوى ونص أوضح')} />
             <p className="mt-3 text-[10px] text-muted">Tip: the canvas works with mouse, touch and stylus pressure-free input. Keyboard shortcuts: Ctrl+Z undo on the canvas.</p>
           </SectionCard>
 
