@@ -278,11 +278,13 @@ export function Friends() {
           </div>
           <div className="divide-y divide-line/40">
             {roomInvites.map((roomInvite) => (
-              <div key={roomInvite.id} className="animate-message-in flex flex-wrap items-center gap-3 px-4 py-3">
-                <Avatar seed={roomInvite.senderAvatar} imageUrl={(roomInvite as any).senderAvatarUrl} bg={roomInvite.senderAvatarColor} config={(roomInvite as any).senderAvatarConfig} name={roomInvite.senderName} size={36} />
+              <div key={roomInvite.id} className={`animate-message-in flex flex-wrap items-center gap-3 px-4 py-3 ${roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipInviteSpecialEnabled ? 'vip-banner' : ''}`} {...(roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipInviteSpecialEnabled ? { 'data-style': roomInvite.senderVipBanner || 'royal' } : {})}>
+                <Avatar seed={roomInvite.senderAvatar} imageUrl={(roomInvite as any).senderAvatarUrl} bg={roomInvite.senderAvatarColor} config={(roomInvite as any).senderAvatarConfig} name={roomInvite.senderName} size={36} vip={Boolean(roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold text-cream">
-                    {roomInvite.senderName} {tr('invited you', 'vous a invité', 'دعاك')}
+                  <div className="flex items-center gap-1.5 truncate text-xs font-semibold text-cream">
+                    <span className={roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : ''}><bdi>{roomInvite.senderName}</bdi></span>
+                    {roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
+                    <span>{tr('invited you', 'vous a invité', 'دعاك')}</span>
                   </div>
                   <div className="truncate text-[10px] text-muted">
                     {roomInvite.roomName} · <span className="font-mono tracking-wider">{roomInvite.roomCode}</span>
@@ -369,7 +371,7 @@ export function Friends() {
               const textClass = presence === 'in_room' ? 'text-gold' : presence === 'online' ? 'text-success' : 'text-muted';
               const inRoom = presence === 'in_room';
               return (
-                <Card key={friend.id} className="group animate-message-in p-3 transition hover:border-accent/40">
+                <Card key={friend.id} className={`group animate-message-in p-3 transition hover:border-accent/40 ${friend.isVip && systemSettings.vipEnabled && systemSettings.vipBannerEnabled ? 'vip-row' : ''}`}>
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
@@ -377,13 +379,13 @@ export function Friends() {
                       onClick={() => go('/profile/' + friend.username)}
                       aria-label={tr(`View ${friend.displayName}'s profile`, `Voir le profil de ${friend.displayName}`, `عرض ملف ${friend.displayName}`)}
                     >
-                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={48} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled)} />
+                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={48} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 rounded-full border-2 border-card ${dotClass}`} />
                     </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className={`truncate text-sm font-semibold ${friend.isVip && systemSettings.vipEnabled ? 'vip-name' : 'text-cream'}`}><bdi>{friend.displayName}</bdi></span>
-                        {friend.isVip && systemSettings.vipEnabled && <VipBadge />}
+                        <span className={`truncate text-sm font-semibold ${friend.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}><bdi>{friend.displayName}</bdi></span>
+                        {friend.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                         <LevelBadge level={friend.level} size="sm" />
                         {friend.userId && dmUnread[friend.userId] ? (
                           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{dmUnread[friend.userId]}</span>

@@ -232,6 +232,8 @@ export interface GuestProfilePatch {
   avatarUrl?: string | null;
   isVip?: boolean;
   avatarFrame?: string;
+  vipBanner?: string;
+  vipRoomTheme?: string;
   bio?: string;
   country?: string | null;
   privacy?: string;
@@ -275,7 +277,22 @@ export interface SystemSettings {
   vipMonthlyPrice: string;
   vipYearlyPrice: string;
   vipLifetimePrice: string;
+  vipFrameEnabled: boolean;
+  vipBadgeEnabled: boolean;
+  vipNameEnabled: boolean;
+  vipJoinSoundEnabled: boolean;
+  vipBannerEnabled: boolean;
+  vipInviteSpecialEnabled: boolean;
+  vipBannersAllowed: string[];
+  vipRoomThemeEnabled: boolean;
+  vipRoomThemesAllowed: string[];
 }
+
+export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy'] as const;
+export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
+
+export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
+export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
   defaultRoundSeconds: 80,
@@ -308,6 +325,15 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   vipMonthlyPrice: '$4.99',
   vipYearlyPrice: '$39.99',
   vipLifetimePrice: '$99.99',
+  vipFrameEnabled: true,
+  vipBadgeEnabled: true,
+  vipNameEnabled: true,
+  vipJoinSoundEnabled: true,
+  vipBannerEnabled: true,
+  vipInviteSpecialEnabled: true,
+  vipBannersAllowed: [...VIP_BANNER_STYLES],
+  vipRoomThemeEnabled: true,
+  vipRoomThemesAllowed: [...VIP_ROOM_THEMES],
 };
 
 export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings; error?: SocialError }> {

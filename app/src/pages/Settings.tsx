@@ -285,7 +285,7 @@ export function Settings() {
         <div className="min-w-0 space-y-4">
           <SectionCard id="account" title={tr('Account', 'Compte', 'الحساب')} subtitle={tr('Your identity on MIMO DRAW', 'Votre identité sur MIMO DRAW', 'هويتك في MIMO DRAW')} icon="user">
             <div className="flex flex-wrap items-center gap-4">
-              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={64} frame={profile.avatarFrame} vip={Boolean(profile.isVip && systemSettings.vipEnabled)} />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={64} frame={profile.avatarFrame} vip={Boolean(profile.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-lg font-bold">{profile.displayName}</span>

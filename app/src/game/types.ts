@@ -41,6 +41,7 @@ export interface RoomSettings {
   roundEndSeconds?: number;
   hostGraceSeconds?: number;
   chatEnabled?: boolean;
+  roomTheme?: string;
 }
 
 export interface AvatarConfig {
@@ -57,6 +58,7 @@ export interface PlayerState {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  vipBanner?: string;
   score: number;
   roundPoints: number;
   isHost: boolean;
@@ -96,6 +98,7 @@ export interface ChatMessage {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   vip?: boolean;
+  vipBanner?: string;
   color?: string;
   text: string;
   ts: number;
@@ -124,6 +127,7 @@ export interface PlayerView {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  vipBanner?: string;
   score: number;
   roundPoints: number;
   isHost: boolean;

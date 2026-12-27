@@ -35,7 +35,21 @@ export interface SystemSettings {
   vipMonthlyPrice: string;
   vipYearlyPrice: string;
   vipLifetimePrice: string;
+  vipFrameEnabled: boolean;
+  vipBadgeEnabled: boolean;
+  vipNameEnabled: boolean;
+  vipJoinSoundEnabled: boolean;
+  vipBannerEnabled: boolean;
+  vipInviteSpecialEnabled: boolean;
+  vipBannersAllowed: string[];
+  vipRoomThemeEnabled: boolean;
+  vipRoomThemesAllowed: string[];
 }
+
+export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
+export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
+export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy'] as const;
+export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
   defaultRoundSeconds: 80,
@@ -68,6 +82,15 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   vipMonthlyPrice: '$4.99',
   vipYearlyPrice: '$39.99',
   vipLifetimePrice: '$99.99',
+  vipFrameEnabled: true,
+  vipBadgeEnabled: true,
+  vipNameEnabled: true,
+  vipJoinSoundEnabled: true,
+  vipBannerEnabled: true,
+  vipInviteSpecialEnabled: true,
+  vipBannersAllowed: [...VIP_BANNER_STYLES],
+  vipRoomThemeEnabled: true,
+  vipRoomThemesAllowed: [...VIP_ROOM_THEMES],
 };
 
 /** camelCase setting -> snake_case storage key */
@@ -102,6 +125,15 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   vipMonthlyPrice: 'vip_monthly_price',
   vipYearlyPrice: 'vip_yearly_price',
   vipLifetimePrice: 'vip_lifetime_price',
+  vipFrameEnabled: 'vip_frame_enabled',
+  vipBadgeEnabled: 'vip_badge_enabled',
+  vipNameEnabled: 'vip_name_enabled',
+  vipJoinSoundEnabled: 'vip_join_sound_enabled',
+  vipBannerEnabled: 'vip_banner_enabled',
+  vipInviteSpecialEnabled: 'vip_invite_special_enabled',
+  vipBannersAllowed: 'vip_banners_allowed',
+  vipRoomThemeEnabled: 'vip_room_theme_enabled',
+  vipRoomThemesAllowed: 'vip_room_themes_allowed',
 };
 
 const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
@@ -131,6 +163,13 @@ const BOOL_KEYS: (keyof SystemSettings)[] = [
   'maintenanceMode',
   'announcementEnabled',
   'vipEnabled',
+  'vipFrameEnabled',
+  'vipBadgeEnabled',
+  'vipNameEnabled',
+  'vipJoinSoundEnabled',
+  'vipBannerEnabled',
+  'vipInviteSpecialEnabled',
+  'vipRoomThemeEnabled',
 ];
 
 const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice'];
@@ -143,7 +182,15 @@ export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> 
   for (const key of Object.keys(SYSTEM_KEY_MAP) as (keyof SystemSettings)[]) {
     const value = raw[key];
     if (value === undefined) continue;
-    if (key === 'guessPoints') {
+    if (key === 'vipBannersAllowed') {
+      if (!Array.isArray(value)) continue;
+      const allowed = value.filter((v): v is string => typeof v === 'string' && (VIP_BANNER_STYLES as readonly string[]).includes(v));
+      out.vipBannersAllowed = allowed.length ? allowed : [...VIP_BANNER_STYLES];
+    } else if (key === 'vipRoomThemesAllowed') {
+      if (!Array.isArray(value)) continue;
+      const allowed = value.filter((v): v is string => typeof v === 'string' && (VIP_ROOM_THEMES as readonly string[]).includes(v));
+      out.vipRoomThemesAllowed = allowed.length ? allowed : [...VIP_ROOM_THEMES];
+    } else if (key === 'guessPoints') {
       if (!Array.isArray(value)) continue;
       const points = value
         .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))

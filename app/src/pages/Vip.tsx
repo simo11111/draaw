@@ -2,9 +2,28 @@ import { useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Button, Card, Icon, Modal, VipBadge } from '../components/ui';
+import { VIP_BANNER_STYLES, VIP_ROOM_THEMES } from '../lib/social';
+
+const STYLE_NAMES: Record<string, [string, string, string]> = {
+  royal: ['Royal', 'Royal', 'ملكي'],
+  neon: ['Neon', 'Néon', 'نيون'],
+  fire: ['Fire', 'Feu', 'ناري'],
+  ocean: ['Ocean', 'Océan', 'محيطي'],
+  galaxy: ['Galaxy', 'Galaxie', 'مجري'],
+  candy: ['Candy', 'Bonbon', 'حلوى'],
+};
+
+const THEME_BG: Record<string, string> = {
+  royal: 'linear-gradient(135deg,#2a1a05,#7c4a12 60%,#5c0a17)',
+  neon: 'linear-gradient(135deg,#062a30,#0e7490 60%,#a21caf)',
+  fire: 'linear-gradient(135deg,#431407,#9a3412 55%,#7f1d1d)',
+  ocean: 'linear-gradient(135deg,#082f49,#0369a1 55%,#134e4a)',
+  galaxy: 'linear-gradient(135deg,#2e1065,#6d28d9 55%,#831843)',
+  candy: 'linear-gradient(135deg,#831843,#db2777 55%,#d97706)',
+};
 
 export function Vip() {
-  const { profile, isGuest, cloudUser, systemSettings, tr, go } = useApp();
+  const { profile, isGuest, cloudUser, systemSettings, tr, go, updateProfile, toast } = useApp();
   const [plan, setPlan] = useState<'monthly' | 'yearly' | 'lifetime' | null>(null);
 
   const plans = [
@@ -35,8 +54,11 @@ export function Vip() {
     tr('Animated golden ring around your avatar everywhere', 'Anneau doré animé autour de votre avatar partout', 'إطار ذهبي متحرك حول صورتك في كل مكان'),
     tr('Crown VIP badge next to your name', 'Badge couronne VIP près de votre nom', 'شارة تاج VIP بجانب اسمك'),
     tr('Animated gradient VIP name', 'Nom VIP en dégradé animé', 'اسم VIP بتدرج متحرك'),
+    tr('Big animated entrance banner when you join a room', 'Grande bannière animée quand vous entrez dans un salon', 'بانر دخول كبير ومتحرك عند دخولك غرفة'),
     tr('Special VIP entrance sound in rooms', 'Son d’entrée VIP spécial dans les salons', 'صوت دخول VIP خاص في الغرف'),
-    tr('Sparkle on your avatar', 'Étincelle sur votre avatar', 'بريق على صورتك'),
+    tr('Premium room theme for rooms you host', 'Thème premium pour les salons que vous hébergez', 'ثيم غرف مميز للغرف التي تستضيفها'),
+    tr('Special VIP room-invite card and sound', 'Carte et son d’invitation VIP spéciaux', 'بطاقة وصوت دعوة VIP مميزين'),
+    tr('VIP highlight in friends list and chat', 'Mise en avant VIP dans les amis et le chat', 'تمييز VIP في قائمة الأصدقاء والشات'),
   ];
 
   const selected = plans.find((p) => p.id === plan);
@@ -93,6 +115,66 @@ export function Vip() {
                 </div>
               </div>
               <p className="mt-4 text-center text-xs text-muted">{tr('This is how VIP players look across MIMO DRAW — animated golden ring, crown badge and shining name.', 'Voici l’allure des joueurs VIP dans MIMO DRAW — anneau doré animé, badge couronne et nom brillant.', 'هكذا يبدو لاعبو VIP في MIMO DRAW — إطار ذهبي متحرك وشارة تاج واسم لامع.')}</p>
+            </Card>
+          )}
+
+          {systemSettings.vipBannerEnabled && (
+            <Card className="mb-6 p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your entrance banner', 'Votre bannière d’entrée', 'بانر دخولك')}</h2>
+              <p className="mt-1 text-[11px] text-muted">{tr('Shown big and animated when you join a room. Pick your style — applied as soon as VIP is active on your account.', 'Affichée en grand et animée quand vous entrez dans un salon. Choisissez votre style — appliqué dès que le VIP est actif.', 'يظهر كبيراً ومتحركاً عند دخولك غرفة. اختر أسلوبك — سيُطبق فور تفعيل VIP على حسابك.')}</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {VIP_BANNER_STYLES.map((style) => {
+                  const allowed = systemSettings.vipBannersAllowed.includes(style);
+                  const selected = (profile.vipBanner ?? 'royal') === style;
+                  return (
+                    <button
+                      key={style}
+                      type="button"
+                      disabled={!allowed}
+                      onClick={() => { updateProfile({ vipBanner: style }); toast(tr('Banner saved', 'Bannière enregistrée', 'تم حفظ البانر'), 'success'); }}
+                      className={`overflow-hidden rounded-2xl text-start transition ${selected ? 'ring-2 ring-gold' : 'ring-1 ring-line hover:ring-accent/50'} ${allowed ? '' : 'cursor-not-allowed opacity-40'}`}
+                    >
+                      <span className="vip-banner flex h-14 items-center justify-center gap-1.5 text-sm font-bold" data-style={style}>
+                        <Icon name="crown" size={14} /> VIP
+                      </span>
+                      <span className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold text-cream">
+                        {tr(...STYLE_NAMES[style])}
+                        {selected ? <Icon name="check" size={12} className="text-gold" /> : !allowed ? <Icon name="lock" size={11} className="text-muted" /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
+          {systemSettings.vipRoomThemeEnabled && (
+            <Card className="mb-6 p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your room theme', 'Votre thème de salon', 'ثيم غرفتك')}</h2>
+              <p className="mt-1 text-[11px] text-muted">{tr('Rooms you host get this look. Pick your style — applied as soon as VIP is active on your account.', 'Les salons que vous créez auront ce look. Choisissez votre style — appliqué dès que le VIP est actif.', 'الغرف التي تستضيفها ستحصل على هذا الشكل. اختر أسلوبك — سيُطبق فور تفعيل VIP على حسابك.')}</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {VIP_ROOM_THEMES.map((style) => {
+                  const allowed = systemSettings.vipRoomThemesAllowed.includes(style);
+                  const selected = (profile.vipRoomTheme ?? 'royal') === style;
+                  return (
+                    <button
+                      key={style}
+                      type="button"
+                      disabled={!allowed}
+                      onClick={() => { updateProfile({ vipRoomTheme: style }); toast(tr('Room theme saved', 'Thème enregistré', 'تم حفظ الثيم'), 'success'); }}
+                      className={`overflow-hidden rounded-2xl text-start transition ${selected ? 'ring-2 ring-gold' : 'ring-1 ring-line hover:ring-accent/50'} ${allowed ? '' : 'cursor-not-allowed opacity-40'}`}
+                    >
+                      <span className="flex h-14 items-center justify-center" style={{ background: THEME_BG[style] }}>
+                        <Icon name="crown" size={16} className="text-white/90" />
+                      </span>
+                      <span className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold text-cream">
+                        {tr(...STYLE_NAMES[style])}
+                        {selected ? <Icon name="check" size={12} className="text-gold" /> : !allowed ? <Icon name="lock" size={11} className="text-muted" /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </Card>
           )}
 

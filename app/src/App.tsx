@@ -81,15 +81,19 @@ function Screens() {
   }, [toast, tr]);
 
   // A soft chime once per newly received invitation, never a replay loop.
+  // VIP invitations get their own brighter chime when that perk is enabled.
   useEffect(() => {
     let fresh = false;
+    let freshVip = false;
     for (const invite of roomInvites) {
       if (playedInvites.current.has(invite.id)) continue;
       playedInvites.current.add(invite.id);
       fresh = true;
+      if (invite.senderVip && systemSettings.vipEnabled && systemSettings.vipInviteSpecialEnabled) freshVip = true;
     }
-    if (fresh) playSound('invite', settings.sound && settings.notifications, settings.soundVolumes);
-  }, [roomInvites, settings.sound, settings.soundVolumes]);
+    if (freshVip) playSound('vipInvite', settings.sound && settings.notifications, settings.soundVolumes);
+    else if (fresh) playSound('invite', settings.sound && settings.notifications, settings.soundVolumes);
+  }, [roomInvites, settings.sound, settings.notifications, settings.soundVolumes, systemSettings.vipEnabled, systemSettings.vipInviteSpecialEnabled]);
 
   // Confirmation links and the archived Cloudflare capture page stay reachable
   // without any gate.
@@ -193,7 +197,11 @@ function Screens() {
       )}
       {latestInvite && page !== 'confirm' && page !== 'blocked' && (
         <div className="fixed bottom-20 end-3 z-40 w-[min(92vw,340px)] animate-slide-up lg:bottom-6 lg:end-6" role="status" aria-live="polite">
-          <div className="rounded-2xl border border-accent/40 bg-ink-2/95 p-3 shadow-card backdrop-blur-xl">
+          <div
+            {...(latestInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipInviteSpecialEnabled
+              ? { className: 'vip-banner p-3', 'data-style': latestInvite.senderVipBanner || 'royal' }
+              : { className: 'rounded-2xl border border-accent/40 bg-ink-2/95 p-3 shadow-card backdrop-blur-xl' })}
+          >
             <div className="flex items-center gap-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name="play" size={16} /></span>
               <div className="min-w-0 flex-1">

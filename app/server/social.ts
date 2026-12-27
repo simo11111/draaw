@@ -24,7 +24,7 @@
  *   POST /social/presence              - heartbeat { status, roomCode }
  */
 import { verifySupabaseJwt, type AuthEnv } from './auth';
-import { fetchSystemSettings } from './systemSettings';
+import { fetchSystemSettings, VIP_BANNER_STYLES, VIP_ROOM_THEMES } from './systemSettings';
 
 export interface SocialEnv extends AuthEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -208,6 +208,8 @@ interface ProfileRow {
   avatar_config?: { color: string; eyes: string; mouth: string; accessory: string } | null;
   is_vip?: boolean | null;
   vip_until?: string | null;
+  vip_banner?: string | null;
+  vip_room_theme?: string | null;
   level: number;
   country: string | null;
 }
@@ -221,11 +223,13 @@ interface PublicProfile {
   avatarUrl: string | null;
   avatarConfig: { color: string; eyes: string; mouth: string; accessory: string } | null;
   isVip: boolean;
+  vipBanner: string;
+  vipRoomTheme: string;
   level: number;
   country: string | null;
 }
 
-const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until';
+const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until,vip_banner,vip_room_theme';
 
 function toPublicProfile(row: ProfileRow): PublicProfile {
   return {
@@ -237,6 +241,8 @@ function toPublicProfile(row: ProfileRow): PublicProfile {
     avatarUrl: row.avatar_url ?? null,
     avatarConfig: row.avatar_config ?? null,
     isVip: Boolean(row.is_vip && (!row.vip_until || Date.parse(row.vip_until) > Date.now())),
+    vipBanner: row.vip_banner || 'royal',
+    vipRoomTheme: row.vip_room_theme || 'royal',
     level: row.level ?? 1,
     country: row.country ?? null,
   };
@@ -247,7 +253,7 @@ async function selectProfiles(env: SocialEnv, query: string): Promise<ProfileRow
   if (withColor.ok) return (withColor.data ?? []) as ProfileRow[];
   if (!isColumnError(withColor)) throw dbError(withColor, 'profiles');
   // 0008 may not be applied yet: keep the social system working without colours.
-  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config|is_vip|vip_until),?/g, '').replace(/^,|,$/g, '')}`);
+  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config|is_vip|vip_until|vip_banner|vip_room_theme),?/g, '').replace(/^,|,$/g, '')}`);
   if (!plain.ok) throw dbError(plain, 'profiles');
   return (plain.data ?? []) as ProfileRow[];
 }
@@ -479,6 +485,22 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
     } else {
       throw new HttpError(400, 'invalid_avatar_config', 'Avatar character must be an object.');
     }
+  }
+  if (body.vipBanner !== undefined) {
+    const style = readString(body.vipBanner, 32);
+    const sys = await fetchSystemSettings(env);
+    if (!(VIP_BANNER_STYLES as readonly string[]).includes(style) || !sys.vipBannersAllowed.includes(style)) {
+      throw new HttpError(400, 'invalid_vip_banner', 'That banner style is not available.');
+    }
+    patch.vip_banner = style;
+  }
+  if (body.vipRoomTheme !== undefined) {
+    const theme = readString(body.vipRoomTheme, 32);
+    const sys = await fetchSystemSettings(env);
+    if (!(VIP_ROOM_THEMES as readonly string[]).includes(theme) || !sys.vipRoomThemesAllowed.includes(theme)) {
+      throw new HttpError(400, 'invalid_vip_room_theme', 'That room theme is not available.');
+    }
+    patch.vip_room_theme = theme;
   }
   if (body.avatarFrame !== undefined) {
     const frame = readString(body.avatarFrame, 16);

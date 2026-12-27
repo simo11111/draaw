@@ -247,7 +247,7 @@ export async function startRoomServer(port = 8787): Promise<RoomServer> {
           clearTimeout(room.cleanup);
           room.cleanup = null;
         }
-        engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, isVip: (message as { isVip?: boolean }).isVip === true });
+        engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, isVip: (message as { isVip?: boolean }).isVip === true, vipBanner: (message as { vipBanner?: string }).vipBanner });
         const newToken = crypto.randomUUID();
         room.tokens.set(newToken, playerId);
         peer.playerId = playerId;

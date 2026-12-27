@@ -75,6 +75,8 @@ export interface PlayerProfile {
   avatarUrl?: string | null;
   isVip?: boolean;
   vipUntil?: string | null;
+  vipBanner?: string;
+  vipRoomTheme?: string;
   /** Mascot background colour id (see AVATAR_BACKGROUNDS). */
   avatarColor?: string;
   avatarConfig?: AvatarConfig;
@@ -121,6 +123,7 @@ export interface Friend {
   avatarColor?: string | null;
   avatarConfig?: AvatarConfig | null;
   isVip?: boolean;
+  vipBanner?: string;
   level: number;
   online: boolean;
   /** Live presence: online, in a room, or offline (stale heartbeat). */
@@ -154,6 +157,8 @@ export interface RoomInvite {
   senderAvatarUrl?: string;
   senderAvatarColor?: string | null;
   senderAvatarConfig?: AvatarConfig | null;
+  senderVip?: boolean;
+  senderVipBanner?: string;
   roomCode: string;
   roomName: string;
   createdAt: string;
@@ -281,6 +286,8 @@ export function mergeCloudProfile(prev: PlayerProfile, cloud: CloudProfile): Pla
     avatarUrl: cloud.avatar_url ?? undefined,
     isVip: Boolean(cloud.is_vip && (!cloud.vip_until || Date.parse(cloud.vip_until) > Date.now())),
     vipUntil: cloud.vip_until ?? null,
+    vipBanner: cloud.vip_banner || 'royal',
+    vipRoomTheme: cloud.vip_room_theme || 'royal',
     avatarColor: cloud.avatar_color ?? prev.avatarColor,
     avatarConfig: cloud.avatar_config ?? prev.avatarConfig,
     avatarFrame: (CLOUD_FRAMES as readonly string[]).includes(cloud.avatar_frame)
@@ -469,6 +476,7 @@ function mapSocialProfile(profile: SocialState['friends'][number] | SocialInvite
     avatarColor: profile.avatarColor ?? null,
     avatarConfig: (profile as any).avatarConfig ?? undefined,
     isVip: (profile as any).isVip ?? false,
+    vipBanner: (profile as any).vipBanner ?? 'royal',
     level: profile.level ?? 1,
     country: profile.country ?? '',
   };
@@ -543,6 +551,8 @@ export function stateToStore(
         senderAvatarUrl: profile.avatarUrl,
         senderAvatarColor: profile.avatarColor,
         senderAvatarConfig: profile.avatarConfig,
+        senderVip: (invite.sender as any).isVip ?? false,
+        senderVipBanner: (invite.sender as any).vipBanner ?? 'royal',
         roomCode: invite.roomCode,
         roomName: invite.roomName,
         createdAt: invite.createdAt,
@@ -1492,6 +1502,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (normalized.displayName !== undefined) cloud.display_name = normalized.displayName;
       if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
       if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
+      if (normalized.vipBanner !== undefined) cloud.vip_banner = normalized.vipBanner;
+      if (normalized.vipRoomTheme !== undefined) cloud.vip_room_theme = normalized.vipRoomTheme;
       if (normalized.avatarColor !== undefined) cloud.avatar_color = normalized.avatarColor;
       if (normalized.avatarConfig !== undefined) cloud.avatar_config = normalized.avatarConfig as any;
       if (normalized.avatarFrame !== undefined) cloud.avatar_frame = normalized.avatarFrame;
@@ -1522,6 +1534,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (normalized.avatarColor !== undefined) socialPatch.avatarColor = normalized.avatarColor ?? null;
       if (normalized.avatarConfig !== undefined) socialPatch.avatarConfig = normalized.avatarConfig;
       if (normalized.avatarUrl !== undefined) socialPatch.avatarUrl = normalized.avatarUrl ?? null;
+      if (normalized.vipBanner !== undefined) socialPatch.vipBanner = normalized.vipBanner;
+      if (normalized.vipRoomTheme !== undefined) socialPatch.vipRoomTheme = normalized.vipRoomTheme;
       if (normalized.avatarFrame !== undefined) socialPatch.avatarFrame = normalized.avatarFrame;
       if (normalized.country !== undefined) socialPatch.country = normalized.country || null;
       if (normalized.bio !== undefined) socialPatch.bio = normalized.bio;

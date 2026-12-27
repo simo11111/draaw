@@ -790,7 +790,14 @@ export function Admin() {
                   ['chatEnabled', tr('Room chat enabled', 'Chat des salons activé', 'شات الغرف مفعّل'), tr('Free chat in rooms (guessing still works)', 'Chat libre dans les salons (deviner marche toujours)', 'دردشة حرة في الغرف (التخمين يبقى يعمل)')],
                   ['dmEnabled', tr('Private messages enabled', 'Messages privés activés', 'الرسائل الخاصة مفعّلة'), tr('Friend DMs', 'Messages entre amis', 'رسائل الأصدقاء')],
                   ['reportsEnabled', tr('Reports enabled', 'Signalements activés', 'البلاغات مفعّلة'), tr('Players can file reports', 'Les joueurs peuvent signaler', 'يمكن للاعبين الإبلاغ')],
-                  ['vipEnabled', tr('VIP features enabled', 'Fonctions VIP activées', 'ميزات VIP مفعّلة'), tr('Animated frames, badges and VIP join sound', 'Cadres animés, badges et son d’entrée VIP', 'إطارات متحركة وشارات وصوت دخول VIP')],
+                  ['vipEnabled', tr('VIP features enabled', 'Fonctions VIP activées', 'ميزات VIP مفعّلة'), tr('Master switch for all VIP perks', 'Interrupteur général des avantages VIP', 'المفتاح الرئيسي لكل مزايا VIP')],
+                  ['vipFrameEnabled', tr('VIP animated frame', 'Cadre VIP animé', 'إطار VIP المتحرك'), tr('Spinning golden ring around VIP avatars', 'Anneau doré tournant autour des avatars VIP', 'حلقة ذهبية دوّارة حول صور VIP')],
+                  ['vipBadgeEnabled', tr('VIP crown badge', 'Badge couronne VIP', 'شارة تاج VIP'), tr('Crown badge next to VIP names', 'Badge couronne près des noms VIP', 'شارة تاج بجانب أسماء VIP')],
+                  ['vipNameEnabled', tr('VIP gradient name', 'Nom VIP en dégradé', 'اسم VIP متدرج'), tr('Animated gradient on VIP names', 'Dégradé animé sur les noms VIP', 'تدرج متحرك على أسماء VIP')],
+                  ['vipBannerEnabled', tr('VIP entrance banner', 'Bannière d’entrée VIP', 'بانر دخول VIP'), tr('Big animated banner when a VIP joins a room', 'Grande bannière animée quand un VIP rejoint un salon', 'بانر كبير متحرك عند دخول VIP للغرفة')],
+                  ['vipJoinSoundEnabled', tr('VIP join sound', 'Son d’entrée VIP', 'صوت دخول VIP'), tr('Special sound when a VIP joins', 'Son spécial à l’entrée d’un VIP', 'صوت خاص عند دخول VIP')],
+                  ['vipInviteSpecialEnabled', tr('VIP special invites', 'Invitations VIP spéciales', 'دعوات VIP مميزة'), tr('Animated invite card + special sound', 'Carte animée + son spécial', 'بطاقة دعوة متحركة + صوت خاص')],
+                  ['vipRoomThemeEnabled', tr('VIP room themes', 'Thèmes de salon VIP', 'ثيمات غرف VIP'), tr('VIP hosts can style their rooms', 'Les hôtes VIP peuvent styliser leurs salons', 'مضيفو VIP يمكنهم تزيين غرفهم')],
                 ] as const).map(([key, label, desc]) => (
                   <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-ink-2/40 px-3 py-2.5">
                     <span><span className="block text-xs font-semibold text-cream">{label}</span><span className="block text-[10px] text-muted">{desc}</span></span>
@@ -808,6 +815,40 @@ export function Admin() {
                   <Input label={tr('Monthly price', 'Prix mensuel', 'الثمن الشهري')} value={configValues.vipMonthlyPrice} maxLength={20} onChange={(e) => setConfigValues({ ...configValues, vipMonthlyPrice: e.target.value })} />
                   <Input label={tr('Yearly price', 'Prix annuel', 'الثمن السنوي')} value={configValues.vipYearlyPrice} maxLength={20} onChange={(e) => setConfigValues({ ...configValues, vipYearlyPrice: e.target.value })} />
                   <Input label={tr('Lifetime price', 'Prix à vie', 'ثمن مدى الحياة')} value={configValues.vipLifetimePrice} maxLength={20} onChange={(e) => setConfigValues({ ...configValues, vipLifetimePrice: e.target.value })} />
+                </div>
+              </div>
+              <div className="mt-4 border-t border-line/60 pt-4">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">{tr('VIP styles allowed', 'Styles VIP autorisés', 'أنماط VIP المسموحة')}</h3>
+                <p className="mt-1 text-[11px] text-muted">{tr('Choose which banner/room styles VIP players can pick. Disabled styles stay locked for them.', 'Choisissez les styles de bannière/salon que les VIP peuvent utiliser.', 'اختر أي بانرات/ثيمات غرف يمكن للاعبي VIP اختيارها. الأنماط المعطلة تبقى مقفلة.')}</p>
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Entrance banners', 'Bannières d’entrée', 'بانرات الدخول')}</div>
+                    <div className="flex flex-wrap gap-2">
+                      {(['royal','neon','fire','ocean','galaxy'] as const).map((style) => {
+                        const on = configValues.vipBannersAllowed.includes(style);
+                        return (
+                          <button key={style} type="button" onClick={() => {
+                            const next = on ? configValues.vipBannersAllowed.filter((s) => s !== style) : [...configValues.vipBannersAllowed, style];
+                            setConfigValues({ ...configValues, vipBannersAllowed: next.length ? next : [style] });
+                          }} className={`rounded-full px-3 py-1 text-[10px] font-bold capitalize transition ${on ? 'bg-gold/20 text-gold ring-1 ring-gold/50' : 'bg-white/5 text-muted ring-1 ring-line'}`}>{style}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room themes', 'Thèmes de salon', 'ثيمات الغرف')}</div>
+                    <div className="flex flex-wrap gap-2">
+                      {(['royal','neon','fire','ocean','galaxy','candy'] as const).map((style) => {
+                        const on = configValues.vipRoomThemesAllowed.includes(style);
+                        return (
+                          <button key={style} type="button" onClick={() => {
+                            const next = on ? configValues.vipRoomThemesAllowed.filter((s) => s !== style) : [...configValues.vipRoomThemesAllowed, style];
+                            setConfigValues({ ...configValues, vipRoomThemesAllowed: next.length ? next : [style] });
+                          }} className={`rounded-full px-3 py-1 text-[10px] font-bold capitalize transition ${on ? 'bg-gold/20 text-gold ring-1 ring-gold/50' : 'bg-white/5 text-muted ring-1 ring-line'}`}>{style}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
             </Card>
