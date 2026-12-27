@@ -135,7 +135,7 @@ function MessageLine({ message, players }: { message: ChatMessage; players: Play
       )}
       {vip && <Icon name="crown" size={11} className="mt-0.5 shrink-0 text-gold" />}
       <bdi className={`shrink-0 font-semibold ${vip ? 'vip-name' : ''}`} style={vip ? undefined : { color: nameColor }}>{message.name}</bdi>
-      <bdi className="min-w-0 break-words" style={{ color: vip ? undefined : nameColor, opacity: 0.92 }}>{message.text}</bdi>
+      <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
     </div>
   );
 }
