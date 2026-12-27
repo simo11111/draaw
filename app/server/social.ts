@@ -1153,13 +1153,15 @@ async function handleSaveDrawing(request: Request, env: SocialEnv): Promise<Resp
   return json({ ok: true, id: row.id, total: count + 1 });
 }
 
-async function handleListDrawings(env: SocialEnv, request: Request): Promise<Response> {
+async function handleListDrawings(env: SocialEnv, request: Request, url: URL): Promise<Response> {
   const identity = await resolveIdentity(request, env);
   const me = identity.profileId;
-  const result = await sb(env, `profile_drawings?select=*&profile_id=eq.${me}&order=saved_at.asc`);
+  const requested = (url.searchParams.get('profileId') ?? '').trim();
+  const target = UUID_RE.test(requested) ? requested : me;
+  const result = await sb(env, `profile_drawings?select=id,data_url,saved_at&profile_id=eq.${filterValue(target)}&order=saved_at.desc&limit=3`);
   if (!result.ok) throw dbError(result, 'profile_drawings');
   const rows = (result.data ?? []) as ProfileDrawingRow[];
-  return json({ drawings: rows });
+  return json({ drawings: rows.map((r) => ({ id: r.id, dataUrl: r.data_url, savedAt: r.saved_at })) });
 }
 
 async function handleDeleteDrawing(env: SocialEnv, request: Request, url: URL): Promise<Response> {
@@ -1266,7 +1268,7 @@ export async function handleSocial(request: Request, env: SocialEnv, url: URL): 
     if (path === '/social/invite' && method === 'POST') return await handleInviteSend(request, env);
     if (path === '/social/invite/respond' && method === 'POST') return await handleInviteRespond(request, env);
     if (path === '/social/presence' && method === 'POST') return await handlePresence(request, env);
-    if (path === '/social/drawings' && isGet) return await handleListDrawings(env, request);
+    if (path === '/social/drawings' && isGet) return await handleListDrawings(env, request, url);
     if (path === '/social/drawing' && method === 'POST') return await handleSaveDrawing(request, env);
     // DELETE /social/drawing/:id - the id is the last path segment.
     if (path.startsWith('/social/drawing/') && method === 'DELETE') return await handleDeleteDrawing(env, request, url);

@@ -147,19 +147,20 @@ export function Profile({ username }: { username?: string }) {
     setLikeCount(res.data.likes ?? 0);
   };
 
-  // Saved drawings (own drawings only, up to 3).
+  // Saved drawings (up to 3).
   const [drawings, setDrawings] = useState<SavedDrawing[]>([]);
+  const [viewDrawing, setViewDrawing] = useState<SavedDrawing | null>(null);
   useEffect(() => {
-    if (!isMe) return;
+    if (!subjectId) { setDrawings([]); return; }
     let cancelled = false;
-    listDrawings().then((result) => {
+    listDrawings(subjectId).then((result) => {
       if (cancelled || result.error) return;
       setDrawings(result.data ?? []);
     });
     return () => {
       cancelled = true;
     };
-  }, [isMe]);
+  }, [subjectId]);
 
   const removeDrawing = async (id: string) => {
     const result = await deleteDrawing(id);
@@ -408,28 +409,44 @@ export function Profile({ username }: { username?: string }) {
         ))}
       </div>
 
-      {/* saved drawings (own profile only) */}
-      {isMe && (
+      {/* saved drawings */}
+      {(drawings.length > 0 || isMe) && (
         <Card className="mt-4 p-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-bold">{tr('Saved drawings', 'Dessins enregistrés', 'الرسومات المحفوظة')}</h2>
-            <Badge>{drawings.length}</Badge>
+            <h2 className="font-display text-sm font-bold">{tr('Saved drawings', 'Dessins enregistr\u00e9s', '\u0627\u0644\u0631\u0633\u0648\u0645\u0627\u062a \u0627\u0644\u0645\u062d\u0641\u0648\u0638\u0629')}</h2>
+            <Badge>{drawings.length}/3</Badge>
           </div>
           {drawings.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">{tr('No saved drawings yet - the drawer can save their canvas.', 'Aucun dessin enregistré - le dessinateur peut enregistrer son canvas.', 'لا توجد رسومات محفوظة - يمكن للرسام حفظ لوحة رسمه.')}</p>
+            <p className="mt-3 text-sm text-muted">{isMe ? tr('No saved drawings yet. While drawing, press "Save drawing" to keep up to 3 here.', 'Aucun dessin enregistr\u00e9. En dessinant, appuie sur \u00ab Enregistrer le dessin \u00bb pour en garder jusqu\u2019\u00e0 3 ici.', '\u0644\u0627 \u062a\u0648\u062c\u062f \u0631\u0633\u0648\u0645\u0627\u062a \u0645\u062d\u0641\u0648\u0638\u0629 \u0628\u0639\u062f. \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0631\u0633\u0645 \u0627\u0636\u063a\u0637 "\u062d\u0641\u0638 \u0627\u0644\u0631\u0633\u0645\u0629" \u0644\u0644\u0627\u062d\u062a\u0641\u0627\u0638 \u062d\u062a\u0649 3 \u0647\u0646\u0627.') : tr('No saved drawings yet.', 'Aucun dessin enregistr\u00e9.', '\u0644\u0627 \u062a\u0648\u062c\u062f \u0631\u0633\u0648\u0645\u0627\u062a \u0645\u062d\u0641\u0648\u0638\u0629 \u0628\u0639\u062f.')}</p>
           ) : (
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {drawings.map((drawing) => (
-                <div key={drawing.id} className="relative overflow-hidden rounded-xl border border-line bg-ink-2/50">
-                  <img src={drawing.dataUrl} alt={tr('Saved drawing', 'Dessin enregistré', 'الرسمة المحفوظة')} className="aspect-square w-full object-contain" />
-                  <button type="button" onClick={() => void removeDrawing(drawing.id)} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-ink/70 text-muted transition hover:text-cream" aria-label={tr('Delete drawing', 'Supprimer le dessin', 'حذف الرسم')}>
-                    <Icon name="trash" size={12} />
+                <div key={drawing.id} className="group relative overflow-hidden rounded-xl border border-line bg-white">
+                  <button type="button" onClick={() => setViewDrawing(drawing)} className="block w-full">
+                    <img src={drawing.dataUrl} alt={tr('Saved drawing', 'Dessin enregistr\u00e9', '\u0631\u0633\u0645\u0629 \u0645\u062d\u0641\u0648\u0638\u0629')} className="aspect-[4/3] w-full object-contain bg-[#fbf7f2] transition group-hover:scale-[1.02]" />
                   </button>
+                  {isMe && (
+                    <button type="button" onClick={() => void removeDrawing(drawing.id)} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink/70 text-muted transition hover:text-cream" aria-label={tr('Delete drawing', 'Supprimer le dessin', '\u062d\u0630\u0641 \u0627\u0644\u0631\u0633\u0645\u0629')}>
+                      <Icon name="trash" size={12} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </Card>
+      )}
+
+      {viewDrawing && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4" onClick={() => setViewDrawing(null)}>
+          <div className="relative w-full max-w-3xl rounded-2xl border border-line bg-card p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2 px-2 pb-2">
+              <div className="text-xs text-muted">{new Date(viewDrawing.savedAt).toLocaleString()}</div>
+              <button type="button" onClick={() => setViewDrawing(null)} className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted hover:text-cream"><Icon name="x" size={16} /></button>
+            </div>
+            <img src={viewDrawing.dataUrl} alt={tr('Saved drawing', 'Dessin enregistr\u00e9', '\u0631\u0633\u0645\u0629 \u0645\u062d\u0641\u0648\u0638\u0629')} className="max-h-[75vh] w-full rounded-xl bg-[#fbf7f2] object-contain" />
+          </div>
+        </div>
       )}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_320px]">

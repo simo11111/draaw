@@ -532,8 +532,9 @@ export async function saveDrawing(dataUrl: string): Promise<{ error?: SocialErro
   return { data: result.data };
 }
 
-export async function listDrawings(): Promise<{ error?: SocialError; data?: SavedDrawing[] }> {
-  const result = await socialCall<{ drawings: SavedDrawing[] }>('/social/drawings');
+export async function listDrawings(profileId?: string): Promise<{ error?: SocialError; data?: SavedDrawing[] }> {
+  const qs = profileId ? `?profileId=${encodeURIComponent(profileId)}` : '';
+  const result = await socialCall<{ drawings: SavedDrawing[] }>(`/social/drawings${qs}`);
   if (result.error) return { error: result.error };
   return { data: result.data?.drawings ?? [] };
 }
