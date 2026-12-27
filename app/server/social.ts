@@ -1137,10 +1137,9 @@ async function handleSaveDrawing(request: Request, env: SocialEnv): Promise<Resp
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
     throw new HttpError(400, 'invalid_data_url', 'dataUrl must be an image data URL (data:image/...).');
   }
-  const countQuery = await sb(env, `profile_drawings?select=count(*)&profile_id=eq.${me}&limit=1`);
+  const countQuery = await sb(env, `profile_drawings?select=id&profile_id=eq.${me}`);
   if (!countQuery.ok) throw dbError(countQuery, 'profile_drawings');
-  const countRows = (countQuery.data ?? []) as { count?: number | string }[];
-  const count = Number(countRows?.[0]?.count ?? 0);
+  const count = Array.isArray(countQuery.data) ? countQuery.data.length : 0;
   if (count >= MAX_PROFILE_DRAWINGS) throw new HttpError(400, 'max_drawings', 'You can save at most 3 drawings.');
   const insert = await sb(env, 'profile_drawings', {
     method: 'POST',
@@ -1179,22 +1178,6 @@ async function handleDeleteDrawing(env: SocialEnv, request: Request, url: URL): 
 
 // ---------------------------------------------------------------- profile likes
 
-/** Reads a count from a Supabase count(*) (or row list) response. */
-function extractLikeCount(data: unknown): number {
-  if (Array.isArray(data)) {
-    if (!data.length) return 0;
-    const first = data[0] as { count?: unknown };
-    if (typeof first.count === 'number') return first.count;
-    return data.length;
-  }
-  if (typeof data === 'number') return data;
-  if (data && typeof data === 'object') {
-    const count = (data as { count?: unknown }).count;
-    if (typeof count === 'number') return count;
-  }
-  return 0;
-}
-
 /** Whether `likerId` already likes `profileId`. */
 async function hasProfileLike(env: SocialEnv, profileId: string, likerId: string): Promise<boolean> {
   const result = await sb(env, `profile_likes?select=profile_id&profile_id=eq.${profileId}&liker_id=eq.${likerId}&limit=1`);
@@ -1204,9 +1187,9 @@ async function hasProfileLike(env: SocialEnv, profileId: string, likerId: string
 
 /** Counts the likes stored for one profile. */
 async function countProfileLikes(env: SocialEnv, profileId: string): Promise<number> {
-  const result = await sb(env, `profile_likes?select=count(*)&profile_id=eq.${profileId}`);
+  const result = await sb(env, `profile_likes?select=profile_id&profile_id=eq.${profileId}`);
   if (!result.ok) throw dbError(result, 'profile_likes');
-  return extractLikeCount(result.data);
+  return Array.isArray(result.data) ? result.data.length : 0;
 }
 
 /** Confirms the target profile exists before like operations. */
