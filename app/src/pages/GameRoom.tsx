@@ -135,7 +135,7 @@ function MessageLine({ message, players }: { message: ChatMessage; players: Play
       )}
       {vip && <Icon name="crown" size={11} className="mt-0.5 shrink-0 text-gold" />}
       <bdi className={`shrink-0 font-semibold ${vip ? 'vip-name' : ''}`} style={vip ? undefined : { color: nameColor }}>{message.name}</bdi>
-      <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
+      <bdi className="min-w-0 break-words" style={{ color: vip ? undefined : nameColor, opacity: 0.92 }}>{message.text}</bdi>
     </div>
   );
 }
@@ -807,6 +807,15 @@ export function GameRoom({ code }: { code: string }) {
   };
 
   const isDrawer = room?.drawerId === session.myId;
+
+  useEffect(() => {
+    if (!focusMode) return;
+    if (!isDrawer || room?.phase !== 'drawing') {
+      try { (screen.orientation as any)?.unlock?.(); } catch {}
+      try { if (document.fullscreenElement) void document.exitFullscreen(); } catch {}
+      setFocusMode(false);
+    }
+  }, [focusMode, isDrawer, room?.phase]);
   const roomTheme = room?.settings.roomTheme ?? 'crimson';
   const [vipBannerShow, setVipBannerShow] = useState<{ name: string; style: string } | null>(null);
   useEffect(() => {
@@ -1172,15 +1181,17 @@ export function GameRoom({ code }: { code: string }) {
             </div>
 
             <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10 sm:aspect-[16/10]" ref={canvasWrapRef} style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
-              <button
-                type="button"
-                onClick={() => void toggleFocus()}
-                className="absolute bottom-2 end-2 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#40202B]/25 bg-white/80 text-[#40202B] shadow-sm backdrop-blur transition hover:bg-white"
-                aria-label={tr('Rotate drawing', 'Pivoter le dessin', 'تدوير الرسم')}
-                title={tr('Rotate drawing', 'Pivoter le dessin', 'تدوير الرسم')}
-              >
-                <Icon name="maximize" size={16} />
-              </button>
+              {isDrawer && room.phase === 'drawing' && (
+                <button
+                  type="button"
+                  onClick={() => void toggleFocus()}
+                  className={"absolute bottom-2 end-2 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#40202B]/20 bg-white/75 text-[#40202B] shadow-sm backdrop-blur transition hover:bg-white " + (focusMode ? "" : "sm:hidden")}
+                  aria-label={tr('Expand drawing', 'Agrandir le dessin', '\u062a\u0643\u0628\u064a\u0631 \u0627\u0644\u0631\u0633\u0645')}
+                  title={tr('Expand drawing', 'Agrandir le dessin', '\u062a\u0643\u0628\u064a\u0631 \u0627\u0644\u0631\u0633\u0645')}
+                >
+                  <Icon name={focusMode ? 'minimize' : 'maximize'} size={16} />
+                </button>
+              )}
               {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
                 <DrawingCanvas
                   strokes={session.strokes}
@@ -1332,6 +1343,22 @@ export function GameRoom({ code }: { code: string }) {
             </div>
           </div>
 
+          {isDrawer && room.phase === 'drawing' && (
+            <div className="border-b border-line/60 bg-card/90 px-2 py-1">
+              <DrawToolbar
+                tool={tool}
+                setTool={setTool}
+                color={color}
+                setColor={setColor}
+                width={width}
+                setWidth={setWidth}
+                onUndo={() => { playSound('undo', settings.sound, volumes); session.undo(); }}
+                onClear={() => { playSound('clear', settings.sound, volumes); session.clear(); }}
+                onSkip={session.skipTurn}
+              />
+            </div>
+          )}
+
           <div className="relative min-h-0 flex-1 p-2">
             <div className="canvas-paper relative mx-auto h-full w-full overflow-hidden rounded-xl ring-1 ring-black/10" style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
               {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
@@ -1386,21 +1413,6 @@ export function GameRoom({ code }: { code: string }) {
             </div>
           </div>
 
-          {isDrawer && room.phase === 'drawing' && (
-            <div className="border-t border-line/60 bg-card/90 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1">
-              <DrawToolbar
-                tool={tool}
-                setTool={setTool}
-                color={color}
-                setColor={setColor}
-                width={width}
-                setWidth={setWidth}
-                onUndo={() => { playSound('undo', settings.sound, volumes); session.undo(); }}
-                onClear={() => { playSound('clear', settings.sound, volumes); session.clear(); }}
-                onSkip={session.skipTurn}
-              />
-            </div>
-          )}
         </div>
       )}
 

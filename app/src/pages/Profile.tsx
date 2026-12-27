@@ -312,6 +312,7 @@ export function Profile({ username }: { username?: string }) {
           </div>
           <div className="absolute end-4 top-4 flex gap-2">
             {isMe && <Button size="sm" variant="secondary" icon="edit" onClick={() => { setDraft(profile); setEditOpen(true); }}>{tr('Edit', 'Modifier', 'تعديل')}</Button>}
+            {isMe && <Button size="sm" variant="ghost" icon="settings" onClick={() => go('/settings')}>{tr('Settings', 'Parametres', 'Settings')}</Button>}
             {!isMe && subjectId && (
               <Button size="sm" variant={likedByMe ? 'primary' : 'secondary'} icon="heart" disabled={likeBusy} onClick={() => void toggleLike()}>
                 {likedByMe ? tr('Liked', 'Aimé', 'أعجبني') : tr('Like', "J'aime", 'إعجاب')} {likeCount > 0 ? likeCount : ''}

@@ -15,7 +15,7 @@ const NAV: { path: string; labelKey: 'home' | 'play' | 'rankings' | 'achievement
 
 const MOBILE_NAV = [
   { path: '/home', icon: 'home' as const, key: 'home' as const },
-  { path: '/lobby', icon: 'play' as const, key: 'play' as const },
+  { path: '/friends', icon: 'users' as const, key: 'friends' as const },
   { path: '/rankings', icon: 'trophy' as const, key: 'rankings' as const },
   { path: '/achievements', icon: 'medal' as const, key: 'achievements' as const },
   { path: '/profile', icon: 'user' as const, key: 'profile' as const },
@@ -210,12 +210,7 @@ export function Header() {
               {t(item.labelKey)}
             </button>
           ))}
-          <button
-            onClick={() => go('/create')}
-            className={`focus-ring rounded-lg px-3.5 py-2 text-sm font-medium transition ${active('/create') ? 'bg-white/5 text-cream' : 'text-muted hover:text-cream'}`}
-          >
-            {t('createRoom')}
-          </button>
+
         </nav>
         <div className="flex items-center gap-2">
           <button

@@ -74,6 +74,7 @@ const ICONS = {
   moon: <><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" /></>,
   door: <><path d="M13 4H4v16h9" /><path d="M17 8l4 4-4 4" /><path d="M21 12H10" /></>,
   maximize: <><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 15v6h-6" /><path d="M3 9h6v6" /></>,
+  minimize: <><path d="M4 14h6v6" /><path d="M20 10h-6V4" /><path d="M14 10l7-7" /><path d="M3 21l7-7" /></>,
 };
 
 export type IconName = keyof typeof ICONS;
