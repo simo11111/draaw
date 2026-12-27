@@ -7,10 +7,9 @@ import { playSound } from '../lib/audio';
 
 const NAV: { path: string; labelKey: 'home' | 'play' | 'rankings' | 'achievements' | 'friends' }[] = [
   { path: '/home', labelKey: 'home' },
-  { path: '/lobby', labelKey: 'play' },
+  { path: '/friends', labelKey: 'friends' },
   { path: '/rankings', labelKey: 'rankings' },
   { path: '/achievements', labelKey: 'achievements' },
-  { path: '/friends', labelKey: 'friends' },
 ];
 
 const MOBILE_NAV = [

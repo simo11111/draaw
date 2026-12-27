@@ -746,6 +746,7 @@ export function GameRoom({ code }: { code: string }) {
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [mobileTab, setMobileTab] = useState<'chat' | 'players'>('chat');
   const [focusMode, setFocusMode] = useState(false);
+  const [focusToolsOpen, setFocusToolsOpen] = useState(false);
   const focusWrapRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onFs = () => {
@@ -1326,93 +1327,71 @@ export function GameRoom({ code }: { code: string }) {
 
 
 
-      {focusMode && (
-        <div ref={focusWrapRef} className="fixed inset-0 z-[90] flex flex-col bg-[#12090d]">
-          <div className="flex items-center justify-between gap-2 border-b border-line/60 bg-card/80 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-pill border border-accent/30 bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">
-                <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? '…'}
-              </span>
-              <WordDisplay room={room} isDrawer={isDrawer} />
-            </div>
-            <div className="flex items-center gap-2">
-              <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
-              <button type="button" onClick={() => void toggleFocus()} className="inline-flex items-center justify-center rounded-lg border border-line bg-ink-2/70 p-2 text-muted hover:text-cream" aria-label={tr('Exit', 'Fermer', '\u0625\u063a\u0644\u0627\u0642')}>
-                <Icon name="x" size={16} />
-              </button>
-            </div>
-          </div>
 
-          {isDrawer && room.phase === 'drawing' && (
-            <div className="border-b border-line/60 bg-card/90 px-2 py-1">
-              <DrawToolbar
+      {focusMode && (
+        <div ref={focusWrapRef} className="fixed inset-0 z-[90] bg-[#f7f3ef]">
+          <div className="relative h-full w-full">
+            <div className="absolute inset-0">
+              <DrawingCanvas
+                strokes={session.strokes}
+                canDraw={isDrawer && room.phase === 'drawing'}
                 tool={tool}
-                setTool={setTool}
                 color={color}
-                setColor={setColor}
                 width={width}
-                setWidth={setWidth}
-                onUndo={() => { playSound('undo', settings.sound, volumes); session.undo(); }}
-                onClear={() => { playSound('clear', settings.sound, volumes); session.clear(); }}
-                onSkip={session.skipTurn}
+                onBegin={handleBegin}
+                onPoints={session.addPoints}
+                onEnd={session.endStroke}
               />
             </div>
-          )}
 
-          <div className="relative min-h-0 flex-1 p-2">
-            <div className="canvas-paper relative mx-auto h-full w-full overflow-hidden rounded-xl ring-1 ring-black/10" style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
-              {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
-                <DrawingCanvas
-                  strokes={session.strokes}
-                  canDraw={isDrawer && room.phase === 'drawing'}
-                  tool={tool}
-                  color={color}
-                  width={width}
-                  onBegin={handleBegin}
-                  onPoints={session.addPoints}
-                  onEnd={session.endStroke}
-                />
-              ) : (
-                <div className="grid h-full place-items-center p-6 text-center">
-                  <div className="font-display text-lg font-bold text-[#211219]">{tr(`${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? "Quelqu'un"} choisit un mot`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? '\u0634\u062e\u0635 \u0645\u0627'} \u064a\u062e\u062a\u0627\u0631 \u0643\u0644\u0645\u0629`)}</div>
+            {/* exit */}
+            <button type="button" onClick={() => void toggleFocus()} className="absolute top-2 end-2 z-30 grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white/85 text-[#40202B] shadow-sm backdrop-blur" aria-label={tr('Exit', 'Fermer', '\u0625\u063a\u0644\u0627\u0642')}>
+              <Icon name="x" size={16} />
+            </button>
+
+            {/* tools toggle */}
+            {isDrawer && room.phase === 'drawing' && (
+              <button type="button" onClick={() => setFocusToolsOpen((v) => !v)} className="absolute top-2 start-2 z-30 grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white/85 text-[#40202B] shadow-sm backdrop-blur" aria-label={tr('Tools', 'Outils', '\u0627\u0644\u0623\u062f\u0648\u0627\u062a')}>
+                <Icon name={focusToolsOpen ? 'x' : 'pencil'} size={16} />
+              </button>
+            )}
+
+            {/* compact side tools */}
+            {isDrawer && room.phase === 'drawing' && focusToolsOpen && (
+              <div className="absolute start-2 top-14 z-30 w-[168px] rounded-2xl border border-[#40202B]/15 bg-white/92 p-2 shadow-lg backdrop-blur">
+                <div className="flex items-center gap-1.5">
+                  <button type="button" onClick={() => setTool('pen')} className={`grid h-8 w-8 place-items-center rounded-lg border ${tool === 'pen' ? 'border-accent bg-accent/10 text-accent' : 'border-[#40202B]/15 text-[#40202B]'}`} aria-label="Pen"><Icon name="pencil" size={14} /></button>
+                  <button type="button" onClick={() => setTool('eraser')} className={`grid h-8 w-8 place-items-center rounded-lg border ${tool === 'eraser' ? 'border-accent bg-accent/10 text-accent' : 'border-[#40202B]/15 text-[#40202B]'}`} aria-label="Eraser"><Icon name="eraser" size={14} /></button>
+                  <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} className="grid h-8 w-8 place-items-center rounded-lg border border-[#40202B]/15 text-[#40202B]" aria-label="Undo"><Icon name="undo" size={14} /></button>
+                  <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} className="grid h-8 w-8 place-items-center rounded-lg border border-[#40202B]/15 text-[#40202B]" aria-label="Clear"><Icon name="trash" size={14} /></button>
                 </div>
-              )}
-
-              {isDrawer && room.phase === 'choosing' && room.wordChoices && (
-                <div className="absolute inset-0 grid place-items-center bg-ink/55 p-4 backdrop-blur-[2px]">
-                  <div className="w-full max-w-md rounded-2xl border border-line bg-ink-2/95 p-4 shadow-2xl">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-display text-sm font-bold text-cream">{tr('Choose your word', 'Choisis ton mot', '\u0627\u062e\u062a\u0631 \u0643\u0644\u0645\u062a\u0643')}</h3>
-                      <span className="flex items-center gap-1 text-[10px] text-muted"><Icon name="clock" size={11} /> {room.timeLeft}s</span>
-                    </div>
-                    <div className="mt-3 space-y-2">
-                      {room.wordChoices.map((word, index) => (
-                        <button key={word} onClick={() => session.chooseWord(word)} className="group flex w-full items-center justify-between rounded-xl border border-line bg-card/80 px-3.5 py-2.5 text-start transition hover:border-accent/60 hover:bg-accent/10">
-                          <span className="flex items-center gap-2">
-                            <span className="grid h-6 w-6 place-items-center rounded-md bg-accent/12 font-display text-[10px] font-bold text-accent">{index + 1}</span>
-                            <span className="text-sm font-semibold text-cream">{word}</span>
-                          </span>
-                          <Icon name="arrowRight" size={14} className="text-muted transition group-hover:text-accent rtl:rotate-180" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <div className="mt-2 grid grid-cols-7 gap-1">
+                  {COLORS.slice(0, 14).map((c) => (
+                    <button key={c} type="button" onClick={() => { setColor(c); setTool('pen'); }} className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: c, outline: color === c && tool !== 'eraser' ? '2px solid #A3162D' : 'none', outlineOffset: 1 }} aria-label={c} />
+                  ))}
                 </div>
-              )}
-
-              <div className="pointer-events-none absolute inset-y-0 end-0 z-10 flex w-[min(220px,38%)] flex-col justify-end p-2">
-                <div className="space-y-0.5 overflow-hidden px-1">
-                  {room.messages.filter((m) => m.kind !== 'system').slice(-10).map((message) => (
-                    <div key={message.id} className="text-[10px] leading-snug text-white/70" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.75)' }}>
-                      <span className="font-semibold" style={{ color: message.color || '#fff' }}>{message.name ? `${message.name}: ` : ''}</span>
-                      <span>{message.text}</span>
-                    </div>
+                <div className="mt-2 flex items-center gap-1.5">
+                  {[3, 6, 10, 16].map((s) => (
+                    <button key={s} type="button" onClick={() => setWidth(s)} className={`grid h-7 w-7 place-items-center rounded-lg border ${width === s ? 'border-accent bg-accent/10' : 'border-[#40202B]/15'}`} aria-label={`size ${s}`}>
+                      <span className="rounded-full bg-[#40202B]" style={{ width: Math.max(3, s/1.5), height: Math.max(3, s/1.5) }} />
+                    </button>
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* transparent chat overlay (no send) */}
+            <div className="pointer-events-none absolute inset-y-0 end-0 z-10 flex w-[min(220px,38%)] flex-col justify-end p-2">
+              <div className="space-y-0.5 overflow-hidden px-1">
+                {room.messages.filter((m) => m.kind !== 'system').slice(-10).map((message) => (
+                  <div key={message.id} className="text-[10px] leading-snug text-white/70" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.75)' }}>
+                    <span className="font-semibold" style={{ color: message.color || '#fff' }}>{message.name ? `${message.name}: ` : ''}</span>
+                    <span>{message.text}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-
         </div>
       )}
 
