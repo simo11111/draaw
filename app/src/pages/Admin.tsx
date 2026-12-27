@@ -5,7 +5,7 @@ import { Avatar, Badge, Button, Card, EmptyState, Icon, Input, Modal, Select, Ta
 import { ADMIN_AUDIT, ADMIN_REPORTS, ADMIN_USERS, ACHIEVEMENTS, DEMO_ROOMS, type AdminReport, type AdminUser } from '../data/demo';
 import { WORDS, LANGUAGE_LABELS } from '../game/words';
 import type { Language } from '../game/types';
-import { adminApi, type AdminOverview, type AdminReportRow, type AdminUserRow, type AdminWordRow, type AuditRow } from '../lib/adminApi';
+import { adminApi, type AdminAchievementRow, type AdminOverview, type AdminReportRow, type AdminUserRow, type AdminWordRow, type AuditRow } from '../lib/adminApi';
 import { SYSTEM_DEFAULTS, type SystemSettings } from '../lib/social';
 import { config } from '../config';
 
@@ -25,6 +25,8 @@ function toAdminUser(row: AdminUserRow): AdminUser {
     matches: 0,
     reports: row.reportCount ?? 0,
     openReports: row.openReports ?? 0,
+    isVip: Boolean(row.is_vip && (!row.vip_until || Date.parse(row.vip_until) > Date.now())),
+    vipUntil: row.vip_until ?? null,
     joined: row.created_at.slice(0, 10),
     lastActive: '—',
   };
@@ -102,6 +104,7 @@ export function Admin() {
   const [newWord, setNewWord] = useState('');
   const [customWords, setCustomWords] = useState<Record<string, string[]>>({ en: ['mint tea', 'casbah'], fr: ['croissant'], ar: ['شاي بالنعناع'], ary: ['أتاي بالنعناع'] });
   const [achievementState, setAchievementState] = useState<Record<string, boolean>>(Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, true])));
+  const [liveAchievements, setLiveAchievements] = useState<AdminAchievementRow[] | null>(null);
   const [configValues, setConfigValues] = useState<SystemSettings>(SYSTEM_DEFAULTS);
   const [savingConfig, setSavingConfig] = useState(false);
   const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
@@ -187,6 +190,55 @@ export function Admin() {
       toast(error instanceof Error ? error.message : 'Could not purge the account.', 'error');
     }
     setConfirmUser(null);
+  };
+
+  // Achievement catalogue from the database when the live admin API is available.
+  useEffect(() => {
+    if (tab !== 'achievements' || !overview) return;
+    let cancelled = false;
+    void adminApi
+      .achievements()
+      .then((result) => {
+        if (!cancelled && result?.achievements) setLiveAchievements(result.achievements);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) toast(error instanceof Error ? error.message : 'Could not load achievements.', 'error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, overview, toast]);
+
+  const patchAchievement = (id: string, patch: { xp?: number; active?: boolean }) => {
+    if (!overview) return;
+    void adminApi
+      .updateAchievement(id, patch)
+      .then(() => adminApi.achievements())
+      .then((result) => {
+        if (result?.achievements) setLiveAchievements(result.achievements);
+      })
+      .catch((error: unknown) => toast(error instanceof Error ? error.message : 'Could not save achievement.', 'error'));
+  };
+
+  const setVip = (user: AdminUser, days: number | null) => {
+    if (!overview) {
+      toast(tr('Live admin API unavailable — changes were not saved.', 'API admin indisponible — modifications non enregistrées.', 'واجهة الأدمن غير متاحة — لم تُحفظ التغييرات.'), 'error');
+      return;
+    }
+    const vipUntil = days === null ? null : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    const isVip = days !== null;
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isVip, vipUntil } : u)));
+    void adminApi
+      .updateUser(user.id, { is_vip: isVip, vip_until: vipUntil })
+      .then(() => Promise.all([adminApi.users(), adminApi.audit()]))
+      .then(([usersResult, auditResult]) => {
+        if (usersResult) setUsers(usersResult.users.map(toAdminUser));
+        if (auditResult) setAudit(auditResult.logs.map(toAuditEntry));
+      })
+      .catch((error: unknown) => {
+        toast(error instanceof Error ? error.message : 'Could not update VIP.', 'error');
+        setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isVip: user.isVip, vipUntil: user.vipUntil } : u)));
+      });
   };
 
   // The word inventory comes from the Worker when the live admin API is available.
@@ -456,6 +508,7 @@ export function Admin() {
                   <th className="px-3 py-2.5 text-start font-semibold">Role</th>
                   <th className="px-3 py-2.5 text-start font-semibold">Status</th>
                   <th className="px-3 py-2.5 text-start font-semibold">Level</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">VIP</th>
                   <th className="px-3 py-2.5 text-start font-semibold">Reports</th>
                   <th className="px-4 py-2.5 text-end font-semibold">Actions</th>
                 </tr>
@@ -472,6 +525,17 @@ export function Admin() {
                     <td className="px-3 py-2.5"><Badge tone={user.role === 'admin' ? 'gold' : user.role === 'moderator' ? 'accent' : 'neutral'}>{user.role}</Badge></td>
                     <td className="px-3 py-2.5"><span className={`inline-flex items-center gap-1 text-[10px] capitalize ${user.status === 'active' ? 'text-success' : user.status === 'suspended' ? 'text-gold' : 'text-danger'}`}><span className={`h-1.5 w-1.5 rounded-full ${user.status === 'active' ? 'bg-success' : user.status === 'suspended' ? 'bg-gold' : 'bg-danger'}`} />{user.status}</span></td>
                     <td className="px-3 py-2.5 text-muted">{user.level}</td>
+                    <td className="px-3 py-2.5">
+                      {user.isVip ? (
+                        <span className="inline-flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1 font-semibold text-gold"><Icon name="crown" size={12} /> VIP</span>
+                          <span className="text-[9px] text-muted">{user.vipUntil ? `until ${user.vipUntil.slice(0, 10)}` : 'lifetime'}</span>
+                          <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px]" onClick={() => setVip(user, null)}>Revoke</Button>
+                        </span>
+                      ) : (
+                        <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px] text-gold" icon="crown" onClick={() => setVip(user, 30)}>Grant 30d</Button>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5">{user.reports > 0 ? <span className="font-semibold text-danger">{user.reports}{user.openReports ? <span className="font-normal"> ({user.openReports} open)</span> : null}</span> : <span className="text-muted">0</span>}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1">
@@ -618,15 +682,28 @@ export function Admin() {
         <Card className="overflow-hidden">
           <div className="border-b border-line/60 p-4 text-xs font-bold uppercase tracking-wider text-muted">Achievement catalogue</div>
           <div className="divide-y divide-line/40">
-            {ACHIEVEMENTS.map((achievement) => (
+            {((liveAchievements ?? ACHIEVEMENTS) as unknown as { id: string; title: string; desc?: string; description?: string; icon: string; color: string; xp: number; rarity: string; active?: boolean }[]).map((achievement) => {
+              const descText = achievement.desc ?? achievement.description ?? '';
+              const isActive = achievement.active ?? achievementState[achievement.id] ?? true;
+              return (
               <div key={achievement.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-full border" style={{ borderColor: achievement.color, background: `${achievement.color}18` }}><Icon name={achievement.icon} size={14} /></span>
-                <div className="min-w-0 flex-1"><div className="text-xs font-semibold text-cream">{achievement.title}</div><div className="text-[10px] text-muted">{achievement.desc}</div></div>
+                <span className="grid h-8 w-8 place-items-center rounded-full border" style={{ borderColor: achievement.color, background: `${achievement.color}18` }}><Icon name={achievement.icon as Parameters<typeof Icon>[0]['name']} size={14} /></span>
+                <div className="min-w-0 flex-1"><div className="text-xs font-semibold text-cream">{achievement.title}</div><div className="text-[10px] text-muted">{descText}</div></div>
                 <Badge tone="neutral">{achievement.rarity}</Badge>
-                <span className="text-[10px] text-gold">+{achievement.xp} XP</span>
-                <div className="w-24"><Toggle checked={achievementState[achievement.id]} onChange={(v) => { setAchievementState((prev) => ({ ...prev, [achievement.id]: v })); log({ actor: profile.username, action: `${v ? 'Enabled' : 'Disabled'} achievement ${achievement.title}`, tone: v ? 'success' : 'warn' }); }} label="" /></div>
+                <span className="inline-flex items-center gap-1 text-[10px] text-gold">+<input
+                  type="number"
+                  key={`${achievement.id}-${achievement.xp}`}
+                  defaultValue={achievement.xp}
+                  min={0}
+                  max={10000}
+                  aria-label={`${achievement.title} XP`}
+                  onBlur={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v !== achievement.xp) patchAchievement(achievement.id, { xp: v }); }}
+                  className="w-16 rounded-md border border-line bg-ink px-1.5 py-1 text-[11px] text-gold focus:border-accent/60 focus:outline-none"
+                /> XP</span>
+                <div className="w-24"><Toggle checked={isActive} onChange={(v) => { setAchievementState((prev) => ({ ...prev, [achievement.id]: v })); setLiveAchievements((prev) => (prev ? prev.map((a) => (a.id === achievement.id ? { ...a, active: v } : a)) : prev)); log({ actor: profile.username, action: `${v ? 'Enabled' : 'Disabled'} achievement ${achievement.title}`, tone: v ? 'success' : 'warn' }); patchAchievement(achievement.id, { active: v }); }} label="" /></div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
       )}
@@ -665,6 +742,21 @@ export function Admin() {
               </div>
               <Button className="mt-4" size="sm" icon="check" disabled={savingConfig} onClick={() => void saveConfig()}>{savingConfig ? 'Saving…' : 'Save configuration'}</Button>
             </Card>
+            <Card className="p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">XP curve & limits</h2>
+              <p className="mt-1 text-[11px] text-muted">XP needed for level L = base × (L−1)^exponent. Higher exponent = harder late levels.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <Input label="XP base" type="number" min={50} max={5000} value={configValues.xpBase} onChange={(e) => setConfigValues({ ...configValues, xpBase: Number(e.target.value) })} />
+                <Input label="XP exponent" type="number" min={1} max={2.5} step={0.05} value={configValues.xpExponent} onChange={(e) => setConfigValues({ ...configValues, xpExponent: Number(e.target.value) })} />
+                <Input label="Empty-room grace (s)" type="number" min={5} max={600} value={configValues.emptyRoomGraceSeconds} onChange={(e) => setConfigValues({ ...configValues, emptyRoomGraceSeconds: Number(e.target.value) })} />
+                <Input label="Presence stale (s)" type="number" min={10} max={600} value={configValues.presenceStaleSeconds} onChange={(e) => setConfigValues({ ...configValues, presenceStaleSeconds: Number(e.target.value) })} />
+                <Input label="Invite TTL (min)" type="number" min={1} max={120} value={configValues.inviteTtlMinutes} onChange={(e) => setConfigValues({ ...configValues, inviteTtlMinutes: Number(e.target.value) })} />
+                <Input label="Report cooldown (s)" type="number" min={0} max={3600} value={configValues.reportCooldownSeconds} onChange={(e) => setConfigValues({ ...configValues, reportCooldownSeconds: Number(e.target.value) })} />
+                <Input label="Join attempts / min" type="number" min={1} max={60} value={configValues.joinRatePerMin} onChange={(e) => setConfigValues({ ...configValues, joinRatePerMin: Number(e.target.value) })} />
+                <Input label="Chat msgs / 10s" type="number" min={1} max={60} value={configValues.chatRatePer10s} onChange={(e) => setConfigValues({ ...configValues, chatRatePer10s: Number(e.target.value) })} />
+                <Input label="Draw events / 10s" type="number" min={30} max={1000} value={configValues.strokeRatePer10s} onChange={(e) => setConfigValues({ ...configValues, strokeRatePer10s: Number(e.target.value) })} />
+              </div>
+            </Card>
           </div>
           <div className="space-y-4">
             <Card className="p-5">
@@ -676,12 +768,16 @@ export function Admin() {
                   ['chatEnabled', 'Room chat enabled', 'Free chat in rooms (guessing still works)'],
                   ['dmEnabled', 'Private messages enabled', 'Friend DMs'],
                   ['reportsEnabled', 'Reports enabled', 'Players can file reports'],
+                  ['vipEnabled', 'VIP features enabled', 'Animated frames, badges and VIP join sound'],
                 ] as const).map(([key, label, desc]) => (
                   <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-ink-2/40 px-3 py-2.5">
                     <span><span className="block text-xs font-semibold text-cream">{label}</span><span className="block text-[10px] text-muted">{desc}</span></span>
                     <input type="checkbox" checked={configValues[key]} onChange={(e) => setConfigValues({ ...configValues, [key]: e.target.checked })} className="h-4 w-4 shrink-0 accent-[#E54858]" />
                   </label>
                 ))}
+              </div>
+              <div className="mt-3">
+                <Input label="Maintenance message (optional)" value={configValues.maintenanceText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, maintenanceText: e.target.value })} placeholder="Shown instead of the default maintenance text" />
               </div>
             </Card>
             <Card className="p-5">

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { levelProgress, rankForLevel, useApp, type PlayerProfile } from '../store';
 import { PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input, VipBadge } from '../components/ui';
 import { AvatarBuilder, normalizeAvatarConfig } from '../components/AvatarBuilder';
 import { uploadAvatar } from '../lib/supabase';
 import { ACHIEVEMENTS, LADDER, achievementText } from '../data/demo';
@@ -48,7 +48,7 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
 }
 
 export function Profile({ username }: { username?: string }) {
-  const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, requests, lang, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, setDmFriend } = useApp();
+  const { profile, updateProfile, changeUsername, tr, toast, go, history, friends, requests, lang, sendFriendRequest, sendFriendRequestToId, acceptRequest, rejectRequest, removeFriend, blockUser, setDmFriend, systemSettings } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [draft, setDraft] = useState(profile);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -158,7 +158,7 @@ export function Profile({ username }: { username?: string }) {
   const subjectHistory = isMe ? history : [];
 
   const rank = rankForLevel(subject.level);
-  const progress = levelProgress(subject.xp);
+  const progress = levelProgress(subject.xp, systemSettings.xpBase, systemSettings.xpExponent);
   const winRate = subject.matches ? Math.round((subject.wins / subject.matches) * 100) : 0;
 
   const relation = (() => {
@@ -249,11 +249,12 @@ export function Profile({ username }: { username?: string }) {
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
             <div className="flex items-end gap-4">
               <div className="rounded-full bg-card p-1">
-                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} />
+                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} vip={Boolean(subject.isVip && systemSettings.vipEnabled)} />
               </div>
               <div className="pb-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="font-display text-2xl font-extrabold sm:text-3xl">{subject.displayName}</h1>
+                  <h1 className={`font-display text-2xl font-extrabold sm:text-3xl ${subject.isVip && systemSettings.vipEnabled ? 'vip-name' : 'text-cream'}`}>{subject.displayName}</h1>
+                  {subject.isVip && systemSettings.vipEnabled && <VipBadge />}
                   <LevelBadge level={subject.level} />
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">

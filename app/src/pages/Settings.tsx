@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { rankForLevel, useApp } from '../store';
+import { levelProgress, rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
@@ -252,8 +252,9 @@ function AccountConnection() {
 }
 
 export function Settings() {
-  const { profile, settings, updateSettings, updateProfile, tr } = useApp();
+  const { profile, settings, updateSettings, updateProfile, tr, systemSettings } = useApp();
   const rank = rankForLevel(profile.level);
+  const xpProgress = levelProgress(profile.xp, systemSettings.xpBase, systemSettings.xpExponent);
 
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -284,7 +285,7 @@ export function Settings() {
         <div className="min-w-0 space-y-4">
           <SectionCard id="account" title={tr('Account', 'Compte', 'الحساب')} subtitle={tr('Your identity on MIMO DRAW', 'Votre identité sur MIMO DRAW', 'هويتك في MIMO DRAW')} icon="user">
             <div className="flex flex-wrap items-center gap-4">
-              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={64} frame={profile.avatarFrame} />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={64} frame={profile.avatarFrame} vip={Boolean(profile.isVip && systemSettings.vipEnabled)} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-lg font-bold">{profile.displayName}</span>
@@ -293,8 +294,8 @@ export function Settings() {
                 </div>
                 <div className="text-xs text-muted">@{profile.username} · {flagEmoji(profile.country)} {profile.country} · joined {profile.joinedAt}</div>
                 <div className="mt-2 flex items-center gap-2">
-                  <Progress value={profile.xp % 500} max={500} className="max-w-xs" />
-                  <span className="text-[10px] text-muted">{profile.xp % 500}/500 XP</span>
+                  <Progress value={xpProgress.percent} max={100} className="max-w-xs" />
+                  <span className="text-[10px] text-muted">{xpProgress.percent}% {tr('to next level', 'vers le niveau suivant', 'للمستوى التالي')}</span>
                 </div>
               </div>
               <Button size="sm" variant="secondary" icon="edit" onClick={() => { window.location.hash = '/profile'; }}>{tr('Edit profile', 'Modifier', 'تعديل')}</Button>

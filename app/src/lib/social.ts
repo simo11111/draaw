@@ -31,6 +31,7 @@ export interface SocialProfile {
   avatarColor?: string | null;
   avatarConfig?: AvatarConfig | null;
   avatarUrl?: string | null;
+  isVip?: boolean;
   level: number;
   country?: string | null;
 }
@@ -229,6 +230,7 @@ export interface GuestProfilePatch {
   avatarColor?: string | null;
   avatarConfig?: AvatarConfig | null;
   avatarUrl?: string | null;
+  isVip?: boolean;
   avatarFrame?: string;
   bio?: string;
   country?: string | null;
@@ -257,8 +259,19 @@ export interface SystemSettings {
   reportsEnabled: boolean;
   registrationsOpen: boolean;
   maintenanceMode: boolean;
+  maintenanceText: string;
   announcementEnabled: boolean;
   announcementText: string;
+  xpBase: number;
+  xpExponent: number;
+  joinRatePerMin: number;
+  chatRatePer10s: number;
+  strokeRatePer10s: number;
+  emptyRoomGraceSeconds: number;
+  presenceStaleSeconds: number;
+  inviteTtlMinutes: number;
+  reportCooldownSeconds: number;
+  vipEnabled: boolean;
 }
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
@@ -276,8 +289,19 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   reportsEnabled: true,
   registrationsOpen: true,
   maintenanceMode: false,
+  maintenanceText: '',
   announcementEnabled: false,
   announcementText: '',
+  xpBase: 500,
+  xpExponent: 1.35,
+  joinRatePerMin: 5,
+  chatRatePer10s: 8,
+  strokeRatePer10s: 300,
+  emptyRoomGraceSeconds: 20,
+  presenceStaleSeconds: 55,
+  inviteTtlMinutes: 10,
+  reportCooldownSeconds: 10,
+  vipEnabled: true,
 };
 
 export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings; error?: SocialError }> {

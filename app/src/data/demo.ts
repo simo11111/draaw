@@ -61,6 +61,7 @@ export interface LadderPlayer {
   displayName: string;
   avatar: string;
   avatarUrl?: string | null;
+  isVip?: boolean;
   country: string;
   level: number;
   xp: number;
@@ -119,6 +120,8 @@ export interface AdminUser {
   matches: number;
   reports: number;
   openReports?: number;
+  isVip?: boolean;
+  vipUntil?: string | null;
   joined: string;
   lastActive: string;
 }

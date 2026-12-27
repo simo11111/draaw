@@ -22,6 +22,7 @@ export type SoundName =
   | 'fill'
   | 'undo'
   | 'achievement'
+  | 'vipJoin'
   | 'clear';
 
 export const SOUND_GROUPS: { id: SoundGroup; label: string; description: string }[] = [
@@ -48,6 +49,7 @@ export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
   fill: 'tools',
   undo: 'tools',
   achievement: 'game',
+  vipJoin: 'social',
   clear: 'tools',
 };
 
@@ -167,6 +169,7 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
   gameWin: (ac, out) => notes(ac, out, [523, 659, 784, 1046], 0.11, 0.26, 'triangle', 0.04),
   gameLose: (ac, out) => notes(ac, out, [392, 349, 294], 0.12, 0.24, 'sine', 0.03),
   achievement: (ac, out) => notes(ac, out, [523.25, 659.25, 783.99, 1046.5], 0.09, 0.3, 'triangle', 0.045),
+  vipJoin: (ac, out) => notes(ac, out, [880, 1174.66, 1567.98, 2093], 0.07, 0.34, 'sine', 0.04),
   fill: (ac, out) => tone(ac, out, { freq: 300, start: 0, duration: 0.16, type: 'sine', gain: 0.028, endFreq: 620 }),
   undo: (ac, out) => tone(ac, out, { freq: 520, start: 0, duration: 0.12, type: 'triangle', gain: 0.022, endFreq: 300 }),
   clear: (ac, out) => tone(ac, out, { freq: 700, start: 0, duration: 0.2, type: 'sawtooth', gain: 0.014, endFreq: 180 }),

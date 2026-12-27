@@ -73,6 +73,8 @@ export interface PlayerProfile {
   displayName: string;
   avatar: string;
   avatarUrl?: string | null;
+  isVip?: boolean;
+  vipUntil?: string | null;
   /** Mascot background colour id (see AVATAR_BACKGROUNDS). */
   avatarColor?: string;
   avatarConfig?: AvatarConfig;
@@ -118,6 +120,7 @@ export interface Friend {
   avatarUrl?: string;
   avatarColor?: string | null;
   avatarConfig?: AvatarConfig | null;
+  isVip?: boolean;
   level: number;
   online: boolean;
   /** Live presence: online, in a room, or offline (stale heartbeat). */
@@ -218,17 +221,19 @@ interface Persisted {
 
 export const LEVEL_XP = 500;
 
-/** Cumulative XP needed to reach `level`. The curve gets harder: each level costs more than the previous (500 * (level-1)^1.35). */
-export function xpForLevel(level: number): number {
+/** Cumulative XP needed to reach `level`. The curve gets harder: each level costs more than the previous (base * (level-1)^exponent). */
+export function xpForLevel(level: number, base: number = LEVEL_XP, exponent: number = 1.35): number {
   if (level <= 1) return 0;
-  return Math.round(LEVEL_XP * Math.pow(level - 1, 1.35));
+  return Math.round(base * Math.pow(level - 1, exponent));
 }
 
-export function levelProgress(xp: number): { level: number; into: number; percent: number } {
+export function levelProgress(xp: number, base: number = LEVEL_XP, exponent: number = 1.35): { level: number; into: number; percent: number } {
+  const safeBase = base > 0 ? base : LEVEL_XP;
+  const safeExp = exponent > 0 ? exponent : 1.35;
   const safe = Math.max(0, Math.floor(xp));
-  const level = 1 + Math.floor(Math.pow(safe / LEVEL_XP, 1 / 1.35));
-  const into = safe - xpForLevel(level);
-  const needed = xpForLevel(level + 1) - xpForLevel(level);
+  const level = 1 + Math.floor(Math.pow(safe / safeBase, 1 / safeExp));
+  const into = safe - xpForLevel(level, safeBase, safeExp);
+  const needed = xpForLevel(level + 1, safeBase, safeExp) - xpForLevel(level, safeBase, safeExp);
   return { level, into, percent: needed > 0 ? Math.min(100, Math.round((into / needed) * 100)) : 100 };
 }
 
@@ -274,6 +279,8 @@ export function mergeCloudProfile(prev: PlayerProfile, cloud: CloudProfile): Pla
     displayName: cloud.display_name,
     avatar: cloud.avatar_seed || prev.avatar,
     avatarUrl: cloud.avatar_url ?? undefined,
+    isVip: Boolean(cloud.is_vip && (!cloud.vip_until || Date.parse(cloud.vip_until) > Date.now())),
+    vipUntil: cloud.vip_until ?? null,
     avatarColor: cloud.avatar_color ?? prev.avatarColor,
     avatarConfig: cloud.avatar_config ?? prev.avatarConfig,
     avatarFrame: (CLOUD_FRAMES as readonly string[]).includes(cloud.avatar_frame)
@@ -461,6 +468,7 @@ function mapSocialProfile(profile: SocialState['friends'][number] | SocialInvite
     avatarUrl: (profile as any).avatarUrl ?? undefined,
     avatarColor: profile.avatarColor ?? null,
     avatarConfig: (profile as any).avatarConfig ?? undefined,
+    isVip: (profile as any).isVip ?? false,
     level: profile.level ?? 1,
     country: profile.country ?? '',
   };
@@ -803,6 +811,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [socialReady, setSocialReady] = useState(false);
   const [friendsDrawerOpen, setFriendsDrawerOpen] = useState(false);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(SYSTEM_DEFAULTS);
+  const systemSettingsRef = useRef(systemSettings);
+  systemSettingsRef.current = systemSettings;
   const refreshSystemSettings = useCallback(async () => {
     const { settings } = await fetchSystemSettings();
     if (settings) setSystemSettings(settings);
@@ -1210,6 +1220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           f.avatar,
           f.avatarColor ?? null,
           f.avatarUrl ?? null,
+          f.isVip ?? false,
           f.avatarConfig?.color ?? null,
           f.avatarConfig?.eyes ?? null,
           f.avatarConfig?.mouth ?? null,
@@ -1383,7 +1394,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addXp = useCallback((amount: number) => {
     setData((prev) => {
       const xp = Math.max(0, prev.profile.xp + amount);
-      const level = levelProgress(xp).level;
+      const level = levelProgress(xp, systemSettingsRef.current.xpBase, systemSettingsRef.current.xpExponent).level;
       return { ...prev, profile: { ...prev.profile, xp, level } };
     });
   }, []);
@@ -1397,7 +1408,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const profile: PlayerProfile = {
         ...p,
         xp,
-        level: levelProgress(xp).level,
+        level: levelProgress(xp, systemSettingsRef.current.xpBase, systemSettingsRef.current.xpExponent).level,
         points: p.points + record.points,
         matches: p.matches + 1,
         wins: p.wins + (won ? 1 : 0),

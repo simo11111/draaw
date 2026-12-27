@@ -33,6 +33,8 @@ export interface CloudProfile {
   avatar_url: string | null;
   avatar_seed: string;
   avatar_color?: string | null;
+  is_vip?: boolean | null;
+  vip_until?: string | null;
   avatar_config?: { color: string; eyes: string; mouth: string; accessory: string } | null;
   avatar_frame: string;
   country: string | null;
@@ -139,6 +141,8 @@ export interface LadderRow {
     xp: number;
     country: string | null;
     status?: string | null;
+    is_vip?: boolean | null;
+    vip_until?: string | null;
   } | null;
 }
 
@@ -152,7 +156,7 @@ export async function fetchLeaderboard(
   if (options.userIds && options.userIds.length === 0) return [];
   let query = supabase
     .from('rankings')
-    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,avatar_url,level,xp,country,status)')
+    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,avatar_url,level,xp,country,status,is_vip,vip_until)')
     .eq('period', period)
     .order('points', { ascending: false })
     .order('wins', { ascending: false })

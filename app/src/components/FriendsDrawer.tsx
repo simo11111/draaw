@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, type Friend } from '../store';
-import { Avatar, Button, Icon, LevelBadge } from './ui';
+import { Avatar, Button, Icon, LevelBadge, VipBadge } from './ui';
 
 const PRESENCE_LABEL: Record<'online' | 'in_room' | 'offline', [string, string, string]> = {
   online: ['Online', 'En ligne', 'متصل'],
@@ -14,7 +14,7 @@ function presenceOf(friend: Friend): 'online' | 'in_room' | 'offline' {
 
 /** Vertical friends list that slides in from the side; invite right from a row. */
 export function FriendsDrawer() {
-  const { friends, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, setDmFriend, dmUnread, go, tr, dir } = useApp();
+  const { friends, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, setDmFriend, dmUnread, go, tr, dir, systemSettings } = useApp();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -115,12 +115,13 @@ export function FriendsDrawer() {
                       onClick={() => { close(); go('/profile/' + friend.username); }}
                       aria-label={tr(`View ${friend.displayName}'s profile`, `Voir le profil de ${friend.displayName}`, `عرض ملف ${friend.displayName}`)}
                     >
-                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={44} frame={inRoom ? 'crimson' : 'none'} />
+                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={44} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled)} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-ink-2 ${dotClass}`} />
                     </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-cream"><bdi>{friend.displayName}</bdi></span>
+                        <span className={`truncate text-sm font-semibold ${friend.isVip && systemSettings.vipEnabled ? 'vip-name' : 'text-cream'}`}><bdi>{friend.displayName}</bdi></span>
+                        {friend.isVip && systemSettings.vipEnabled && <VipBadge />}
                         <LevelBadge level={friend.level} size="sm" />
                         {friend.userId && dmUnread[friend.userId] ? (
                           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{dmUnread[friend.userId]}</span>

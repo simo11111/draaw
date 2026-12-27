@@ -179,7 +179,7 @@ function Mascot({ variant }: { variant: string }) {
   }
 }
 
-export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', config, className = '' }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; config?: AvatarConfig | null; className?: string }) {
+export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', config, className = '', vip = false }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; config?: AvatarConfig | null; className?: string; vip?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const image = resolveAvatarImage(seed, imageUrl);
   const palette = avatarPalette(seed, bg);
@@ -192,8 +192,15 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
     crimson: '0 0 0 2px #e54858, 0 0 0 4px rgba(229,72,88,0.25)',
   };
   return (
+    <span className={`relative inline-grid shrink-0 place-items-center ${className}`}>
+    {vip && <span aria-hidden="true" className="vip-ring" />}
+    {vip && (
+      <span aria-hidden="true" className="animate-float-slow pointer-events-none absolute -top-1 -end-1 z-10 text-gold">
+        <Icon name="sparkles" size={Math.max(10, Math.round(size / 3))} />
+      </span>
+    )}
     <span
-      className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`}
+      className="relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full"
       style={{ width: size, height: size, boxShadow: frameStyle[frame] }}
       role={name ? 'img' : undefined}
       aria-label={name}
@@ -217,6 +224,16 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
         <Mascot variant={mascot} />
       </svg>
       )}
+    </span>
+    </span>
+  );
+}
+
+/** Small crown chip shown next to VIP players' names. */
+export function VipBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-gold/50 bg-gold/15 px-1.5 py-px text-[9px] font-black tracking-wider text-gold" title="VIP">
+      <Icon name="crown" size={10} /> VIP
     </span>
   );
 }

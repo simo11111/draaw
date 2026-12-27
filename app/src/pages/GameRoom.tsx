@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { useRoomSession, type SessionStatus } from '../game/useRoomSession';
 import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
-import { AchievementCelebration, Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select, type AchievementCelebrationData } from '../components/ui';
+import { AchievementCelebration, Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select, VipBadge, type AchievementCelebrationData } from '../components/ui';
 import { ACHIEVEMENTS, achievementText } from '../data/demo';
 import { RoomDoodle, LoadingMark } from '../components/Art';
 import { navigate, replaceNavigate } from '../router';
@@ -48,7 +48,7 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
   onOpenActions?: () => void;
   compact?: boolean;
 }) {
-  const { tr } = useApp();
+  const { tr, systemSettings } = useApp();
   const isDrawer = player.id === drawerId;
   return (
     <button
@@ -59,14 +59,15 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
       aria-label={onOpenActions ? tr(`Player actions for ${player.name}`, `Actions pour ${player.name}`, `إجراءات اللاعب ${player.name}`) : undefined}
     >
       <div className="relative shrink-0">
-        <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} />
+        <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} vip={Boolean(player.isVip && systemSettings.vipEnabled)} />
         <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? tr('Online', 'En ligne', 'متصل') : tr('Offline', 'Hors ligne', 'غير متصل')} />
         {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white animate-pulse-soft"><Icon name="pencil" size={9} /></span>}
         {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1">
-          <span className="truncate text-xs font-semibold text-cream"><bdi>{player.name}</bdi></span>
+          <span className={`truncate text-xs font-semibold ${player.isVip && systemSettings.vipEnabled ? 'vip-name' : 'text-cream'}`}><bdi>{player.name}</bdi></span>
+          {player.isVip && systemSettings.vipEnabled && <VipBadge />}
           {player.id === hostId && <Icon name="crown" size={11} className="shrink-0 text-gold" />}
           {player.isBot && <span className="rounded bg-white/5 px-1 text-[8px] uppercase tracking-wider text-muted">{tr('Bot', 'Bot', 'بوت')}</span>}
           {player.id === hostId && <span className="sr-only">{tr('host', 'hôte', 'المضيف')}</span>}
@@ -90,6 +91,7 @@ function hashToColor(input: string): string {
 }
 
 function MessageLine({ message, players }: { message: ChatMessage; players: PlayerView[] }) {
+  const { systemSettings } = useApp();
   if (message.kind === 'reaction') return null;
   if (message.kind === 'join') return <div className="animate-message-in py-1 text-center text-[10px] font-medium text-success/90">{message.text}</div>;
   if (message.kind === 'leave') return <div className="animate-message-in py-1 text-center text-[10px] text-muted/70">{message.text}</div>;
@@ -113,12 +115,14 @@ function MessageLine({ message, players }: { message: ChatMessage; players: Play
   const avatarSeed = message.avatar ?? source?.avatar;
   const avatarUrl = (message as any).avatarUrl ?? (source as any)?.avatarUrl;
   const avatarConfig = (message as any).avatarConfig ?? (source as any)?.avatarConfig;
+  const vip = Boolean(source?.isVip && systemSettings.vipEnabled);
   return (
     <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
       {avatarSeed && (
-        <Avatar seed={avatarSeed} imageUrl={avatarUrl} config={avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" />
+        <Avatar seed={avatarSeed} imageUrl={avatarUrl} config={avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" vip={vip} />
       )}
-      <bdi className="shrink-0 font-semibold" style={{ color: nameColor }}>{message.name}</bdi>
+      {vip && <Icon name="crown" size={11} className="mt-0.5 shrink-0 text-gold" />}
+      <bdi className={`shrink-0 font-semibold ${vip ? 'vip-name' : ''}`} style={vip ? undefined : { color: nameColor }}>{message.name}</bdi>
       <bdi className="min-w-0 break-words text-cream/85">{message.text}</bdi>
     </div>
   );
@@ -608,6 +612,7 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
 }
 
 function Podium({ room }: { room: RoomView }) {
+  const { systemSettings } = useApp();
   const top = room.ranking.slice(0, 3);
   const order = [top[1], top[0], top[2]].filter(Boolean);
   const heights = ['h-20', 'h-28', 'h-16'];
@@ -620,10 +625,10 @@ function Podium({ room }: { room: RoomView }) {
         return (
           <div key={player.id} className="flex w-24 flex-col items-center sm:w-28">
             <div className="relative mb-1">
-              <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} />
+              <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} vip={Boolean(player.isVip && systemSettings.vipEnabled)} />
               <span className="absolute -bottom-1 start-1/2 -translate-x-1/2 rounded-full border border-ink px-1.5 py-0.5 text-[9px] font-bold" style={{ background: medal.color, color: '#1a0d12' }}>{place}</span>
             </div>
-            <div className="max-w-full truncate text-xs font-semibold text-cream">{player.name}</div>
+            <div className={`max-w-full truncate text-xs font-semibold ${player.isVip && systemSettings.vipEnabled ? 'vip-name' : 'text-cream'}`}>{player.name}</div>
             <div className="text-[10px] text-muted">{player.score} pts</div>
             <div className={`mt-1.5 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-2 ${heights[index]} ${place === 1 ? 'border-gold/40 bg-gold/10' : 'border-line bg-card/60'}`}>
               <RankEmblem tier={medal} size={place === 1 ? 30 : 24} />
@@ -770,7 +775,7 @@ export function GameRoom({ code }: { code: string }) {
     const isDrawerNow = room?.drawerId === session.myId;
     for (const message of fresh.slice(-4)) {
       if (message.kind === 'join') {
-        playSound('join', settings.sound, volumes);
+        playSound(message.vip ? 'vipJoin' : 'join', settings.sound, volumes);
         if (!message.text.startsWith(profile.displayName)) toast(message.text, 'info');
       } else if (message.kind === 'leave') {
         playSound('leave', settings.sound, volumes);

@@ -19,8 +19,19 @@ export interface SystemSettings {
   reportsEnabled: boolean;
   registrationsOpen: boolean;
   maintenanceMode: boolean;
+  maintenanceText: string;
   announcementEnabled: boolean;
   announcementText: string;
+  xpBase: number;
+  xpExponent: number;
+  joinRatePerMin: number;
+  chatRatePer10s: number;
+  strokeRatePer10s: number;
+  emptyRoomGraceSeconds: number;
+  presenceStaleSeconds: number;
+  inviteTtlMinutes: number;
+  reportCooldownSeconds: number;
+  vipEnabled: boolean;
 }
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
@@ -38,8 +49,19 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   reportsEnabled: true,
   registrationsOpen: true,
   maintenanceMode: false,
+  maintenanceText: '',
   announcementEnabled: false,
   announcementText: '',
+  xpBase: 500,
+  xpExponent: 1.35,
+  joinRatePerMin: 5,
+  chatRatePer10s: 8,
+  strokeRatePer10s: 300,
+  emptyRoomGraceSeconds: 20,
+  presenceStaleSeconds: 55,
+  inviteTtlMinutes: 10,
+  reportCooldownSeconds: 10,
+  vipEnabled: true,
 };
 
 /** camelCase setting -> snake_case storage key */
@@ -58,8 +80,19 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   reportsEnabled: 'reports_enabled',
   registrationsOpen: 'registrations_open',
   maintenanceMode: 'maintenance_mode',
+  maintenanceText: 'maintenance_text',
   announcementEnabled: 'announcement_enabled',
   announcementText: 'announcement_text',
+  xpBase: 'xp_base',
+  xpExponent: 'xp_exponent',
+  joinRatePerMin: 'join_rate_per_min',
+  chatRatePer10s: 'chat_rate_per_10s',
+  strokeRatePer10s: 'stroke_rate_per_10s',
+  emptyRoomGraceSeconds: 'empty_room_grace_seconds',
+  presenceStaleSeconds: 'presence_stale_seconds',
+  inviteTtlMinutes: 'invite_ttl_minutes',
+  reportCooldownSeconds: 'report_cooldown_seconds',
+  vipEnabled: 'vip_enabled',
 };
 
 const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
@@ -71,6 +104,14 @@ const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
   choosingSeconds: [3, 60],
   roundEndSeconds: [1, 30],
   hostGraceSeconds: [0, 300],
+  xpBase: [50, 5000],
+  joinRatePerMin: [1, 60],
+  chatRatePer10s: [1, 60],
+  strokeRatePer10s: [30, 1000],
+  emptyRoomGraceSeconds: [5, 600],
+  presenceStaleSeconds: [10, 600],
+  inviteTtlMinutes: [1, 120],
+  reportCooldownSeconds: [0, 3600],
 };
 
 const BOOL_KEYS: (keyof SystemSettings)[] = [
@@ -80,7 +121,10 @@ const BOOL_KEYS: (keyof SystemSettings)[] = [
   'registrationsOpen',
   'maintenanceMode',
   'announcementEnabled',
+  'vipEnabled',
 ];
+
+const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText'];
 
 /** Validate an admin-supplied partial settings object (camelCase keys). */
 export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> {
@@ -97,8 +141,10 @@ export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> 
         .map((n) => Math.max(0, Math.min(5000, Math.floor(n))))
         .slice(0, 8);
       if (points.length) out.guessPoints = points;
-    } else if (key === 'announcementText') {
-      if (typeof value === 'string') out.announcementText = value.slice(0, 300);
+    } else if (key === 'xpExponent') {
+      if (typeof value === 'number' && Number.isFinite(value)) out.xpExponent = Math.max(1, Math.min(2.5, value));
+    } else if (STRING_KEYS.includes(key)) {
+      if (typeof value === 'string') (out as Record<string, unknown>)[key] = value.slice(0, 300);
     } else if (BOOL_KEYS.includes(key)) {
       if (typeof value === 'boolean') (out as Record<string, unknown>)[key] = value;
     } else {

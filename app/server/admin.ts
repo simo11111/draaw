@@ -157,6 +157,27 @@ async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Res
   const method = request.method.toUpperCase();
   const resource = parts[0] ?? '';
 
+  // ---------------------------------------------------------------- achievements catalogue
+  if (resource === 'achievements' && !parts[1] && method === 'GET') {
+    const rows = await rest(env, 'achievements?select=id,title,description,icon,rarity,xp,color,active&order=xp.desc');
+    return json({ achievements: rows });
+  }
+  if (resource === 'achievements' && parts[1] && method === 'PATCH') {
+    const body = await readBody(request);
+    const patch: Record<string, unknown> = {};
+    if (typeof body.xp === 'number' && Number.isFinite(body.xp)) patch.xp = Math.max(0, Math.min(10000, Math.floor(body.xp)));
+    if (typeof body.active === 'boolean') patch.active = body.active;
+    if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing allowed to update.');
+    const rows = await rest<Array<{ id: string }>>(env, `achievements?id=eq.${encodeURIComponent(parts[1])}`, {
+      method: 'PATCH',
+      headers: { prefer: 'return=representation' },
+      body: patch,
+    });
+    if (!rows.length) throw new HttpError(404, 'Achievement not found.');
+    await audit(env, actor, 'achievement.update', 'achievement', parts[1], patch);
+    return json({ ok: true });
+  }
+
   // ---------------------------------------------------------------- overview
   if (resource === 'overview' && method === 'GET') {
     const [users, matches, openReports, words, auditLogs] = await Promise.all([
@@ -256,6 +277,11 @@ async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Res
     }
     if (typeof body.role === 'string' && ['player', 'moderator', 'admin'].includes(body.role)) {
       patch.role = body.role;
+    }
+    if (typeof body.is_vip === 'boolean') patch.is_vip = body.is_vip;
+    if (body.vip_until === null) patch.vip_until = null;
+    else if (typeof body.vip_until === 'string' && body.vip_until && !Number.isNaN(Date.parse(body.vip_until))) {
+      patch.vip_until = new Date(body.vip_until).toISOString();
     }
     if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing allowed to update.');
     const rows = await rest<Array<{ id: string }>>(env, `profiles?id=eq.${encodeURIComponent(id)}`, {

@@ -96,6 +96,42 @@
   45% { transform: scale(1.28); color: #f5c66b; }
   100% { transform: scale(1); }
 }
+@keyframes vip-rotate {
+  to { transform: rotate(360deg); }
+}
+@keyframes vip-shimmer {
+  to { background-position: 200% 0; }
+}
+
+/* VIP avatar ring: rotating conic gradient with a soft gold glow. */
+.vip-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  padding: 2.5px;
+  background: conic-gradient(from 0deg, #f5c66b, #e54858, #f0a6ff, #8fc9ff, #f5c66b);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-rotate 5s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(245, 198, 107, 0.55));
+  pointer-events: none;
+}
+
+/* VIP display name: animated gold-to-rose gradient text. */
+.vip-name {
+  background: linear-gradient(90deg, #f5c66b, #e54858, #f0a6ff, #f5c66b);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vip-shimmer 3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vip-ring, .vip-name { animation: none; }
+}
 
 :root {
   color-scheme: dark;

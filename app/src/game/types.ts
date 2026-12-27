@@ -56,6 +56,7 @@ export interface PlayerState {
   avatar: string;
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
+  isVip?: boolean;
   score: number;
   roundPoints: number;
   isHost: boolean;
@@ -94,6 +95,7 @@ export interface ChatMessage {
   avatar?: string;
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
+  vip?: boolean;
   color?: string;
   text: string;
   ts: number;
@@ -121,6 +123,7 @@ export interface PlayerView {
   avatar: string;
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
+  isVip?: boolean;
   score: number;
   roundPoints: number;
   isHost: boolean;

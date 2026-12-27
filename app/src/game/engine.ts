@@ -131,6 +131,7 @@ interface JoinOptions {
   isBot?: boolean;
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
+  isVip?: boolean;
 }
 
 interface EngineSerialized {
@@ -226,6 +227,7 @@ export class RoomEngine {
       existing.avatar = avatar || existing.avatar;
       if (opts.avatarUrl !== undefined) existing.avatarUrl = opts.avatarUrl || undefined;
       if (opts.avatarConfig !== undefined) existing.avatarConfig = opts.avatarConfig;
+      if (opts.isVip !== undefined) existing.isVip = opts.isVip;
       if (opts.isHost) existing.isHost = true;
       this.drawerDisconnectedAt = existing.id === this.drawerId ? null : this.drawerDisconnectedAt;
       return this.state();
@@ -237,6 +239,7 @@ export class RoomEngine {
       avatar: avatar || randomAvatar(this.rng),
       avatarUrl: opts.avatarUrl || undefined,
       avatarConfig: opts.avatarConfig,
+      isVip: opts.isVip ?? false,
       score: 0,
       roundPoints: 0,
       isHost: opts.isHost ?? this.players.size === 0,
@@ -255,7 +258,7 @@ export class RoomEngine {
     } else if (!this.hostId || !this.players.get(this.hostId)?.connected) {
       if (!(this.formerHostId && Date.now() < this.hostGraceUntil)) this.hostId = id;
     }
-    this.system(this.loc(`${clean} joined the room`, `${clean} a rejoint le salon`, `انضم ${clean} إلى الغرفة`), 'join');
+    this.pushMessage({ kind: 'join', playerId: id, vip: player.isVip || undefined, text: this.loc(`${clean} joined the room`, `${clean} a rejoint le salon`, `انضم ${clean} إلى الغرفة`) });
     return this.state();
   }
 
@@ -854,6 +857,7 @@ export class RoomEngine {
       avatar: p.avatar,
       avatarUrl: p.avatarUrl,
       avatarConfig: p.avatarConfig,
+      isVip: p.isVip,
       score: p.score,
       roundPoints: p.roundPoints,
       isHost: p.id === this.hostId,

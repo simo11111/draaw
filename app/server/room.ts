@@ -1,7 +1,7 @@
 import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
 import type { ClientMessage, EngineEvent, PlayerState, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
 import { verifySupabaseJwt, type AuthEnv } from './auth';
-import { fetchSystemSettings } from './systemSettings';
+import { fetchSystemSettings, type SystemSettings } from './systemSettings';
 import { cleanText } from '../src/lib/text';
 
 export interface Env extends AuthEnv {
@@ -23,8 +23,6 @@ interface Attachment {
 }
 
 const MAX_FRAME = 32_000;
-/** How long a disconnected player keeps their seat before an empty room is deleted. */
-const RECONNECT_GRACE_MS = 20_000;
 const LANGUAGES = new Set(['en', 'fr', 'ar', 'ary']);
 const CATEGORIES = new Set(['animals', 'food', 'objects', 'places', 'nature', 'actions', 'culture', 'sports', 'custom']);
 
@@ -178,7 +176,7 @@ export class RoomDO {
       await this.teardown();
       return;
     }
-    await this.ctx.storage.setAlarm(Date.now() + RECONNECT_GRACE_MS);
+    await this.ctx.storage.setAlarm(Date.now() + (await this.systemSettings()).emptyRoomGraceSeconds * 1000);
   }
 
   /** Removes the room from the directory and erases all of its storage. */
@@ -248,13 +246,23 @@ export class RoomDO {
     await this.ctx.storage.put('matchStartedAt', this.matchStartedAt);
   }
 
+  private sysCache: { at: number; settings: SystemSettings } | null = null;
+
+  /** System settings cached for a minute (rate limits, grace, maintenance). */
+  private async systemSettings(): Promise<SystemSettings> {
+    if (this.sysCache && Date.now() - this.sysCache.at < 60_000) return this.sysCache.settings;
+    const settings = await fetchSystemSettings(this.env);
+    this.sysCache = { at: Date.now(), settings };
+    return settings;
+  }
+
   private async scheduleAlarm(): Promise<void> {
     const hasSockets = this.ctx.getWebSockets().length > 0;
     if (!hasSockets) {
       if (!this.engine || this.engine.players.size === 0) {
         await this.teardown();
       } else {
-        await this.ctx.storage.setAlarm(Date.now() + RECONNECT_GRACE_MS);
+        await this.ctx.storage.setAlarm(Date.now() + (await this.systemSettings()).emptyRoomGraceSeconds * 1000);
       }
       return;
     }
@@ -465,7 +473,8 @@ export class RoomDO {
       return;
     }
 
-    if (!this.allowed(ws, message.t === 'stroke' ? 'stroke' : 'chat', message.t === 'stroke' ? 300 : 8, 10_000)) {
+    const sys = await this.systemSettings();
+    if (!this.allowed(ws, message.t === 'stroke' ? 'stroke' : 'chat', message.t === 'stroke' ? sys.strokeRatePer10s : sys.chatRatePer10s, 10_000)) {
       this.send(ws, { t: 'error', code: 'rate_limited', message: 'Slow down a little.' });
       return;
     }
@@ -574,7 +583,8 @@ export class RoomDO {
       this.send(ws, { t: 'error', code: 'already_joined', message: 'You are already in this room.' });
       return;
     }
-    if (!this.allowed(ws, 'join', 5, 60_000)) {
+    const sys = await this.systemSettings();
+    if (!this.allowed(ws, 'join', sys.joinRatePerMin, 60_000)) {
       this.send(ws, { t: 'error', code: 'rate_limited', message: 'Too many join attempts.' });
       return;
     }
@@ -618,13 +628,14 @@ export class RoomDO {
     }
     // Moderation enforcement: banned/suspended/deleted accounts cannot join rooms.
     let requesterIsAdmin = false;
+    let requesterIsVip = false;
     const statusId =
       authId ??
       (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId) ? playerId : null);
     if (statusId && this.env.SUPABASE_URL && this.env.SUPABASE_SERVICE_ROLE_KEY) {
       try {
         const res = await fetch(
-          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status,role&limit=1`,
+          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until&limit=1`,
           {
             headers: {
               apikey: this.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -634,9 +645,10 @@ export class RoomDO {
           },
         );
         if (res.ok) {
-          const rows = (await res.json()) as { status: string; role?: string }[];
+          const rows = (await res.json()) as { status: string; role?: string; is_vip?: boolean; vip_until?: string | null }[];
           const status = rows?.[0]?.status;
           requesterIsAdmin = rows?.[0]?.role === 'admin';
+          requesterIsVip = Boolean(rows?.[0]?.is_vip && (!rows[0].vip_until || Date.parse(rows[0].vip_until) > Date.now()));
           if (status === 'banned' || status === 'suspended' || status === 'deleted') {
             this.send(ws, {
               t: 'error',
@@ -655,9 +667,8 @@ export class RoomDO {
         /* status lookup is best-effort; social routes still enforce */
       }
     }
-    const sys = await fetchSystemSettings(this.env);
     if (sys.maintenanceMode && !requesterIsAdmin) {
-      this.send(ws, { t: 'error', code: 'maintenance', message: 'MIMO DRAW is under maintenance. Please come back soon.' });
+      this.send(ws, { t: 'error', code: 'maintenance', message: sys.maintenanceText?.trim() || 'MIMO DRAW is under maintenance. Please come back soon.' });
       try {
         ws.close(4003, 'maintenance');
       } catch {
@@ -732,9 +743,9 @@ export class RoomDO {
           try { other.close(4001, 'reconnected elsewhere'); } catch { /* ignore */ }
         }
       }
-      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig });
+      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig, isVip: requesterIsVip });
     } else {
-      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig });
+      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig, isVip: requesterIsVip });
     }
 
     const freshToken = crypto.randomUUID();

@@ -32,6 +32,8 @@ export interface AdminUserRow {
   created_at: string;
   reportCount?: number;
   openReports?: number;
+  is_vip?: boolean;
+  vip_until?: string | null;
 }
 
 export interface AdminReportRow {
@@ -100,7 +102,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
 export const adminApi = {
   overview: () => call<AdminOverview>('/overview'),
   users: (search = '') => call<{ users: AdminUserRow[] }>(`/users?limit=100${search ? `&search=${encodeURIComponent(search)}` : ''}`),
-  updateUser: (id: string, patch: { status?: AdminUserRow['status']; role?: AdminUserRow['role']; reason?: string }) =>
+  updateUser: (id: string, patch: { status?: AdminUserRow['status']; role?: AdminUserRow['role']; reason?: string; is_vip?: boolean; vip_until?: string | null }) =>
     call<{ ok: boolean }>(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch }),
   reports: (status = '') => call<{ reports: AdminReportRow[] }>(`/reports${status ? `?status=${encodeURIComponent(status)}` : ''}`),
   updateReport: (id: string, status: 'reviewing' | 'resolved' | 'dismissed') =>
@@ -116,4 +118,18 @@ export const adminApi = {
   updateSettings: (settings: Partial<SystemSettings>) =>
     call<{ settings: SystemSettings }>('/settings', { method: 'POST', body: { settings } }),
   purgeUser: (id: string) => call<{ ok: boolean }>(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  achievements: () => call<{ achievements: AdminAchievementRow[] }>('/achievements'),
+  updateAchievement: (id: string, patch: { xp?: number; active?: boolean }) =>
+    call<{ ok: boolean }>(`/achievements/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch }),
 };
+
+export interface AdminAchievementRow {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  rarity: string;
+  xp: number;
+  color: string;
+  active: boolean;
+}

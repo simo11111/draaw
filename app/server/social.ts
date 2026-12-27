@@ -35,7 +35,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const GUEST_TOKEN_RE = /^[a-f0-9]{32,128}$/i;
 const USERNAME_RE = /^[a-z0-9_]{3,16}$/;
 const ROOM_CODE_RE = /^[A-Z0-9]{4,12}$/;
-const INVITE_TTL_MS = 10 * 60 * 1000;
+
 /** After this many missed heartbeats a player is reported offline. */
 const PRESENCE_STALE_MS = 55_000;
 
@@ -206,6 +206,8 @@ interface ProfileRow {
   avatar_color?: string | null;
   avatar_url?: string | null;
   avatar_config?: { color: string; eyes: string; mouth: string; accessory: string } | null;
+  is_vip?: boolean | null;
+  vip_until?: string | null;
   level: number;
   country: string | null;
 }
@@ -218,11 +220,12 @@ interface PublicProfile {
   avatarColor: string | null;
   avatarUrl: string | null;
   avatarConfig: { color: string; eyes: string; mouth: string; accessory: string } | null;
+  isVip: boolean;
   level: number;
   country: string | null;
 }
 
-const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country';
+const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until';
 
 function toPublicProfile(row: ProfileRow): PublicProfile {
   return {
@@ -233,6 +236,7 @@ function toPublicProfile(row: ProfileRow): PublicProfile {
     avatarColor: row.avatar_color ?? null,
     avatarUrl: row.avatar_url ?? null,
     avatarConfig: row.avatar_config ?? null,
+    isVip: Boolean(row.is_vip && (!row.vip_until || Date.parse(row.vip_until) > Date.now())),
     level: row.level ?? 1,
     country: row.country ?? null,
   };
@@ -243,7 +247,7 @@ async function selectProfiles(env: SocialEnv, query: string): Promise<ProfileRow
   if (withColor.ok) return (withColor.data ?? []) as ProfileRow[];
   if (!isColumnError(withColor)) throw dbError(withColor, 'profiles');
   // 0008 may not be applied yet: keep the social system working without colours.
-  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config),?/g, '').replace(/^,|,$/g, '')}`);
+  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config|is_vip|vip_until),?/g, '').replace(/^,|,$/g, '')}`);
   if (!plain.ok) throw dbError(plain, 'profiles');
   return (plain.data ?? []) as ProfileRow[];
 }
@@ -304,10 +308,14 @@ async function findProfileByUsername(env: SocialEnv, username: string): Promise<
   return rows[0] ?? null;
 }
 
-function effectivePresence(row: { status?: string | null; last_seen_at?: string | null } | undefined, now = Date.now()): 'online' | 'in_room' | 'offline' {
+function effectivePresence(
+  row: { status?: string | null; last_seen_at?: string | null } | undefined,
+  now = Date.now(),
+  staleMs: number = PRESENCE_STALE_MS,
+): 'online' | 'in_room' | 'offline' {
   if (!row || (row.status !== 'online' && row.status !== 'in_room')) return 'offline';
   const seen = row.last_seen_at ? Date.parse(row.last_seen_at) : 0;
-  if (!Number.isFinite(seen) || now - seen > PRESENCE_STALE_MS) return 'offline';
+  if (!Number.isFinite(seen) || now - seen > staleMs) return 'offline';
   return row.status;
 }
 
@@ -543,11 +551,12 @@ const reportHits = new Map<string, number>();
 /** Files a moderation report for signed-in players and guests alike. */
 async function handleReport(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
-  if (!(await fetchSystemSettings(env)).reportsEnabled) {
+  const sys = await fetchSystemSettings(env);
+  if (!sys.reportsEnabled) {
     throw new HttpError(403, 'reports_disabled', 'Reports are turned off by the administrator.');
   }
   const now = Date.now();
-  if (now - (reportHits.get(identity.profileId) ?? 0) < 10_000) {
+  if (now - (reportHits.get(identity.profileId) ?? 0) < sys.reportCooldownSeconds * 1000) {
     throw new HttpError(429, 'rate_limited', 'Please wait a few seconds between reports.');
   }
   reportHits.set(identity.profileId, now);
@@ -725,12 +734,13 @@ async function handleState(request: Request, env: SocialEnv): Promise<Response> 
     ...blockedIds,
   ];
   const profiles = await fetchProfilesByIds(env, profileIds);
+  const staleMs = (await fetchSystemSettings(env)).presenceStaleSeconds * 1000;
 
   const friends = friendIds.flatMap((id) => {
     const profile = profiles.get(id);
     if (!profile) return [];
     const row = presenceByProfile.get(id);
-    const presence = effectivePresence(row, now);
+    const presence = effectivePresence(row, now, staleMs);
     const roomCode = presence === 'in_room' ? (row?.room_code ?? null) : null;
     const lastSeenAt = row?.last_seen_at ?? null;
     return [{ ...profile, presence, roomCode, lastSeenAt }];
@@ -976,9 +986,10 @@ async function handleInviteSend(request: Request, env: SocialEnv): Promise<Respo
   if (!ROOM_CODE_RE.test(roomCode)) throw new HttpError(400, 'invalid_room', 'Open a room first, then invite a friend.');
   const roomName = readString(body.roomName, 80).slice(0, 40) || `Room ${roomCode}`;
   const now = Date.now();
+  const ttlMs = (await fetchSystemSettings(env)).inviteTtlMinutes * 60_000;
   const payload = {
     created_at: new Date(now).toISOString(),
-    expires_at: new Date(now + INVITE_TTL_MS).toISOString(),
+    expires_at: new Date(now + ttlMs).toISOString(),
   };
   // Refresh the live invitation for this room, or create one.
   const refreshed = await sb(
