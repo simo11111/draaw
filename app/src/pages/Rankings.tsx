@@ -233,18 +233,18 @@ export function Rankings() {
                     </div>
                     <div className="text-[10px] text-muted">@{player.username} · {flagEmoji(player.country)} {player.country}</div>
                   </div>
-                  <div className="hidden items-center gap-1.5 sm:flex">
-                    <RankEmblem tier={rank} size={22} />
-                    <LevelBadge level={player.level} size="sm" />
-                  </div>
-                  <span className="hidden w-20 text-end text-[11px] text-muted sm:block">{player.xp.toLocaleString()}</span>
-                  <span className="hidden w-16 text-end text-[11px] text-cream sm:block">{player.wins}</span>
-                  <span className="w-20 text-end font-display text-xs font-bold text-cream">{player.points.toLocaleString()}</span>
-                  <span className={`hidden w-12 text-end text-[10px] font-semibold sm:block ${player.trend > 0 ? 'text-success' : player.trend < 0 ? 'text-danger' : 'text-muted'}`}>
-                    {player.trend > 0 ? `+${player.trend}` : player.trend < 0 ? `-${Math.abs(player.trend)}` : '·'}
-                  </span>
                   <span className="sm:hidden"><LevelBadge level={player.level} size="sm" /></span>
                 </button>
+                <div className="hidden w-16 items-center justify-center gap-1.5 sm:flex">
+                  <RankEmblem tier={rank} size={22} />
+                  <LevelBadge level={player.level} size="sm" />
+                </div>
+                <span className="hidden w-20 text-end text-[11px] text-muted sm:block">{player.xp.toLocaleString()}</span>
+                <span className="hidden w-16 text-end text-[11px] text-cream sm:block">{player.wins}</span>
+                <span className="w-20 text-end font-display text-xs font-bold text-cream">{player.points.toLocaleString()}</span>
+                <span className={`hidden w-12 text-end text-[10px] font-semibold sm:block ${player.trend > 0 ? 'text-success' : player.trend < 0 ? 'text-danger' : 'text-muted'}`}>
+                  {player.trend > 0 ? `+${player.trend}` : player.trend < 0 ? `-${Math.abs(player.trend)}` : '·'}
+                </span>
                 {isYou ? (
                   <span className="w-10 shrink-0" />
                 ) : blockedPlayer ? (

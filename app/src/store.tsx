@@ -215,10 +215,18 @@ interface Persisted {
 
 export const LEVEL_XP = 500;
 
+/** Cumulative XP needed to reach `level`. The curve gets harder: each level costs more than the previous (500 * (level-1)^1.35). */
+export function xpForLevel(level: number): number {
+  if (level <= 1) return 0;
+  return Math.round(LEVEL_XP * Math.pow(level - 1, 1.35));
+}
+
 export function levelProgress(xp: number): { level: number; into: number; percent: number } {
-  const level = Math.floor(xp / LEVEL_XP) + 1;
-  const into = xp % LEVEL_XP;
-  return { level, into, percent: Math.round((into / LEVEL_XP) * 100) };
+  const safe = Math.max(0, Math.floor(xp));
+  const level = 1 + Math.floor(Math.pow(safe / LEVEL_XP, 1 / 1.35));
+  const into = safe - xpForLevel(level);
+  const needed = xpForLevel(level + 1) - xpForLevel(level);
+  return { level, into, percent: needed > 0 ? Math.min(100, Math.round((into / needed) * 100)) : 100 };
 }
 
 export interface RankTier {

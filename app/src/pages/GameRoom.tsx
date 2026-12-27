@@ -766,8 +766,13 @@ export function GameRoom({ code }: { code: string }) {
     const me = room?.players.find((player) => player.id === session.myId);
     const isDrawerNow = room?.drawerId === session.myId;
     for (const message of fresh.slice(-4)) {
-      if (message.kind === 'join') playSound('join', settings.sound, volumes);
-      else if (message.kind === 'leave') playSound('leave', settings.sound, volumes);
+      if (message.kind === 'join') {
+        playSound('join', settings.sound, volumes);
+        if (!message.text.startsWith(profile.displayName)) toast(message.text, 'info');
+      } else if (message.kind === 'leave') {
+        playSound('leave', settings.sound, volumes);
+        if (!message.text.startsWith(profile.displayName)) toast(message.text, 'info');
+      }
       else if (message.kind === 'correct') playSound('correct', settings.sound, volumes);
       else if (message.kind === 'close') playSound('close', settings.sound, volumes);
       else if (message.kind === 'chat') {
@@ -1067,8 +1072,8 @@ export function GameRoom({ code }: { code: string }) {
                 <div className="grid h-full place-items-center p-6 text-center">
                   <div>
                     <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-[#40202B]/20 bg-white/60 text-[#A3162D]"><Icon name="pencil" size={24} /></div>
-                    <div className="font-display text-lg font-bold text-[#211219]">{room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word</div>
-                    <div className="mt-1 text-xs text-[#211219]/50">Drawing starts in {room.timeLeft}s…</div>
+                    <div className="font-display text-lg font-bold text-[#211219]">{tr(`${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Quelqu’un'} choisit un mot`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'شخص ما'} يختار كلمة`)}</div>
+                    <div className="mt-1 text-xs text-[#211219]/50">{tr(`Drawing starts in ${room.timeLeft}s…`, `Le dessin commence dans ${room.timeLeft}s…`, `يبدأ الرسم خلال ${room.timeLeft} ثوانٍ…`)}</div>
                     <div className="mt-3 flex justify-center gap-1">
                       {[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#A3162D]/60" style={{ animationDelay: `${i * 120}ms` }} />)}
                     </div>
@@ -1080,10 +1085,10 @@ export function GameRoom({ code }: { code: string }) {
                 <div className="absolute inset-0 grid place-items-center bg-ink/55 p-4 backdrop-blur-[2px]">
                   <div className="w-full max-w-md rounded-2xl border border-line bg-ink-2/95 p-4 shadow-2xl">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-display text-sm font-bold text-cream">Choose your word</h3>
+                      <h3 className="font-display text-sm font-bold text-cream">{tr('Choose your word', 'Choisis ton mot', 'اختر كلمتك')}</h3>
                       <span className="flex items-center gap-1 text-[10px] text-muted"><Icon name="clock" size={11} /> {room.timeLeft}s</span>
                     </div>
-                    <p className="mt-0.5 text-[10px] text-muted">Pick something you can sketch before the timer ends.</p>
+                    <p className="mt-0.5 text-[10px] text-muted">{tr('Pick something you can sketch before the timer ends.', 'Choisis quelque chose de facile à dessiner avant la fin du temps.', 'اختر شيئاً يمكنك رسمه قبل انتهاء الوقت.')}</p>
                     <div className="mt-3 space-y-2">
                       {room.wordChoices.map((word, index) => (
                         <button
