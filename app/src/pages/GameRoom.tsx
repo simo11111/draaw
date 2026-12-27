@@ -71,7 +71,7 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
       aria-label={onOpenActions ? tr(`Player actions for ${player.name}`, `Actions pour ${player.name}`, `إجراءات اللاعب ${player.name}`) : undefined}
     >
       <div className="relative shrink-0">
-        <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
+        <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(player as any).vipFrame} />
         <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? tr('Online', 'En ligne', 'متصل') : tr('Offline', 'Hors ligne', 'غير متصل')} />
         {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white animate-pulse-soft"><Icon name="pencil" size={9} /></span>}
         {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
@@ -637,7 +637,7 @@ function Podium({ room }: { room: RoomView }) {
         return (
           <div key={player.id} className="flex w-24 flex-col items-center sm:w-28">
             <div className="relative mb-1">
-              <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
+              <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(player as any).vipFrame} />
               <span className="absolute -bottom-1 start-1/2 -translate-x-1/2 rounded-full border border-ink px-1.5 py-0.5 text-[9px] font-bold" style={{ background: medal.color, color: '#1a0d12' }}>{place}</span>
             </div>
             <div className={`max-w-full truncate text-xs font-semibold ${player.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{player.name}</div>
@@ -1114,109 +1114,8 @@ export function GameRoom({ code }: { code: string }) {
   const chatPanel = <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />;
   const gameContainerClass = 'mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6';
 
-  const fullscreenOverlay = focusMode ? (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-[#12090d]">
-      <div className="flex items-center justify-between gap-2 border-b border-line/60 bg-card/80 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-pill border border-accent/30 bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">
-            <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? '…'}
-          </span>
-          <WordDisplay room={room} isDrawer={isDrawer} />
-        </div>
-        <div className="flex items-center gap-2">
-          <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
-          <button type="button" onClick={() => setFocusMode(false)} className="inline-flex items-center justify-center rounded-lg border border-line bg-ink-2/70 p-2 text-muted hover:text-cream" aria-label={tr('Exit fullscreen', 'Quitter plein écran', 'إنهاء ملء الشاشة')} title={tr('Exit fullscreen', 'Quitter plein écran', 'إنهاء ملء الشاشة')}>
-            <Icon name="x" size={16} />
-          </button>
-        </div>
-      </div>
-
-      <div className="relative min-h-0 flex-1">
-        <div className="absolute inset-0 flex items-center justify-center p-2">
-          <div ref={canvasWrapRef} className="canvas-paper relative h-full w-full max-h-full overflow-hidden rounded-xl ring-1 ring-black/10" style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme], aspectRatio: '16 / 10', maxWidth: 'min(100%, calc((100vh - 170px) * 1.6))' } : { aspectRatio: '16 / 10', maxWidth: 'min(100%, calc((100vh - 170px) * 1.6))' }}>
-            {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
-              <DrawingCanvas
-                strokes={session.strokes}
-                canDraw={isDrawer && room.phase === 'drawing'}
-                tool={tool}
-                color={color}
-                width={width}
-                onBegin={handleBegin}
-                onPoints={session.addPoints}
-                onEnd={session.endStroke}
-              />
-            ) : (
-              <div className="grid h-full place-items-center p-6 text-center">
-                <div>
-                  <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-[#40202B]/20 bg-white/60 text-[#A3162D]"><Icon name="pencil" size={24} /></div>
-                  <div className="font-display text-lg font-bold text-[#211219]">{tr(`${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Quelqu\'un'} choisit un mot`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'شخص ما'} يختار كلمة`)}</div>
-                </div>
-              </div>
-            )}
-
-            {isDrawer && room.phase === 'choosing' && room.wordChoices && (
-              <div className="absolute inset-0 grid place-items-center bg-ink/55 p-4 backdrop-blur-[2px]">
-                <div className="w-full max-w-md rounded-2xl border border-line bg-ink-2/95 p-4 shadow-2xl">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-display text-sm font-bold text-cream">{tr('Choose your word', 'Choisis ton mot', 'اختر كلمتك')}</h3>
-                    <span className="flex items-center gap-1 text-[10px] text-muted"><Icon name="clock" size={11} /> {room.timeLeft}s</span>
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    {room.wordChoices.map((word, index) => (
-                      <button key={word} onClick={() => session.chooseWord(word)} className="group flex w-full items-center justify-between rounded-xl border border-line bg-card/80 px-3.5 py-2.5 text-start transition hover:border-accent/60 hover:bg-accent/10">
-                        <span className="flex items-center gap-2">
-                          <span className="grid h-6 w-6 place-items-center rounded-md bg-accent/12 font-display text-[10px] font-bold text-accent">{index + 1}</span>
-                          <span className="text-sm font-semibold text-cream">{word}</span>
-                        </span>
-                        <Icon name="arrowRight" size={14} className="text-muted transition group-hover:text-accent rtl:rotate-180" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Chat overlay on top of the drawing (transparent, like YouTube fullscreen chat) */}
-            <div className="pointer-events-none absolute inset-y-0 end-0 flex w-[min(320px,42vw)] flex-col justify-end p-2 sm:p-3">
-              <div className="pointer-events-none max-h-[55%] overflow-y-auto space-y-1 rounded-xl p-2" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.0), rgba(0,0,0,0.18))' }}>
-                {room.messages.slice(-18).map((message) => (
-                  <div key={message.id} className="pointer-events-none text-[11px] leading-relaxed" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)' }}>
-                    <MessageLine message={message} players={room.players} />
-                  </div>
-                ))}
-              </div>
-              <div className="pointer-events-auto mt-2">
-                <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const val = String(fd.get('guess') || '').trim(); if (!val) return; if (isDrawer || room.phase !== 'drawing' || room.players.find(p=>p.id===session.myId)?.guessed) session.chat(val); else session.guess(val); e.currentTarget.reset(); }} className="flex items-center gap-1.5">
-                  <input name="guess" maxLength={140} placeholder={isDrawer ? tr('Chat...', 'Chat...', 'دردشة...') : tr('Type your guess...', 'Tape ta réponse...', 'اكتب تخمينك...')} className="h-9 min-w-0 flex-1 rounded-lg border border-white/20 bg-black/30 px-3 text-xs text-white placeholder:text-white/60 backdrop-blur-sm focus:border-accent/60 focus:outline-none" />
-                  <button type="submit" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-white"><Icon name="send" size={15} /></button>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {isDrawer && room.phase === 'drawing' && (
-        <div className="border-t border-line/60 bg-card/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1">
-          <DrawToolbar
-            tool={tool}
-            setTool={setTool}
-            color={color}
-            setColor={setColor}
-            width={width}
-            setWidth={setWidth}
-            onUndo={() => { playSound('undo', settings.sound, volumes); session.undo(); }}
-            onClear={() => { playSound('clear', settings.sound, volumes); session.clear(); }}
-            onSkip={session.skipTurn}
-          />
-        </div>
-      )}
-    </div>
-  ) : null;
-
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
-      {fullscreenOverlay}
       <RoomTopBar room={room} onShare={share} status={session.status} />
         {vipBannerEl}
 
@@ -1243,20 +1142,20 @@ export function GameRoom({ code }: { code: string }) {
                   {tr('Save drawing', 'Enregistrer le dessin', 'حفظ الرسم')}
                 </Button>
               )}
-              <button
-                type="button"
-                onClick={() => setFocusMode((v) => !v)}
-                className="inline-flex shrink-0 items-center justify-center rounded-lg border border-line bg-ink-2/70 p-2 text-muted transition hover:border-accent/40 hover:text-cream"
-                aria-label={tr('Fullscreen drawing', 'Plein écran dessin', 'ملء شاشة الرسم')}
-                title={tr('Fullscreen drawing', 'Plein écran dessin', 'ملء شاشة الرسم')}
-              >
-                <Icon name={focusMode ? 'x' : 'maximize'} size={16} />
-              </button>
               <WordDisplay room={room} isDrawer={isDrawer} />
               <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
             </div>
 
             <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10 sm:aspect-[16/10]" ref={canvasWrapRef} style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
+              <button
+                type="button"
+                onClick={() => setFocusMode((v) => !v)}
+                className="absolute bottom-2 end-2 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#40202B]/25 bg-white/80 text-[#40202B] shadow-sm backdrop-blur transition hover:bg-white"
+                aria-label={tr('Rotate drawing', 'Pivoter le dessin', 'تدوير الرسم')}
+                title={tr('Rotate drawing', 'Pivoter le dessin', 'تدوير الرسم')}
+              >
+                <Icon name="maximize" size={16} />
+              </button>
               {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
                 <DrawingCanvas
                   strokes={session.strokes}
@@ -1389,6 +1288,106 @@ export function GameRoom({ code }: { code: string }) {
         </aside>
       </div>
 
+
+      {focusMode && (
+        <div className="fixed z-[90] bg-[#12090d]" style={(typeof window !== 'undefined' && window.innerHeight > window.innerWidth)
+          ? { top: '50%', left: '50%', width: '100dvh', height: '100dvw', transform: 'translate(-50%, -50%) rotate(90deg)', transformOrigin: 'center' }
+          : { inset: 0 }}>
+          <div className="flex h-full w-full flex-col">
+            <div className="flex items-center justify-between gap-2 border-b border-line/60 bg-card/80 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-pill border border-accent/30 bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">
+                  <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? '…'}
+                </span>
+                <WordDisplay room={room} isDrawer={isDrawer} />
+              </div>
+              <div className="flex items-center gap-2">
+                <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
+                <button type="button" onClick={() => setFocusMode(false)} className="inline-flex items-center justify-center rounded-lg border border-line bg-ink-2/70 p-2 text-muted hover:text-cream" aria-label={tr('Exit', 'Fermer', 'إغلاق')}>
+                  <Icon name="x" size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="relative min-h-0 flex-1 p-2">
+              <div className="canvas-paper relative mx-auto h-full w-full overflow-hidden rounded-xl ring-1 ring-black/10" style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
+                {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
+                  <DrawingCanvas
+                    strokes={session.strokes}
+                    canDraw={isDrawer && room.phase === 'drawing'}
+                    tool={tool}
+                    color={color}
+                    width={width}
+                    onBegin={handleBegin}
+                    onPoints={session.addPoints}
+                    onEnd={session.endStroke}
+                  />
+                ) : (
+                  <div className="grid h-full place-items-center p-6 text-center">
+                    <div className="font-display text-lg font-bold text-[#211219]">{tr(`${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Quelqu\'un'} choisit un mot`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'شخص ما'} يختار كلمة`)}</div>
+                  </div>
+                )}
+
+                {isDrawer && room.phase === 'choosing' && room.wordChoices && (
+                  <div className="absolute inset-0 grid place-items-center bg-ink/55 p-4 backdrop-blur-[2px]">
+                    <div className="w-full max-w-md rounded-2xl border border-line bg-ink-2/95 p-4 shadow-2xl">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-display text-sm font-bold text-cream">{tr('Choose your word', 'Choisis ton mot', 'اختر كلمتك')}</h3>
+                        <span className="flex items-center gap-1 text-[10px] text-muted"><Icon name="clock" size={11} /> {room.timeLeft}s</span>
+                      </div>
+                      <div className="mt-3 space-y-2">
+                        {room.wordChoices.map((word, index) => (
+                          <button key={word} onClick={() => session.chooseWord(word)} className="group flex w-full items-center justify-between rounded-xl border border-line bg-card/80 px-3.5 py-2.5 text-start transition hover:border-accent/60 hover:bg-accent/10">
+                            <span className="flex items-center gap-2">
+                              <span className="grid h-6 w-6 place-items-center rounded-md bg-accent/12 font-display text-[10px] font-bold text-accent">{index + 1}</span>
+                              <span className="text-sm font-semibold text-cream">{word}</span>
+                            </span>
+                            <Icon name="arrowRight" size={14} className="text-muted transition group-hover:text-accent rtl:rotate-180" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Transparent chat overlay on drawing */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end p-2 sm:p-3">
+                  <div className="max-h-[40%] space-y-1 overflow-y-auto px-1">
+                    {room.messages.slice(-10).map((message) => (
+                      <div key={message.id} className="text-[11px] leading-relaxed text-white" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.85)' }}>
+                        <span className="font-semibold" style={{ color: message.color || '#fff' }}>{message.name ? `${message.name}: ` : ''}</span>
+                        <span>{message.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="pointer-events-auto mt-2">
+                    <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const val = String(fd.get('guess') || '').trim(); if (!val) return; if (isDrawer || room.phase !== 'drawing' || room.players.find(p=>p.id===session.myId)?.guessed) session.chat(val); else session.guess(val); e.currentTarget.reset(); }} className="flex items-center gap-1.5">
+                      <input name="guess" maxLength={140} placeholder={isDrawer ? tr('Chat...', 'Chat...', 'دردشة...') : tr('Type your guess...', 'Tape ta réponse...', 'اكتب تخمينك...')} className="h-9 min-w-0 flex-1 rounded-lg border border-white/20 bg-black/35 px-3 text-xs text-white placeholder:text-white/60 backdrop-blur-sm focus:border-accent/60 focus:outline-none" />
+                      <button type="submit" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-white"><Icon name="send" size={15} /></button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {isDrawer && room.phase === 'drawing' && (
+              <div className="border-t border-line/60 bg-card/90 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1">
+                <DrawToolbar
+                  tool={tool}
+                  setTool={setTool}
+                  color={color}
+                  setColor={setColor}
+                  width={width}
+                  setWidth={setWidth}
+                  onUndo={() => { playSound('undo', settings.sound, volumes); session.undo(); }}
+                  onClear={() => { playSound('clear', settings.sound, volumes); session.clear(); }}
+                  onSkip={session.skipTurn}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {actionModal}
 
       <Modal

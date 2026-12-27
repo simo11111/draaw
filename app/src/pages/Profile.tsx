@@ -343,6 +343,8 @@ export function Profile({ username }: { username?: string }) {
                   <span>{flagEmoji(subject.country)} {subject.country}</span>
                   <span className="text-line">•</span>
                   <span>{tr('Joined', 'Inscrit le', 'انضم في')} {prettyDate(subject.joinedAt)}</span>
+                  <span className="text-line">•</span>
+                  <span className="inline-flex items-center gap-1"><Icon name="heart" size={12} className="text-accent" /> {likeCount} {tr('likes', "j'aime", 'إعجاب')}</span>
                 </div>
               </div>
             </div>

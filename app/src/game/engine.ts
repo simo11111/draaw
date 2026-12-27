@@ -133,6 +133,7 @@ interface JoinOptions {
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
   vipBanner?: string;
+  vipFrame?: string;
 }
 
 interface EngineSerialized {
@@ -230,6 +231,7 @@ export class RoomEngine {
       if (opts.avatarConfig !== undefined) existing.avatarConfig = opts.avatarConfig;
       if (opts.isVip !== undefined) existing.isVip = opts.isVip;
       if (opts.vipBanner !== undefined) existing.vipBanner = opts.vipBanner;
+      if (opts.vipFrame !== undefined) existing.vipFrame = opts.vipFrame;
       if (opts.isHost) existing.isHost = true;
       this.drawerDisconnectedAt = existing.id === this.drawerId ? null : this.drawerDisconnectedAt;
       return this.state();
@@ -243,6 +245,7 @@ export class RoomEngine {
       avatarConfig: opts.avatarConfig,
       isVip: opts.isVip ?? false,
       vipBanner: opts.vipBanner,
+      vipFrame: opts.vipFrame,
       score: 0,
       roundPoints: 0,
       isHost: opts.isHost ?? this.players.size === 0,
@@ -862,6 +865,7 @@ export class RoomEngine {
       avatarConfig: p.avatarConfig,
       isVip: p.isVip,
       vipBanner: p.vipBanner,
+      vipFrame: p.vipFrame,
       score: p.score,
       roundPoints: p.roundPoints,
       isHost: p.id === this.hostId,

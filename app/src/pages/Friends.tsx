@@ -280,7 +280,7 @@ export function Friends() {
           <div className="divide-y divide-line/40">
             {roomInvites.map((roomInvite) => (
               <div key={roomInvite.id} className={`animate-message-in flex flex-wrap items-center gap-3 px-4 py-3 ${roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipInviteSpecialEnabled ? 'vip-banner' : ''}`} {...(roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipInviteSpecialEnabled ? { 'data-style': roomInvite.senderVipBanner || 'royal' } : {})}>
-                <Avatar seed={roomInvite.senderAvatar} imageUrl={(roomInvite as any).senderAvatarUrl} bg={roomInvite.senderAvatarColor} config={(roomInvite as any).senderAvatarConfig} name={roomInvite.senderName} size={36} vip={Boolean(roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
+                <Avatar seed={roomInvite.senderAvatar} imageUrl={(roomInvite as any).senderAvatarUrl} bg={roomInvite.senderAvatarColor} config={(roomInvite as any).senderAvatarConfig} name={roomInvite.senderName} size={36} vip={Boolean(roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(roomInvite as any).senderVipFrame} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 truncate text-xs font-semibold text-cream">
                     <span className={roomInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : ''}><bdi>{roomInvite.senderName}</bdi></span>
@@ -380,7 +380,7 @@ export function Friends() {
                       onClick={() => go('/profile/' + friend.username)}
                       aria-label={tr(`View ${friend.displayName}'s profile`, `Voir le profil de ${friend.displayName}`, `عرض ملف ${friend.displayName}`)}
                     >
-                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={48} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
+                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={48} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(friend as any).vipFrame} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 rounded-full border-2 border-card ${dotClass}`} />
                     </button>
                     <div className="min-w-0 flex-1">

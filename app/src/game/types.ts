@@ -58,6 +58,7 @@ export interface PlayerState {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  vipFrame?: string;
   vipBanner?: string;
   score: number;
   roundPoints: number;
@@ -127,6 +128,7 @@ export interface PlayerView {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  vipFrame?: string;
   vipBanner?: string;
   score: number;
   roundPoints: number;

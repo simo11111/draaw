@@ -125,6 +125,7 @@ export interface Friend {
   avatarConfig?: AvatarConfig | null;
   isVip?: boolean;
   vipBanner?: string;
+  vipFrame?: string;
   level: number;
   online: boolean;
   /** Live presence: online, in a room, or offline (stale heartbeat). */
@@ -512,6 +513,7 @@ export function stateToStore(
       avatarConfig: profile.avatarConfig,
       isVip: profile.isVip,
       vipBanner: profile.vipBanner,
+      vipFrame: (profile as any).vipFrame,
       level: profile.level,
       online: presence !== 'offline',
       presence,
@@ -564,6 +566,7 @@ export function stateToStore(
         senderAvatarConfig: profile.avatarConfig,
         senderVip: (invite.sender as any).isVip ?? false,
         senderVipBanner: (invite.sender as any).vipBanner ?? 'royal',
+        senderVipFrame: (invite.sender as any).vipFrame ?? 'ring',
         roomCode: invite.roomCode,
         roomName: invite.roomName,
         createdAt: invite.createdAt,

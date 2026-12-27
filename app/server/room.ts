@@ -630,6 +630,7 @@ export class RoomDO {
     let requesterIsAdmin = false;
     let requesterIsVip = false;
     let requesterVipBanner = 'royal';
+    let requesterVipFrame = 'ring';
     let requesterRoomTheme = 'royal';
     const statusId =
       authId ??
@@ -637,7 +638,7 @@ export class RoomDO {
     if (statusId && this.env.SUPABASE_URL && this.env.SUPABASE_SERVICE_ROLE_KEY) {
       try {
         const res = await fetch(
-          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until,vip_banner,vip_room_theme&limit=1`,
+          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until,vip_banner,vip_frame,vip_room_theme&limit=1`,
           {
             headers: {
               apikey: this.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -647,11 +648,12 @@ export class RoomDO {
           },
         );
         if (res.ok) {
-          const rows = (await res.json()) as { status: string; role?: string; is_vip?: boolean; vip_until?: string | null; vip_banner?: string | null; vip_room_theme?: string | null }[];
+          const rows = (await res.json()) as { status: string; role?: string; is_vip?: boolean; vip_until?: string | null; vip_banner?: string | null; vip_frame?: string | null; vip_room_theme?: string | null }[];
           const status = rows?.[0]?.status;
           requesterIsAdmin = rows?.[0]?.role === 'admin';
           requesterIsVip = Boolean(rows?.[0]?.is_vip && (!rows[0].vip_until || Date.parse(rows[0].vip_until) > Date.now()));
           requesterVipBanner = rows?.[0]?.vip_banner || 'royal';
+          requesterVipFrame = rows?.[0]?.vip_frame || 'ring';
           requesterRoomTheme = rows?.[0]?.vip_room_theme || 'royal';
           if (status === 'banned' || status === 'suspended' || status === 'deleted') {
             this.send(ws, {
@@ -751,9 +753,9 @@ export class RoomDO {
           try { other.close(4001, 'reconnected elsewhere'); } catch { /* ignore */ }
         }
       }
-      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner });
+      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame });
     } else {
-      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner });
+      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame });
     }
 
     const freshToken = crypto.randomUUID();

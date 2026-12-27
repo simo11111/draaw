@@ -84,7 +84,7 @@ export function Vip() {
         <>
           {profile.isVip ? (
             <Card className="mb-6 flex flex-wrap items-center gap-4 border-gold/40 bg-gold/10 p-4">
-              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={56} frame={profile.avatarFrame} vip />
+              <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={56} frame={profile.avatarFrame} vip vipFrame={(profile as any).vipFrame} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="vip-name font-display text-lg font-extrabold">{profile.displayName}</span>
