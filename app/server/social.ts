@@ -160,6 +160,7 @@ function requireEnv(env: SocialEnv): void {
 
 async function resolveIdentity(request: Request, env: SocialEnv): Promise<Identity> {
   requireEnv(env);
+  let identity: Identity | null = null;
   const authorization = request.headers.get('authorization') ?? '';
   if (/^Bearer\s+/i.test(authorization)) {
     const token = authorization.replace(/^Bearer\s+/i, '').trim();
@@ -167,22 +168,31 @@ async function resolveIdentity(request: Request, env: SocialEnv): Promise<Identi
     if (!verified.ok) {
       throw new HttpError(401, 'unauthorized', 'Your session has expired. Sign in again.');
     }
-    const profileId = verified.user.id.toLowerCase();
-    return { profileId, kind: 'user' };
-  }
-  const guest = (request.headers.get('x-guest-token') ?? '').trim();
-  if (guest) {
-    if (!GUEST_TOKEN_RE.test(guest)) throw new HttpError(401, 'missing_token', 'That guest credential is not valid.');
-    const hash = await sha256(guest.toLowerCase());
-    const lookup = await sb(env, `guest_accounts?token_hash=eq.${hash}&select=profile_id&limit=1`);
-    if (!lookup.ok) throw dbError(lookup, 'guest_accounts');
-    const rows = (lookup.data ?? []) as { profile_id: string }[];
-    if (!rows.length) {
-      throw new HttpError(401, 'missing_token', 'Your guest profile is still connecting. Try again in a moment.');
+    identity = { profileId: verified.user.id.toLowerCase(), kind: 'user' };
+  } else {
+    const guest = (request.headers.get('x-guest-token') ?? '').trim();
+    if (guest) {
+      if (!GUEST_TOKEN_RE.test(guest)) throw new HttpError(401, 'missing_token', 'That guest credential is not valid.');
+      const hash = await sha256(guest.toLowerCase());
+      const lookup = await sb(env, `guest_accounts?token_hash=eq.${hash}&select=profile_id&limit=1`);
+      if (!lookup.ok) throw dbError(lookup, 'guest_accounts');
+      const rows = (lookup.data ?? []) as { profile_id: string }[];
+      if (!rows.length) {
+        throw new HttpError(401, 'missing_token', 'Your guest profile is still connecting. Try again in a moment.');
+      }
+      identity = { profileId: rows[0].profile_id, kind: 'guest' };
     }
-    return { profileId: rows[0].profile_id, kind: 'guest' };
   }
-  throw new HttpError(401, 'missing_token', 'Sign in or start a guest profile first.');
+  if (!identity) {
+    throw new HttpError(401, 'missing_token', 'Sign in or start a guest profile first.');
+  }
+  // Moderation enforcement: banned/suspended accounts lose social access.
+  const statusRows = await sb(env, `profiles?id=eq.${identity.profileId}&select=status&limit=1`);
+  if (!statusRows.ok) throw dbError(statusRows, 'profiles');
+  const status = ((statusRows.data ?? []) as { status: string }[])[0]?.status;
+  if (status === 'banned') throw new HttpError(403, 'account_banned', 'This account has been banned by a moderator.');
+  if (status === 'suspended') throw new HttpError(403, 'account_suspended', 'This account is suspended by a moderator.');
+  return identity;
 }
 
 // ---------------------------------------------------------------- profiles

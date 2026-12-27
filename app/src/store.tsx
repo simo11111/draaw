@@ -912,6 +912,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         fetchCloudMatches(session.user.id),
       ]);
       if (cancelled) return;
+      if (cloud && (cloud.status === 'banned' || cloud.status === 'suspended')) {
+        await signOutCloud();
+        setCloudUser(null);
+        setSessionNotice(
+          tri(
+            dataRef.current.settings.language,
+            cloud.status === 'banned' ? 'This account has been banned by a moderator.' : 'This account is suspended by a moderator.',
+            cloud.status === 'banned' ? 'Ce compte a été banni par un modérateur.' : 'Ce compte est suspendu par un modérateur.',
+            cloud.status === 'banned' ? 'تم حظر هذا الحساب من المشرفين.' : 'هذا الحساب موقوف من المشرفين.',
+          ),
+        );
+        return;
+      }
       setData((prev) => {
         if (!localProfileRef.current) localProfileRef.current = prev.profile;
         return {
@@ -1017,6 +1030,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!supabase || !userId) return;
     void (async () => {
       const [cloud, cloudMatches] = await Promise.all([fetchCloudProfile(userId), fetchCloudMatches(userId)]);
+      if (cloud && (cloud.status === 'banned' || cloud.status === 'suspended')) {
+        void signOutCloud();
+        setCloudUser(null);
+        setSessionNotice(
+          tri(
+            dataRef.current.settings.language,
+            cloud.status === 'banned' ? 'This account has been banned by a moderator.' : 'This account is suspended by a moderator.',
+            cloud.status === 'banned' ? 'Ce compte a été banni par un modérateur.' : 'Ce compte est suspendu par un modérateur.',
+            cloud.status === 'banned' ? 'تم حظر هذا الحساب من المشرفين.' : 'هذا الحساب موقوف من المشرفين.',
+          ),
+        );
+        return;
+      }
       setData((prev) => ({
         ...prev,
         profile: cloud ? mergeCloudProfile(prev.profile, cloud) : prev.profile,

@@ -118,6 +118,7 @@ export interface AdminUser {
   level: number;
   matches: number;
   reports: number;
+  openReports?: number;
   joined: string;
   lastActive: string;
 }

@@ -22,7 +22,8 @@ function toAdminUser(row: AdminUserRow): AdminUser {
     status: row.status,
     level: row.level,
     matches: 0,
-    reports: 0,
+    reports: row.reportCount ?? 0,
+    openReports: row.openReports ?? 0,
     joined: row.created_at.slice(0, 10),
     lastActive: '—',
   };
@@ -189,11 +190,15 @@ export function Admin() {
   };
 
   const moderate = (user: AdminUser, nextStatus: AdminUser['status']) => {
+    if (!overview) {
+      toast(tr('Live admin API unavailable — changes were not saved.', 'API admin indisponible — modifications non enregistrées.', 'واجهة الأدمن غير متاحة — لم تُحفظ التغييرات.'), 'error');
+      setConfirmUser(null);
+      return;
+    }
     setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u)));
     log({ actor: profile.username, action: `${nextStatus === 'banned' ? 'Banned' : nextStatus === 'suspended' ? 'Suspended' : 'Reactivated'} user ${user.username}`, tone: nextStatus === 'active' ? 'success' : 'danger' });
     toast(`${user.displayName} is now ${nextStatus}`, nextStatus === 'active' ? 'success' : 'info');
     setConfirmUser(null);
-    if (!overview) return;
     void adminApi
       .updateUser(user.id, { status: nextStatus, reason: `Set to ${nextStatus} from the admin studio.` })
       .then(() => Promise.all([adminApi.users(), adminApi.audit()]))
@@ -401,7 +406,7 @@ export function Admin() {
                     <td className="px-3 py-2.5"><Badge tone={user.role === 'admin' ? 'gold' : user.role === 'moderator' ? 'accent' : 'neutral'}>{user.role}</Badge></td>
                     <td className="px-3 py-2.5"><span className={`inline-flex items-center gap-1 text-[10px] capitalize ${user.status === 'active' ? 'text-success' : user.status === 'suspended' ? 'text-gold' : 'text-danger'}`}><span className={`h-1.5 w-1.5 rounded-full ${user.status === 'active' ? 'bg-success' : user.status === 'suspended' ? 'bg-gold' : 'bg-danger'}`} />{user.status}</span></td>
                     <td className="px-3 py-2.5 text-muted">{user.level}</td>
-                    <td className="px-3 py-2.5">{user.reports > 0 ? <span className="font-semibold text-danger">{user.reports}</span> : <span className="text-muted">0</span>}</td>
+                    <td className="px-3 py-2.5">{user.reports > 0 ? <span className="font-semibold text-danger">{user.reports}{user.openReports ? <span className="font-normal"> ({user.openReports} open)</span> : null}</span> : <span className="text-muted">0</span>}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1">
                         {user.status === 'active' ? (
@@ -611,7 +616,7 @@ export function Admin() {
         title={action === 'ban' ? 'Ban this user?' : 'Suspend this user?'}
         footer={<><Button variant="ghost" onClick={() => setConfirmUser(null)}>Cancel</Button><Button variant="danger" icon={action === 'ban' ? 'ban' : 'alert'} onClick={() => confirmUser && moderate(confirmUser, action === 'ban' ? 'banned' : 'suspended')}>{action === 'ban' ? 'Ban user' : 'Suspend 3 days'}</Button></>}
       >
-        <p className="text-sm text-muted">{confirmUser?.displayName} (@{confirmUser?.username}) will be {action === 'ban' ? 'permanently banned' : 'suspended'} in this demo session. The action is written to the audit log.</p>
+        <p className="text-sm text-muted">{confirmUser?.displayName} (@{confirmUser?.username}) {tr(action === 'ban' ? 'will be permanently banned' : 'will be suspended', action === 'ban' ? 'sera banni définitivement' : 'sera suspendu', action === 'ban' ? 'سيتم حظره نهائياً' : 'سيتم إيقافه')} — {overview ? tr('This applies immediately and is written to the audit log.', 'Appliqué immédiatement et inscrit au journal d’audit.', 'يُطبق فوراً ويُسجل في سجل التدقيق.') : tr('demo session only (live API unavailable).', 'session démo uniquement (API indisponible).', 'جلسة تجريبية فقط (الواجهة غير متاحة).')}</p>
       </Modal>
     </PageShell>
   );

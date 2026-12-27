@@ -602,6 +602,43 @@ export class RoomDO {
       this.send(ws, { t: 'error', code: 'bad_identity', message: 'Choose a name and try again.' });
       return;
     }
+    // Moderation enforcement: banned/suspended accounts cannot join rooms.
+    const statusId =
+      authId ??
+      (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId) ? playerId : null);
+    if (statusId && this.env.SUPABASE_URL && this.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const res = await fetch(
+          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status&limit=1`,
+          {
+            headers: {
+              apikey: this.env.SUPABASE_SERVICE_ROLE_KEY,
+              authorization: `Bearer ${this.env.SUPABASE_SERVICE_ROLE_KEY}`,
+              accept: 'application/json',
+            },
+          },
+        );
+        if (res.ok) {
+          const rows = (await res.json()) as { status: string }[];
+          const status = rows?.[0]?.status;
+          if (status === 'banned' || status === 'suspended') {
+            this.send(ws, {
+              t: 'error',
+              code: 'account_blocked',
+              message: status === 'banned' ? 'This account has been banned by a moderator.' : 'This account is suspended by a moderator.',
+            });
+            try {
+              ws.close(4003, 'account_blocked');
+            } catch {
+              /* already closed */
+            }
+            return;
+          }
+        }
+      } catch {
+        /* status lookup is best-effort; social routes still enforce */
+      }
+    }
 
     await this.loadEngine();
     let engine = this.engine;

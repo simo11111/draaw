@@ -180,7 +180,29 @@ async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Res
       env,
       `profiles?select=id,username,display_name,avatar_url,avatar_seed,avatar_frame,country,role,status,level,xp,points,created_at&order=created_at.desc&limit=${limit}&offset=${offset}${filter}`,
     );
-    return json({ users, limit, offset });
+    const userRows = (users ?? []) as Array<Record<string, unknown>>;
+    const reportCounts: Record<string, { total: number; open: number }> = {};
+    const ids = userRows.map((u) => String(u.id)).filter((id) => /^[\w-]+$/.test(id));
+    if (ids.length) {
+      const reps = await rest<Array<{ reported_user_id: string; status: string }>>(
+        env,
+        `reports?select=reported_user_id,status&reported_user_id=in.(${ids.join(',')})&limit=1000`,
+      );
+      for (const rep of reps ?? []) {
+        const entry = (reportCounts[rep.reported_user_id] ??= { total: 0, open: 0 });
+        entry.total += 1;
+        if (rep.status === 'open' || rep.status === 'reviewing') entry.open += 1;
+      }
+    }
+    return json({
+      users: userRows.map((u) => ({
+        ...u,
+        reportCount: reportCounts[String(u.id)]?.total ?? 0,
+        openReports: reportCounts[String(u.id)]?.open ?? 0,
+      })),
+      limit,
+      offset,
+    });
   }
 
   if (resource === 'users' && parts[1] && method === 'PATCH') {

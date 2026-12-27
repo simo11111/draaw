@@ -29,6 +29,8 @@ export interface AdminUserRow {
   xp: number;
   points: number;
   created_at: string;
+  reportCount?: number;
+  openReports?: number;
 }
 
 export interface AdminReportRow {
