@@ -393,15 +393,15 @@ export function Admin() {
         kicker={tr('Staff only', 'Réservé à l’équipe', 'للطاقم فقط')}
         title={<span className="flex items-center gap-2"><Icon name="shield" size={26} className="text-accent" /> {tr('Admin studio', 'Studio admin', 'استوديو الإدارة')}</span>}
         subtitle={tr('Moderation, rooms, word packs and the health of the whole platform.', 'Modération, salons, mots et santé de la plateforme.', 'الإشراف والغرف وحزم الكلمات وصحة المنصة.')}
-        action={<div className="flex items-center gap-2"><Badge tone="gold"><Icon name="crown" size={10} /> {profile.username}</Badge><Badge tone="success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> systems nominal</Badge></div>}
+        action={<div className="flex items-center gap-2"><Badge tone="gold"><Icon name="crown" size={10} /> {profile.username}</Badge><Badge tone="success"><span className="h-1.5 w-1.5 rounded-full bg-success" /> {tr('Systems operational', 'Systèmes opérationnels', 'الأنظمة تعمل')}</Badge></div>}
       />
 
       <div className={`mb-4 flex items-start gap-2 rounded-xl border px-4 py-2.5 text-[11px] leading-relaxed ${liveError ? 'border-danger/30 bg-danger/5 text-danger' : overview ? 'border-success/30 bg-success/5 text-success' : 'border-gold/25 bg-gold/5 text-gold/90'}`}>
         <Icon name="alert" size={13} className="mt-0.5 shrink-0" />
         {liveError
-          ? `Admin API: ${liveError} Showing demo data instead.`
+          ? tr(`Admin API: ${liveError} Showing demo data instead.`, `Admin API : ${liveError} Affichage de la démo.`, `واجهة الأدمن: ${liveError} عرض تجريبي بدلاً من ذلك.`)
           : overview
-            ? 'Connected to the live admin API. Every action is authorised by the Worker, written to Supabase and recorded in the audit log.'
+            ? tr('Connected to the live admin API. Every action is authorised by the Worker, written to Supabase and recorded in the audit log.', 'Connecté à l’API admin en direct. Chaque action est autorisée par le Worker, écrite dans Supabase et journalisée.', 'متصل بواجهة الأدمن المباشرة. كل إجراء مصرح به من الخادم ومكتوب في Supabase ومسجل في سجل التدقيق.')
             : tr(
                 'Demo administrator view. In production, the Worker verifies the session and Supabase RLS protects every admin table - the browser alone is never trusted.',
                 'Vue administrateur démo. En production, le Worker vérifie la session et Supabase RLS protège chaque table admin.',
@@ -712,63 +712,63 @@ export function Admin() {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-4">
             <Card className="p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Game defaults</h2>
-              <p className="mt-1 text-[11px] text-muted">Applied to newly created rooms. Existing rooms keep their settings.</p>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Game defaults', 'Valeurs par défaut', 'إعدادات اللعبة الافتراضية')}</h2>
+              <p className="mt-1 text-[11px] text-muted">{tr('Applied to newly created rooms. Existing rooms keep their settings.', 'Appliqué aux nouveaux salons. Les salons existants gardent leurs réglages.', 'يُطبق على الغرف الجديدة. الغرف الموجودة تحتفظ بإعداداتها.')}</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <Input label="Default max players" type="number" min={2} max={50} value={configValues.defaultMaxPlayers} onChange={(e) => setConfigValues({ ...configValues, defaultMaxPlayers: Number(e.target.value) })} />
-                <Input label="Default points target" type="number" min={0} max={7000} value={configValues.defaultPointsGoal} onChange={(e) => setConfigValues({ ...configValues, defaultPointsGoal: Number(e.target.value) })} />
-                <Input label="Turn seconds" type="number" min={30} max={180} value={configValues.defaultRoundSeconds} onChange={(e) => setConfigValues({ ...configValues, defaultRoundSeconds: Number(e.target.value) })} />
+                <Input label={tr('Default max players', 'Joueurs max par défaut', 'الحد الأقصى الافتراضي للاعبين')} type="number" min={2} max={50} value={configValues.defaultMaxPlayers} onChange={(e) => setConfigValues({ ...configValues, defaultMaxPlayers: Number(e.target.value) })} />
+                <Input label={tr('Default points target', 'Objectif de points par défaut', 'هدف النقاط الافتراضي')} type="number" min={0} max={7000} value={configValues.defaultPointsGoal} onChange={(e) => setConfigValues({ ...configValues, defaultPointsGoal: Number(e.target.value) })} />
+                <Input label={tr('Turn seconds', 'Secondes par tour', 'ثواني الجولة')} type="number" min={30} max={180} value={configValues.defaultRoundSeconds} onChange={(e) => setConfigValues({ ...configValues, defaultRoundSeconds: Number(e.target.value) })} />
               </div>
             </Card>
             <Card className="p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Scoring</h2>
-              <p className="mt-1 text-[11px] text-muted">Points for the 1st to 5th correct guesser (later guessers get the 5th value).</p>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Scoring', 'Points', 'النقاط')}</h2>
+              <p className="mt-1 text-[11px] text-muted">{tr('Points for the 1st to 5th correct guesser (later guessers get the 5th value).', 'Points du 1er au 5e joueur à trouver (les suivants reçoivent la 5e valeur).', 'نقاط المخمّن الأول إلى الخامس (الباقون يأخذون قيمة الخامس).')}</p>
               <div className="mt-3 grid grid-cols-5 gap-2">
                 {configValues.guessPoints.map((points, i) => (
                   <Input key={i} label={`${i + 1}${i === 0 ? 'st' : i === 1 ? 'nd' : i === 2 ? 'rd' : 'th'}`} type="number" min={0} max={5000} value={points} onChange={(e) => { const next = [...configValues.guessPoints]; next[i] = Number(e.target.value); setConfigValues({ ...configValues, guessPoints: next }); }} />
                 ))}
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Input label="Drawer points per guesser" type="number" min={0} max={500} value={configValues.drawerPerGuess} onChange={(e) => setConfigValues({ ...configValues, drawerPerGuess: Number(e.target.value) })} />
-                <Input label="All-guessed bonus" type="number" min={0} max={1000} value={configValues.drawerAllBonus} onChange={(e) => setConfigValues({ ...configValues, drawerAllBonus: Number(e.target.value) })} />
+                <Input label={tr('Drawer points per guesser', 'Points du dessinateur par joueur', 'نقاط الرسام لكل مخمّن')} type="number" min={0} max={500} value={configValues.drawerPerGuess} onChange={(e) => setConfigValues({ ...configValues, drawerPerGuess: Number(e.target.value) })} />
+                <Input label={tr('All-guessed bonus', 'Bonus tout trouvé', 'مكافأة اكتمال التخمين')} type="number" min={0} max={1000} value={configValues.drawerAllBonus} onChange={(e) => setConfigValues({ ...configValues, drawerAllBonus: Number(e.target.value) })} />
               </div>
             </Card>
             <Card className="p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Timers</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Timers', 'Chronomètres', 'المؤقتات')}</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <Input label="Choosing seconds" type="number" min={3} max={60} value={configValues.choosingSeconds} onChange={(e) => setConfigValues({ ...configValues, choosingSeconds: Number(e.target.value) })} />
-                <Input label="Round-end seconds" type="number" min={1} max={30} value={configValues.roundEndSeconds} onChange={(e) => setConfigValues({ ...configValues, roundEndSeconds: Number(e.target.value) })} />
-                <Input label="Host grace seconds" type="number" min={0} max={300} value={configValues.hostGraceSeconds} onChange={(e) => setConfigValues({ ...configValues, hostGraceSeconds: Number(e.target.value) })} />
+                <Input label={tr('Choosing seconds', 'Secondes pour choisir', 'ثواني الاختيار')} type="number" min={3} max={60} value={configValues.choosingSeconds} onChange={(e) => setConfigValues({ ...configValues, choosingSeconds: Number(e.target.value) })} />
+                <Input label={tr('Round-end seconds', 'Secondes de fin de manche', 'ثواني نهاية الجولة')} type="number" min={1} max={30} value={configValues.roundEndSeconds} onChange={(e) => setConfigValues({ ...configValues, roundEndSeconds: Number(e.target.value) })} />
+                <Input label={tr('Host grace seconds', 'Délai de l’hôte (s)', 'مهلة المضيف (ثواني)')} type="number" min={0} max={300} value={configValues.hostGraceSeconds} onChange={(e) => setConfigValues({ ...configValues, hostGraceSeconds: Number(e.target.value) })} />
               </div>
-              <Button className="mt-4" size="sm" icon="check" disabled={savingConfig} onClick={() => void saveConfig()}>{savingConfig ? 'Saving…' : 'Save configuration'}</Button>
+              <Button className="mt-4" size="sm" icon="check" disabled={savingConfig} onClick={() => void saveConfig()}>{savingConfig ? tr('Saving…', 'Enregistrement…', 'جارٍ الحفظ…') : tr('Save configuration', 'Enregistrer', 'حفظ الإعدادات')}</Button>
             </Card>
             <Card className="p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">XP curve & limits</h2>
-              <p className="mt-1 text-[11px] text-muted">XP needed for level L = base × (L−1)^exponent. Higher exponent = harder late levels.</p>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('XP curve & limits', 'Courbe XP et limites', 'منحنى XP والحدود')}</h2>
+              <p className="mt-1 text-[11px] text-muted">{tr('XP needed for level L = base × (L−1)^exponent. Higher exponent = harder late levels.', 'XP pour le niveau L = base × (L−1)^exposant. Un exposant plus élevé = niveaux tardifs plus durs.', 'XP اللازم للمستوى L = الأساس × (L−1)^الأس. أس أكبر = مستويات أصعب لاحقاً.')}</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <Input label="XP base" type="number" min={50} max={5000} value={configValues.xpBase} onChange={(e) => setConfigValues({ ...configValues, xpBase: Number(e.target.value) })} />
-                <Input label="XP exponent" type="number" min={1} max={2.5} step={0.05} value={configValues.xpExponent} onChange={(e) => setConfigValues({ ...configValues, xpExponent: Number(e.target.value) })} />
-                <Input label="Empty-room grace (s)" type="number" min={5} max={600} value={configValues.emptyRoomGraceSeconds} onChange={(e) => setConfigValues({ ...configValues, emptyRoomGraceSeconds: Number(e.target.value) })} />
-                <Input label="Presence stale (s)" type="number" min={10} max={600} value={configValues.presenceStaleSeconds} onChange={(e) => setConfigValues({ ...configValues, presenceStaleSeconds: Number(e.target.value) })} />
-                <Input label="Invite TTL (min)" type="number" min={1} max={120} value={configValues.inviteTtlMinutes} onChange={(e) => setConfigValues({ ...configValues, inviteTtlMinutes: Number(e.target.value) })} />
-                <Input label="Report cooldown (s)" type="number" min={0} max={3600} value={configValues.reportCooldownSeconds} onChange={(e) => setConfigValues({ ...configValues, reportCooldownSeconds: Number(e.target.value) })} />
-                <Input label="Join attempts / min" type="number" min={1} max={60} value={configValues.joinRatePerMin} onChange={(e) => setConfigValues({ ...configValues, joinRatePerMin: Number(e.target.value) })} />
-                <Input label="Chat msgs / 10s" type="number" min={1} max={60} value={configValues.chatRatePer10s} onChange={(e) => setConfigValues({ ...configValues, chatRatePer10s: Number(e.target.value) })} />
-                <Input label="Draw events / 10s" type="number" min={30} max={1000} value={configValues.strokeRatePer10s} onChange={(e) => setConfigValues({ ...configValues, strokeRatePer10s: Number(e.target.value) })} />
+                <Input label={tr('XP base', 'Base XP', 'أساس XP')} type="number" min={50} max={5000} value={configValues.xpBase} onChange={(e) => setConfigValues({ ...configValues, xpBase: Number(e.target.value) })} />
+                <Input label={tr('XP exponent', 'Exposant XP', 'أس XP')} type="number" min={1} max={2.5} step={0.05} value={configValues.xpExponent} onChange={(e) => setConfigValues({ ...configValues, xpExponent: Number(e.target.value) })} />
+                <Input label={tr('Empty-room grace (s)', 'Délai salle vide (s)', 'مهلة الغرفة الفارغة (ث)')} type="number" min={5} max={600} value={configValues.emptyRoomGraceSeconds} onChange={(e) => setConfigValues({ ...configValues, emptyRoomGraceSeconds: Number(e.target.value) })} />
+                <Input label={tr('Presence stale (s)', 'Présence obsolète (s)', 'انتهاء الحضور (ث)')} type="number" min={10} max={600} value={configValues.presenceStaleSeconds} onChange={(e) => setConfigValues({ ...configValues, presenceStaleSeconds: Number(e.target.value) })} />
+                <Input label={tr('Invite TTL (min)', 'Durée invitation (min)', 'صلاحية الدعوة (د)')} type="number" min={1} max={120} value={configValues.inviteTtlMinutes} onChange={(e) => setConfigValues({ ...configValues, inviteTtlMinutes: Number(e.target.value) })} />
+                <Input label={tr('Report cooldown (s)', 'Délai signalements (s)', 'تهدئة البلاغات (ث)')} type="number" min={0} max={3600} value={configValues.reportCooldownSeconds} onChange={(e) => setConfigValues({ ...configValues, reportCooldownSeconds: Number(e.target.value) })} />
+                <Input label={tr('Join attempts / min', 'Tentatives de connexion/min', 'محاولات الانضمام/دقيقة')} type="number" min={1} max={60} value={configValues.joinRatePerMin} onChange={(e) => setConfigValues({ ...configValues, joinRatePerMin: Number(e.target.value) })} />
+                <Input label={tr('Chat msgs / 10s', 'Messages chat/10s', 'رسائل الشات/10ث')} type="number" min={1} max={60} value={configValues.chatRatePer10s} onChange={(e) => setConfigValues({ ...configValues, chatRatePer10s: Number(e.target.value) })} />
+                <Input label={tr('Draw events / 10s', 'Événements dessin/10s', 'أحداث الرسم/10ث')} type="number" min={30} max={1000} value={configValues.strokeRatePer10s} onChange={(e) => setConfigValues({ ...configValues, strokeRatePer10s: Number(e.target.value) })} />
               </div>
             </Card>
           </div>
           <div className="space-y-4">
             <Card className="p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Features & access</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Features & access', 'Fonctionnalités et accès', 'الميزات والوصول')}</h2>
               <div className="mt-3 space-y-2">
                 {([
-                  ['maintenanceMode', 'Maintenance mode', 'Blocks room joins for non-admins'],
-                  ['registrationsOpen', 'New registrations open', 'Guest + email sign-up'],
-                  ['chatEnabled', 'Room chat enabled', 'Free chat in rooms (guessing still works)'],
-                  ['dmEnabled', 'Private messages enabled', 'Friend DMs'],
-                  ['reportsEnabled', 'Reports enabled', 'Players can file reports'],
-                  ['vipEnabled', 'VIP features enabled', 'Animated frames, badges and VIP join sound'],
+                  ['maintenanceMode', tr('Maintenance mode', 'Mode maintenance', 'وضع الصيانة'), tr('Blocks room joins for non-admins', 'Bloque l’entrée des salons pour les non-admins', 'يمنع الانضمام للغرف لغير الأدمن')],
+                  ['registrationsOpen', tr('New registrations open', 'Inscriptions ouvertes', 'التسجيلات مفتوحة'), tr('Guest + email sign-up', 'Inscription invité + e-mail', 'ضيف + بريد إلكتروني')],
+                  ['chatEnabled', tr('Room chat enabled', 'Chat des salons activé', 'شات الغرف مفعّل'), tr('Free chat in rooms (guessing still works)', 'Chat libre dans les salons (deviner marche toujours)', 'دردشة حرة في الغرف (التخمين يبقى يعمل)')],
+                  ['dmEnabled', tr('Private messages enabled', 'Messages privés activés', 'الرسائل الخاصة مفعّلة'), tr('Friend DMs', 'Messages entre amis', 'رسائل الأصدقاء')],
+                  ['reportsEnabled', tr('Reports enabled', 'Signalements activés', 'البلاغات مفعّلة'), tr('Players can file reports', 'Les joueurs peuvent signaler', 'يمكن للاعبين الإبلاغ')],
+                  ['vipEnabled', tr('VIP features enabled', 'Fonctions VIP activées', 'ميزات VIP مفعّلة'), tr('Animated frames, badges and VIP join sound', 'Cadres animés, badges et son d’entrée VIP', 'إطارات متحركة وشارات وصوت دخول VIP')],
                 ] as const).map(([key, label, desc]) => (
                   <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-ink-2/40 px-3 py-2.5">
                     <span><span className="block text-xs font-semibold text-cream">{label}</span><span className="block text-[10px] text-muted">{desc}</span></span>
@@ -777,25 +777,25 @@ export function Admin() {
                 ))}
               </div>
               <div className="mt-3">
-                <Input label="Maintenance message (optional)" value={configValues.maintenanceText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, maintenanceText: e.target.value })} placeholder="Shown instead of the default maintenance text" />
+                <Input label={tr('Maintenance message (optional)', 'Message de maintenance (optionnel)', 'رسالة الصيانة (اختيارية)')} value={configValues.maintenanceText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, maintenanceText: e.target.value })} placeholder={tr('Shown instead of the default maintenance text', 'Affiché à la place du texte par défaut', 'يظهر بدل نص الصيانة الافتراضي')} />
               </div>
             </Card>
             <Card className="p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Announcement banner</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Announcement banner', 'Bannière d’annonce', 'بانر الإعلان')}</h2>
               <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-ink-2/40 px-3 py-2.5">
-                <span className="text-xs font-semibold text-cream">Show announcement</span>
+                <span className="text-xs font-semibold text-cream">{tr('Show announcement', 'Afficher l’annonce', 'إظهار الإعلان')}</span>
                 <input type="checkbox" checked={configValues.announcementEnabled} onChange={(e) => setConfigValues({ ...configValues, announcementEnabled: e.target.checked })} className="h-4 w-4 shrink-0 accent-[#E54858]" />
               </label>
-              <Input label="Announcement text" value={configValues.announcementText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, announcementText: e.target.value })} placeholder="e.g. Weekend tournament at 8pm!" />
+              <Input label={tr('Announcement text', 'Texte de l’annonce', 'نص الإعلان')} value={configValues.announcementText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, announcementText: e.target.value })} placeholder={tr('e.g. Weekend tournament at 8pm!', 'ex. Tournoi ce week-end à 20h !', 'مثال: بطولة نهاية الأسبوع الساعة 8 مساءً!')} />
             </Card>
             <Card className="p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Server health</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Server health', 'Santé du serveur', 'صحة الخادم')}</h2>
               <div className="mt-3 space-y-3 text-xs">
                 {[
-                  { label: 'Cloudflare Worker API', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
-                  { label: 'Durable Object rooms', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
-                  { label: 'Supabase database', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
-                  { label: 'Admin API', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
+                  { label: 'Cloudflare Worker API', value: overview ? tr('Operational', 'Opérationnel', 'يعمل') : tr('Unavailable', 'Indisponible', 'غير متاح'), ok: Boolean(overview) },
+                  { label: tr('Durable Object rooms', 'Salons Durable Object', 'غرف Durable Object'), value: overview ? tr('Operational', 'Opérationnel', 'يعمل') : tr('Unavailable', 'Indisponible', 'غير متاح'), ok: Boolean(overview) },
+                  { label: tr('Supabase database', 'Base Supabase', 'قاعدة Supabase'), value: overview ? tr('Operational', 'Opérationnel', 'يعمل') : tr('Unavailable', 'Indisponible', 'غير متاح'), ok: Boolean(overview) },
+                  { label: tr('Admin API', 'API admin', 'واجهة الأدمن'), value: overview ? tr('Operational', 'Opérationnel', 'يعمل') : tr('Unavailable', 'Indisponible', 'غير متاح'), ok: Boolean(overview) },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between rounded-lg border border-line/50 bg-ink-2/40 px-3 py-2">
                     <span className="text-cream/85">{row.label}</span>
@@ -803,7 +803,7 @@ export function Admin() {
                   </div>
                 ))}
               </div>
-              <p className="mt-3 text-[10px] leading-relaxed text-muted">Health reflects the live Admin API (overview). Settings save to the database and apply to new rooms immediately.</p>
+              <p className="mt-3 text-[10px] leading-relaxed text-muted">{tr('Health reflects the live Admin API (overview). Settings save to the database and apply to new rooms immediately.', 'La santé reflète l’API admin en direct. Les réglages sont enregistrés en base et appliqués aux nouveaux salons.', 'الصحة تعكس واجهة الأدمن المباشرة. تُحفظ الإعدادات في قاعدة البيانات وتُطبق على الغرف الجديدة فوراً.')}</p>
             </Card>
           </div>
         </div>
