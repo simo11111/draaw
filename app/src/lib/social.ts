@@ -32,6 +32,7 @@ export interface SocialProfile {
   avatarConfig?: AvatarConfig | null;
   avatarUrl?: string | null;
   isVip?: boolean;
+  vipFrame?: string;
   level: number;
   country?: string | null;
 }
@@ -163,7 +164,7 @@ async function identityHeaders(): Promise<Record<string, string>> {
 
 async function socialCall<T>(
   path: string,
-  init: { method?: 'GET' | 'POST'; body?: unknown; guestToken?: string } = {},
+  init: { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; guestToken?: string } = {},
 ): Promise<SocialResult<T>> {
   if (!socialEnabled()) {
     return { error: { code: 'unconfigured', message: 'The live social service is not configured for this build.' } };
@@ -234,6 +235,7 @@ export interface GuestProfilePatch {
   avatarFrame?: string;
   vipBanner?: string;
   vipRoomTheme?: string;
+  vipFrame?: string;
   bio?: string;
   country?: string | null;
   privacy?: string;
@@ -286,6 +288,8 @@ export interface SystemSettings {
   vipBannersAllowed: string[];
   vipRoomThemeEnabled: boolean;
   vipRoomThemesAllowed: string[];
+  vipFrame?: string;
+  vipFrameStyles: string[];
 }
 
 export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy'] as const;
@@ -293,6 +297,9 @@ export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
 
 export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
+
+export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow'] as const;
+export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
   defaultRoundSeconds: 80,
@@ -334,6 +341,8 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   vipBannersAllowed: [...VIP_BANNER_STYLES],
   vipRoomThemeEnabled: true,
   vipRoomThemesAllowed: [...VIP_ROOM_THEMES],
+  vipFrame: 'ring',
+  vipFrameStyles: [...VIP_FRAME_STYLES],
 };
 
 export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings; error?: SocialError }> {
@@ -346,6 +355,23 @@ export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings
 export async function deleteSocialGuest(): Promise<{ error?: SocialError }> {
   const result = await socialCall<{ ok: boolean }>('/social/guest/delete', { method: 'POST', body: {} });
   return result.error ? { error: result.error } : {};
+}
+
+// ---------------------------------------------------------------- profile likes
+
+export async function toggleProfileLike(targetId: string): Promise<{ error?: SocialError; data?: { liked: boolean; likes: number } }> {
+  const result = await socialCall<{ ok: boolean; liked: boolean; likes: number }>('/social/profile/like', {
+    method: 'POST',
+    body: { targetId },
+  });
+  if (result.error) return { error: result.error };
+  return { data: { liked: result.data?.liked ?? false, likes: result.data?.likes ?? 0 } };
+}
+
+export async function getProfileLikeInfo(targetId: string): Promise<{ error?: SocialError; data?: { likedByMe: boolean; likes: number } }> {
+  const result = await socialCall<{ likedByMe: boolean; likes: number }>(`/social/like?targetId=${encodeURIComponent(targetId)}`);
+  if (result.error) return { error: result.error };
+  return { data: { likedByMe: result.data?.likedByMe ?? false, likes: result.data?.likes ?? 0 } };
 }
 
 // ---------------------------------------------------------------- direct messages
@@ -486,5 +512,33 @@ export async function sendSocialPresence(status: SocialPresence, roomCode?: stri
     method: 'POST',
     body: { status, roomCode: roomCode ?? null },
   });
+  return result.error ? { error: result.error } : {};
+}
+
+// ---------------------------------------------------------------- saved drawings
+
+export interface SavedDrawing {
+  id: string;
+  dataUrl: string;
+  savedAt: string;
+}
+
+export async function saveDrawing(dataUrl: string): Promise<{ error?: SocialError; data?: { id: string; total: number } }> {
+  const result = await socialCall<{ ok: boolean; id: string; total: number }>('/social/drawing', {
+    method: 'POST',
+    body: { dataUrl },
+  });
+  if (result.error) return { error: result.error };
+  return { data: result.data };
+}
+
+export async function listDrawings(): Promise<{ error?: SocialError; data?: SavedDrawing[] }> {
+  const result = await socialCall<{ drawings: SavedDrawing[] }>('/social/drawings');
+  if (result.error) return { error: result.error };
+  return { data: result.data?.drawings ?? [] };
+}
+
+export async function deleteDrawing(id: string): Promise<{ error?: SocialError }> {
+  const result = await socialCall<{ ok: boolean }>(`/social/drawing/${encodeURIComponent(id)}`, { method: 'DELETE' });
   return result.error ? { error: result.error } : {};
 }

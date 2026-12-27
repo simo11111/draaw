@@ -36,6 +36,7 @@ export interface CloudProfile {
   is_vip?: boolean | null;
   vip_until?: string | null;
   vip_banner?: string | null;
+  vip_frame?: string | null;
   vip_room_theme?: string | null;
   avatar_config?: { color: string; eyes: string; mouth: string; accessory: string } | null;
   avatar_frame: string;
@@ -61,7 +62,7 @@ export interface CloudProfile {
 
 /** Only columns the database lets a player edit. */
 export type CloudProfilePatch = Partial<
-  Pick<CloudProfile, 'username' | 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_color' | 'avatar_config' | 'avatar_frame' | 'country' | 'bio' | 'privacy' | 'vip_banner' | 'vip_room_theme'>
+  Pick<CloudProfile, 'username' | 'display_name' | 'avatar_url' | 'avatar_seed' | 'avatar_color' | 'avatar_config' | 'avatar_frame' | 'country' | 'bio' | 'privacy' | 'vip_banner' | 'vip_frame' | 'vip_room_theme'>
 >;
 
 export async function fetchCloudProfile(userId: string): Promise<CloudProfile | null> {
@@ -104,6 +105,7 @@ export async function saveCloudProfile(patch: CloudProfilePatch): Promise<{ erro
     'bio',
     'privacy',
     'vip_banner',
+    'vip_frame',
     'vip_room_theme',
   ];
   const clean: CloudProfilePatch = {};

@@ -73,6 +73,7 @@ const ICONS = {
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M10 21h4" /></>,
   moon: <><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" /></>,
   door: <><path d="M13 4H4v16h9" /><path d="M17 8l4 4-4 4" /><path d="M21 12H10" /></>,
+  maximize: <><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 15v6h-6" /><path d="M3 9h6v6" /></>,
 };
 
 export type IconName = keyof typeof ICONS;
@@ -179,7 +180,7 @@ function Mascot({ variant }: { variant: string }) {
   }
 }
 
-export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', config, className = '', vip = false }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; config?: AvatarConfig | null; className?: string; vip?: boolean }) {
+export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', config, className = '', vip = false, vipFrame = 'ring' }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; config?: AvatarConfig | null; className?: string; vip?: boolean; vipFrame?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const image = resolveAvatarImage(seed, imageUrl);
   const palette = avatarPalette(seed, bg);
@@ -191,9 +192,14 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
     gold: '0 0 0 2px #f5c66b, 0 0 0 4px rgba(245,198,107,0.22)',
     crimson: '0 0 0 2px #e54858, 0 0 0 4px rgba(229,72,88,0.25)',
   };
+  const vipFrameClass = vipFrame === 'glow' ? 'vip-frame-glow'
+    : vipFrame === 'orbit' ? 'vip-frame-orbit'
+    : vipFrame === 'sparkles' ? 'vip-frame-sparkles'
+    : vipFrame === 'rainbow' ? 'vip-frame-rainbow'
+    : 'vip-ring';
   return (
     <span className={`relative inline-grid shrink-0 place-items-center ${className}`}>
-    {vip && <span aria-hidden="true" className="vip-ring" />}
+    {vip && <span aria-hidden="true" className={vipFrameClass} />}
     {vip && (
       <span aria-hidden="true" className="animate-float-slow pointer-events-none absolute -top-1 -end-1 z-10 text-gold">
         <Icon name="sparkles" size={Math.max(10, Math.round(size / 3))} />

@@ -76,6 +76,7 @@ export interface PlayerProfile {
   isVip?: boolean;
   vipUntil?: string | null;
   vipBanner?: string;
+  vipFrame?: string;
   vipRoomTheme?: string;
   /** Mascot background colour id (see AVATAR_BACKGROUNDS). */
   avatarColor?: string;
@@ -291,6 +292,7 @@ export function mergeCloudProfile(prev: PlayerProfile, cloud: CloudProfile): Pla
     isVip: Boolean(cloud.is_vip && (!cloud.vip_until || Date.parse(cloud.vip_until) > Date.now())),
     vipUntil: cloud.vip_until ?? null,
     vipBanner: cloud.vip_banner || 'royal',
+    vipFrame: (cloud as any).vip_frame || 'ring',
     vipRoomTheme: cloud.vip_room_theme || 'royal',
     avatarColor: cloud.avatar_color ?? prev.avatarColor,
     avatarConfig: cloud.avatar_config ?? prev.avatarConfig,
@@ -481,6 +483,7 @@ function mapSocialProfile(profile: SocialState['friends'][number] | SocialInvite
     avatarConfig: (profile as any).avatarConfig ?? undefined,
     isVip: Boolean((profile as any).isVip),
     vipBanner: (profile as any).vipBanner ?? 'royal',
+    vipFrame: (profile as any).vipFrame ?? 'ring',
     level: profile.level ?? 1,
     country: profile.country ?? '',
   };
@@ -1533,9 +1536,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       // VIP style choices go through the server API (service role) so they work
       // regardless of profiles-table column grants/RLS or schema-cache lag.
-      if (normalized.vipBanner !== undefined || normalized.vipRoomTheme !== undefined) {
+      if (normalized.vipBanner !== undefined || normalized.vipRoomTheme !== undefined || (normalized as any).vipFrame !== undefined) {
         const socialPatch: GuestProfilePatch = {};
         if (normalized.vipBanner !== undefined) socialPatch.vipBanner = normalized.vipBanner;
+        if ((normalized as any).vipFrame !== undefined) (socialPatch as any).vipFrame = (normalized as any).vipFrame;
         if (normalized.vipRoomTheme !== undefined) socialPatch.vipRoomTheme = normalized.vipRoomTheme;
         void updateSocialProfile(socialPatch).then(({ error }) => {
           if (error) console.warn('VIP style save:', error.message);
@@ -1551,6 +1555,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (normalized.avatarConfig !== undefined) socialPatch.avatarConfig = normalized.avatarConfig;
       if (normalized.avatarUrl !== undefined) socialPatch.avatarUrl = normalized.avatarUrl ?? null;
       if (normalized.vipBanner !== undefined) socialPatch.vipBanner = normalized.vipBanner;
+      if ((normalized as any).vipFrame !== undefined) (socialPatch as any).vipFrame = (normalized as any).vipFrame;
       if (normalized.vipRoomTheme !== undefined) socialPatch.vipRoomTheme = normalized.vipRoomTheme;
       if (normalized.avatarFrame !== undefined) socialPatch.avatarFrame = normalized.avatarFrame;
       if (normalized.country !== undefined) socialPatch.country = normalized.country || null;

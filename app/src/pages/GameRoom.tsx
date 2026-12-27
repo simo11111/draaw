@@ -11,6 +11,7 @@ import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomSettings, RoomView, WordCategory } from '../game/types';
 import { submitReport } from '../lib/supabase';
+import { listDrawings, saveDrawing } from '../lib/social';
 import { playSound } from '../lib/audio';
 
 const COLORS = [
@@ -744,12 +745,40 @@ export function GameRoom({ code }: { code: string }) {
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [mobileTab, setMobileTab] = useState<'chat' | 'players'>('chat');
+  const [focusMode, setFocusMode] = useState(false);
   const [joinPassword, setJoinPassword] = useState('');
   const [actionTarget, setActionTarget] = useState<PlayerView | null>(null);
   const [reportTarget, setReportTarget] = useState<PlayerView | null>(null);
   const [reportReason, setReportReason] = useState('Harassment in chat');
   const [reportDetails, setReportDetails] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
+
+  // The drawing canvas wrap (used to capture the canvas as a PNG data URL).
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
+  // How many drawings the current profile already saved (max 3, enforced server-side).
+  const [savedDrawingCount, setSavedDrawingCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    listDrawings().then((result) => {
+      if (cancelled || result.error) return;
+      setSavedDrawingCount(result.data?.length ?? 0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const saveCanvasDrawing = async () => {
+    const canvas = canvasWrapRef.current?.querySelector('canvas');
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/png');
+    const result = await saveDrawing(dataUrl);
+    if (result.error) {
+      toast(result.error.message, 'error');
+      return;
+    }
+    toast(tr('Drawing saved.', 'Dessin enregistré.', 'تم حفظ الرسم.'), 'success');
+  };
 
   const isDrawer = room?.drawerId === session.myId;
   const roomTheme = room?.settings.roomTheme ?? 'crimson';
@@ -1082,13 +1111,16 @@ export function GameRoom({ code }: { code: string }) {
 
   const playersPanel = <PlayersPanel room={room} myId={session.myId} onOpenActions={setActionTarget} />;
   const chatPanel = <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />;
+  const gameContainerClass = focusMode
+    ? 'mx-auto flex w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:min-h-0'
+    : 'mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6';
 
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <RoomTopBar room={room} onShare={share} status={session.status} />
         {vipBannerEl}
 
-      <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
+      <div className={gameContainerClass}>
         <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
           <div className="rounded-2xl border border-line bg-card/70 p-2.5 sm:p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -1100,11 +1132,29 @@ export function GameRoom({ code }: { code: string }) {
                   <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? '…'}
                 </span>
               </div>
+              {isDrawer && room.phase === 'drawing' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="download"
+                  disabled={savedDrawingCount >= 3}
+                  onClick={() => void saveCanvasDrawing()}
+                >
+                  {tr('Save drawing', 'Enregistrer le dessin', 'حفظ الرسم')}
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFocusMode((v) => !v)}
+                className="sm:hidden inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-ink-2/70 px-2 py-1 text-[10px] font-semibold text-muted transition hover:border-accent/40 hover:text-cream"
+              >
+                <Icon name="maximize" size={12} /> {tr('Landscape mode', 'Mode paysage', 'وضع الساحق')}
+              </button>
               <WordDisplay room={room} isDrawer={isDrawer} />
               <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
             </div>
 
-            <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10 sm:aspect-[16/10]" style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
+            <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10 sm:aspect-[16/10]" ref={canvasWrapRef} style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
               {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
                 <DrawingCanvas
                   strokes={session.strokes}
@@ -1211,6 +1261,7 @@ export function GameRoom({ code }: { code: string }) {
           </div>
 
           {/* mobile panels */}
+          {!focusMode && (
           <div className="lg:hidden">
             <Card className="flex h-[300px] flex-col overflow-hidden">
               <div className="flex border-b border-line/60">
@@ -1223,10 +1274,11 @@ export function GameRoom({ code }: { code: string }) {
               {mobileTab === 'chat' ? chatPanel : playersPanel}
             </Card>
           </div>
+          )}
         </div>
 
-        <aside className="hidden min-h-0 flex-col gap-3 lg:flex">
-          <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <aside className={focusMode ? 'min-h-0 flex-col gap-3' : 'hidden min-h-0 flex-col gap-3 lg:flex'}>
+          <Card className={focusMode ? 'flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent' : 'flex min-h-0 flex-1 flex-col overflow-hidden'}>
             <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />
           </Card>
           <Card className="flex max-h-[42vh] min-h-0 flex-col overflow-hidden">

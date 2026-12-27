@@ -10,6 +10,7 @@ import { countryOptions, normalizeCountryCode } from '../lib/countries';
 import { CATEGORY_META } from '../game/words';
 import type { WordCategory } from '../game/types';
 import { isSupabaseConfigured } from '../config';
+import { deleteDrawing, getProfileLikeInfo, listDrawings, toggleProfileLike, type SavedDrawing } from '../lib/social';
 import { fetchProfileByUsername, type CloudProfile } from '../lib/supabase';
 
 import { useRoute } from '../router';
@@ -35,6 +36,7 @@ function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfil
     isVip: Boolean(cloud.is_vip && (!cloud.vip_until || Date.parse(cloud.vip_until) > Date.now())),
     vipUntil: cloud.vip_until ?? null,
     vipBanner: cloud.vip_banner || 'royal',
+    vipFrame: (cloud as any).vip_frame || 'ring',
     vipRoomTheme: cloud.vip_room_theme || 'royal',
     joinedAt: cloud.created_at ? cloud.created_at.slice(0, 10) : base.joinedAt,
     level: cloud.level,
@@ -59,6 +61,10 @@ export function Profile({ username }: { username?: string }) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [cloud, setCloud] = useState<CloudProfile | null>(null);
   const [cloudState, setCloudState] = useState<'idle' | 'loading' | 'found' | 'missing'>('idle');
+
+  const [likeCount, setLikeCount] = useState<number>(0);
+  const [likedByMe, setLikedByMe] = useState(false);
+  const [likeBusy, setLikeBusy] = useState(false);
   const route = useRoute();
   const editFromRoute = useRef<string | null>(null);
   const editingViaMenu = /[?&]edit=1(?:&|$)/.test(route);
@@ -109,6 +115,61 @@ export function Profile({ username }: { username?: string }) {
   }, [requested]);
 
   const isMe = !requested;
+
+  const subjectId = isMe ? profile.id : (cloud?.id ?? null);
+  useEffect(() => {
+    if (!subjectId) { setLikeCount(0); setLikedByMe(false); return; }
+    let cancelled = false;
+    void getProfileLikeInfo(subjectId).then((res) => {
+      if (cancelled || !res.data) return;
+      setLikeCount(res.data.likes ?? 0);
+      setLikedByMe(Boolean(res.data.likedByMe));
+    });
+    return () => { cancelled = true; };
+  }, [subjectId]);
+
+  const toggleLike = async () => {
+    if (!subjectId || isMe || likeBusy) return;
+    setLikeBusy(true);
+    const prevLiked = likedByMe;
+    const prevCount = likeCount;
+    setLikedByMe(!prevLiked);
+    setLikeCount(Math.max(0, prevCount + (prevLiked ? -1 : 1)));
+    const res = await toggleProfileLike(subjectId);
+    setLikeBusy(false);
+    if (!res.data) {
+      setLikedByMe(prevLiked);
+      setLikeCount(prevCount);
+      toast(tr('Could not update like.', 'Impossible de mettre à jour le like.', 'تعذر تحديث الإعجاب.'), 'error');
+      return;
+    }
+    setLikedByMe(Boolean(res.data.liked));
+    setLikeCount(res.data.likes ?? 0);
+  };
+
+  // Saved drawings (own drawings only, up to 3).
+  const [drawings, setDrawings] = useState<SavedDrawing[]>([]);
+  useEffect(() => {
+    if (!isMe) return;
+    let cancelled = false;
+    listDrawings().then((result) => {
+      if (cancelled || result.error) return;
+      setDrawings(result.data ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMe]);
+
+  const removeDrawing = async (id: string) => {
+    const result = await deleteDrawing(id);
+    if (result.error) {
+      toast(result.error.message, 'error');
+      return;
+    }
+    setDrawings((prev) => prev.filter((drawing) => drawing.id !== id));
+    toast(tr('Drawing deleted.', 'Dessin supprimé.', 'تم حذف الرسم'), 'success');
+  };
   const demoPlayer = requested && !isSupabaseConfigured ? LADDER.find((p) => p.username === requested) : undefined;
 
   const subject: PlayerProfile | null = isMe
@@ -250,6 +311,16 @@ export function Profile({ username }: { username?: string }) {
           </div>
           <div className="absolute end-4 top-4 flex gap-2">
             {isMe && <Button size="sm" variant="secondary" icon="edit" onClick={() => { setDraft(profile); setEditOpen(true); }}>{tr('Edit', 'Modifier', 'تعديل')}</Button>}
+            {!isMe && subjectId && (
+              <Button size="sm" variant={likedByMe ? 'primary' : 'secondary'} icon="heart" disabled={likeBusy} onClick={() => void toggleLike()}>
+                {likedByMe ? tr('Liked', 'Aimé', 'أعجبني') : tr('Like', "J'aime", 'إعجاب')} {likeCount > 0 ? likeCount : ''}
+              </Button>
+            )}
+            {isMe && (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card/80 px-2.5 py-1.5 text-xs font-semibold text-cream">
+                <Icon name="heart" size={13} className="text-accent" /> {likeCount}
+              </span>
+            )}
             <Button size="sm" variant="secondary" icon="share" onClick={shareProfile}>{tr('Share', 'Partager', 'مشاركة')}</Button>
           </div>
         </div>
@@ -258,7 +329,7 @@ export function Profile({ username }: { username?: string }) {
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
             <div className="flex items-end gap-4">
               <div className="rounded-full bg-card p-1">
-                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} vip={Boolean(subject.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
+                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} vip={Boolean(subject.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={subject.vipFrame} />
               </div>
               <div className="pb-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -325,6 +396,7 @@ export function Profile({ username }: { username?: string }) {
           { label: tr('Points', 'Points', 'النقاط'), value: subject.points.toLocaleString(), icon: 'sparkles' as const },
           { label: tr('Best score', 'Meilleur score', 'أفضل نتيجة'), value: subject.bestScore, icon: 'medal' as const },
           { label: tr('Streak', 'Série', 'السلسلة'), value: `${subject.streak} / ${subject.bestStreak}`, icon: 'crown' as const },
+          { label: tr('Likes', "J'aime", '\u0627\u0644\u0625\u0639\u062c\u0627\u0628\u0627\u062a'), value: likeCount, icon: 'heart' as const },
         ].map((stat) => (
           <Card key={stat.label} className="p-3.5">
             <Icon name={stat.icon} size={15} className="text-accent" />
@@ -334,8 +406,47 @@ export function Profile({ username }: { username?: string }) {
         ))}
       </div>
 
+      {/* saved drawings (own profile only) */}
+      {isMe && (
+        <Card className="mt-4 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm font-bold">{tr('Saved drawings', 'Dessins enregistrés', 'الرسومات المحفوظة')}</h2>
+            <Badge>{drawings.length}</Badge>
+          </div>
+          {drawings.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">{tr('No saved drawings yet - the drawer can save their canvas.', 'Aucun dessin enregistré - le dessinateur peut enregistrer son canvas.', 'لا توجد رسومات محفوظة - يمكن للرسام حفظ لوحة رسمه.')}</p>
+          ) : (
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              {drawings.map((drawing) => (
+                <div key={drawing.id} className="relative overflow-hidden rounded-xl border border-line bg-ink-2/50">
+                  <img src={drawing.dataUrl} alt={tr('Saved drawing', 'Dessin enregistré', 'الرسمة المحفوظة')} className="aspect-square w-full object-contain" />
+                  <button type="button" onClick={() => void removeDrawing(drawing.id)} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-ink/70 text-muted transition hover:text-cream" aria-label={tr('Delete drawing', 'Supprimer le dessin', 'حذف الرسم')}>
+                    <Icon name="trash" size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-bold">{tr('Level & rank', 'Niveau et rang', 'المستوى والرتبة')}</h2>
+              <RankEmblem tier={rank} size={38} />
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-ink-2 font-display text-lg font-extrabold text-cream">{subject.level}</div>
+              <div className="min-w-0 flex-1">
+                <div className="flex justify-between text-[10px] text-muted"><span>{rank.name}</span><span>{progress.into}/500 XP</span></div>
+                <Progress className="mt-1.5" value={progress.into} max={500} />
+              </div>
+            </div>
+            <p className="mt-3 text-[10px] leading-relaxed text-muted">Earn XP with every match, correct guess and drawing. The next rank unlocks at level {rank.id === 'bronze' ? 5 : rank.id === 'silver' ? 10 : rank.id === 'gold' ? 15 : rank.id === 'platinum' ? 20 : rank.id === 'diamond' ? 30 : 50}.</p>
+          </Card>
+
           {/* achievements */}
           <Card className="p-5">
             <div className="flex items-center justify-between">
@@ -397,20 +508,6 @@ export function Profile({ username }: { username?: string }) {
         </div>
 
         <aside className="space-y-4">
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold">{tr('Level & rank', 'Niveau et rang', 'المستوى والرتبة')}</h2>
-              <RankEmblem tier={rank} size={38} />
-            </div>
-            <div className="mt-3 flex items-center gap-3">
-              <div className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-ink-2 font-display text-lg font-extrabold text-cream">{subject.level}</div>
-              <div className="min-w-0 flex-1">
-                <div className="flex justify-between text-[10px] text-muted"><span>{rank.name}</span><span>{progress.into}/500 XP</span></div>
-                <Progress className="mt-1.5" value={progress.into} max={500} />
-              </div>
-            </div>
-            <p className="mt-3 text-[10px] leading-relaxed text-muted">Earn XP with every match, correct guess and drawing. The next rank unlocks at level {rank.id === 'bronze' ? 5 : rank.id === 'silver' ? 10 : rank.id === 'gold' ? 15 : rank.id === 'platinum' ? 20 : rank.id === 'diamond' ? 30 : 50}.</p>
-          </Card>
 
           {isMe && (
             <Card className="p-5">

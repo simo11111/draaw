@@ -79,7 +79,7 @@ function ProfileMenu() {
         aria-expanded={open}
         aria-label="Profile menu"
       >
-        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={30} frame={profile.avatarFrame === 'none' ? 'none' : profile.avatarFrame} vip={Boolean(profile.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
+        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={30} frame={profile.avatarFrame === 'none' ? 'none' : profile.avatarFrame} vip={Boolean(profile.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(profile as any).vipFrame} />
         <span className="hidden max-w-24 truncate text-xs font-semibold text-cream sm:block">{profile.displayName}</span>
         <Icon name="chevronDown" size={12} className="text-muted" />
       </button>

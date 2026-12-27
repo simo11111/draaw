@@ -11,6 +11,8 @@
  *   GET  /social/available?username=   - public username availability
  *   POST /social/register              - create/reuse a guest profile
  *   POST /social/profile               - update own profile (guest or signed in)
+ *   GET  /social/like?targetId=        - like status for a profile (likedByMe + count)
+ *   POST /social/profile/like         - toggle a like on a profile { targetId }
  *   GET  /social/state                 - friends + presence, requests, invites, blocks
  *   GET  /social/search?q=             - find players (excludes self + blocks)
  *   POST /social/request               - send friend request { username | targetId }
@@ -22,6 +24,9 @@
  *   POST /social/invite                - invite a friend to a room { friendId, roomCode, roomName }
  *   POST /social/invite/respond        - accept/decline invite { id, accept }
  *   POST /social/presence              - heartbeat { status, roomCode }
+ *   GET  /social/drawings             - list the current profile's saved drawings
+ *   POST /social/drawing              - save a drawing image { dataUrl }
+ *   DELETE /social/drawing/:id       - delete one of the current profile's drawings
  */
 import { verifySupabaseJwt, type AuthEnv } from './auth';
 import { fetchSystemSettings, VIP_BANNER_STYLES, VIP_ROOM_THEMES } from './systemSettings';
@@ -209,6 +214,7 @@ interface ProfileRow {
   is_vip?: boolean | null;
   vip_until?: string | null;
   vip_banner?: string | null;
+  vip_frame?: string | null;
   vip_room_theme?: string | null;
   level: number;
   country: string | null;
@@ -225,11 +231,12 @@ interface PublicProfile {
   isVip: boolean;
   vipBanner: string;
   vipRoomTheme: string;
+  vipFrame: string;
   level: number;
   country: string | null;
 }
 
-const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until,vip_banner,vip_room_theme';
+const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until,vip_banner,vip_room_theme,vip_frame';
 
 function toPublicProfile(row: ProfileRow): PublicProfile {
   return {
@@ -242,6 +249,7 @@ function toPublicProfile(row: ProfileRow): PublicProfile {
     avatarConfig: row.avatar_config ?? null,
     isVip: Boolean(row.is_vip && (!row.vip_until || Date.parse(row.vip_until) > Date.now())),
     vipBanner: row.vip_banner || 'royal',
+    vipFrame: row.vip_frame || 'ring',
     vipRoomTheme: row.vip_room_theme || 'royal',
     level: row.level ?? 1,
     country: row.country ?? null,
@@ -253,7 +261,7 @@ async function selectProfiles(env: SocialEnv, query: string): Promise<ProfileRow
   if (withColor.ok) return (withColor.data ?? []) as ProfileRow[];
   if (!isColumnError(withColor)) throw dbError(withColor, 'profiles');
   // 0008 may not be applied yet: keep the social system working without colours.
-  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config|is_vip|vip_until|vip_banner|vip_room_theme),?/g, '').replace(/^,|,$/g, '')}`);
+  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config|is_vip|vip_until|vip_banner|vip_frame|vip_room_theme|vip_frame),?/g, '').replace(/^,|,$/g, '')}`);
   if (!plain.ok) throw dbError(plain, 'profiles');
   return (plain.data ?? []) as ProfileRow[];
 }
@@ -493,6 +501,13 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
       throw new HttpError(400, 'invalid_vip_banner', 'That banner style is not available.');
     }
     patch.vip_banner = style;
+  }
+
+  if (body.vipFrame !== undefined) {
+    const frame = readString(body.vipFrame, 32);
+    const allowed = ['ring','orbit','glow','sparkles','rainbow'];
+    if (!allowed.includes(frame)) throw new HttpError(400, 'invalid_vip_frame', 'That frame style is not available.');
+    patch.vip_frame = frame;
   }
   if (body.vipRoomTheme !== undefined) {
     const theme = readString(body.vipRoomTheme, 32);
@@ -1103,6 +1118,140 @@ async function handlePresence(request: Request, env: SocialEnv): Promise<Respons
   return json({ ok: true });
 }
 
+// ---------------------------------------------------------------- profile drawings
+
+interface ProfileDrawingRow {
+  id: string;
+  profile_id: string;
+  data_url: string;
+  saved_at: string;
+}
+
+const MAX_PROFILE_DRAWINGS = 3;
+
+async function handleSaveDrawing(request: Request, env: SocialEnv): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const me = identity.profileId;
+  const body = await readBody(request);
+  const dataUrl = body.dataUrl;
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+    throw new HttpError(400, 'invalid_data_url', 'dataUrl must be an image data URL (data:image/...).');
+  }
+  const countQuery = await sb(env, `profile_drawings?select=count(*)&profile_id=eq.${me}&limit=1`);
+  if (!countQuery.ok) throw dbError(countQuery, 'profile_drawings');
+  const countRows = (countQuery.data ?? []) as { count?: number | string }[];
+  const count = Number(countRows?.[0]?.count ?? 0);
+  if (count >= MAX_PROFILE_DRAWINGS) throw new HttpError(400, 'max_drawings', 'You can save at most 3 drawings.');
+  const insert = await sb(env, 'profile_drawings', {
+    method: 'POST',
+    body: { profile_id: me, data_url: dataUrl },
+    prefer: 'return=representation',
+  });
+  if (!insert.ok) throw dbError(insert, 'profile_drawings');
+  const rows = (insert.data ?? []) as ProfileDrawingRow[];
+  const row = rows[0];
+  if (!row) throw dbError(insert, 'profile_drawings');
+  return json({ ok: true, id: row.id, total: count + 1 });
+}
+
+async function handleListDrawings(env: SocialEnv, request: Request): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const me = identity.profileId;
+  const result = await sb(env, `profile_drawings?select=*&profile_id=eq.${me}&order=saved_at.asc`);
+  if (!result.ok) throw dbError(result, 'profile_drawings');
+  const rows = (result.data ?? []) as ProfileDrawingRow[];
+  return json({ drawings: rows });
+}
+
+async function handleDeleteDrawing(env: SocialEnv, request: Request, url: URL): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const me = identity.profileId;
+  const drawingId = url.pathname.split('/').pop() ?? '';
+  if (!UUID_RE.test(drawingId)) throw new HttpError(404, 'not_found', 'That drawing could not be found.');
+  const found = await sb(env, `profile_drawings?select=id&profile_id=eq.${me}&id=eq.${drawingId}&limit=1`);
+  if (!found.ok) throw dbError(found, 'profile_drawings');
+  const rows = (found.data ?? []) as { id: string }[];
+  if (!rows.length) throw new HttpError(404, 'not_found', 'That drawing could not be found.');
+  const removed = await sb(env, `profile_drawings?id=eq.${drawingId}`, { method: 'DELETE' });
+  if (!removed.ok) throw dbError(removed, 'profile_drawings');
+  return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- profile likes
+
+/** Reads a count from a Supabase count(*) (or row list) response. */
+function extractLikeCount(data: unknown): number {
+  if (Array.isArray(data)) {
+    if (!data.length) return 0;
+    const first = data[0] as { count?: unknown };
+    if (typeof first.count === 'number') return first.count;
+    return data.length;
+  }
+  if (typeof data === 'number') return data;
+  if (data && typeof data === 'object') {
+    const count = (data as { count?: unknown }).count;
+    if (typeof count === 'number') return count;
+  }
+  return 0;
+}
+
+/** Whether `likerId` already likes `profileId`. */
+async function hasProfileLike(env: SocialEnv, profileId: string, likerId: string): Promise<boolean> {
+  const result = await sb(env, `profile_likes?select=profile_id&profile_id=eq.${profileId}&liker_id=eq.${likerId}&limit=1`);
+  if (!result.ok) throw dbError(result, 'profile_likes');
+  return Array.isArray(result.data) && (result.data as unknown[]).length > 0;
+}
+
+/** Counts the likes stored for one profile. */
+async function countProfileLikes(env: SocialEnv, profileId: string): Promise<number> {
+  const result = await sb(env, `profile_likes?select=count(*)&profile_id=eq.${profileId}`);
+  if (!result.ok) throw dbError(result, 'profile_likes');
+  return extractLikeCount(result.data);
+}
+
+/** Confirms the target profile exists before like operations. */
+async function requireLikeTargetProfile(env: SocialEnv, targetId: string): Promise<void> {
+  const rows = await selectProfiles(env, `${PROFILE_COLUMNS}&id=eq.${filterValue(targetId)}&limit=1`);
+  if (!rows.length) throw new HttpError(404, 'not_found', 'That player could not be found.');
+}
+
+/** GET /social/like?targetId= - like status of a profile for the caller. */
+async function handleProfileLikeStatus(request: Request, env: SocialEnv, url: URL): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const me = identity.profileId;
+  const targetId = (url.searchParams.get('targetId') ?? '').trim();
+  if (!UUID_RE.test(targetId)) throw new HttpError(400, 'invalid_target', 'A valid target profile id is required.');
+  await requireLikeTargetProfile(env, targetId);
+  const likedByMe = await hasProfileLike(env, targetId, me);
+  const likes = await countProfileLikes(env, targetId);
+  return json({ likedByMe, likes });
+}
+
+/** POST /social/profile/like - toggle a like on another player's profile. */
+async function handleProfileLike(request: Request, env: SocialEnv): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const me = identity.profileId;
+  const body = await readBody(request);
+  const targetId = readString(body.targetId, 64);
+  if (!UUID_RE.test(targetId)) throw new HttpError(400, 'invalid_target', 'A valid target profile id is required.');
+  if (targetId === me) throw new HttpError(400, 'invalid_target', 'You cannot like your own profile.');
+  await requireLikeTargetProfile(env, targetId);
+  if (await hasProfileLike(env, targetId, me)) {
+    const removed = await sb(env, `profile_likes?profile_id=eq.${targetId}&liker_id=eq.${me}`, { method: 'DELETE' });
+    if (!removed.ok) throw dbError(removed, 'profile_likes');
+  } else {
+    const inserted = await sb(env, 'profile_likes', {
+      method: 'POST',
+      body: { profile_id: targetId, liker_id: me },
+      prefer: 'return=minimal',
+    });
+    if (!inserted.ok && inserted.code !== '23505') throw dbError(inserted, 'profile_likes');
+  }
+  const liked = await hasProfileLike(env, targetId, me);
+  const likes = await countProfileLikes(env, targetId);
+  return json({ ok: true, liked, likes });
+}
+
 // ---------------------------------------------------------------- router
 
 export async function handleSocial(request: Request, env: SocialEnv, url: URL): Promise<Response> {
@@ -1115,6 +1264,8 @@ export async function handleSocial(request: Request, env: SocialEnv, url: URL): 
     if (path === '/social/system' && isGet) return json({ settings: await fetchSystemSettings(env) });
     if (path === '/social/register' && method === 'POST') return await handleRegisterGuest(request, env);
     if (path === '/social/profile' && method === 'POST') return await handleProfile(request, env);
+    if (path === '/social/like' && isGet) return await handleProfileLikeStatus(request, env, url);
+    if (path === '/social/profile/like' && method === 'POST') return await handleProfileLike(request, env);
     if (path === '/social/guest/delete' && method === 'POST') return await handleGuestDelete(request, env);
     if (path === '/social/report' && method === 'POST') return await handleReport(request, env);
     if (path === '/social/dm/send' && method === 'POST') return await handleDmSend(request, env);
@@ -1132,6 +1283,10 @@ export async function handleSocial(request: Request, env: SocialEnv, url: URL): 
     if (path === '/social/invite' && method === 'POST') return await handleInviteSend(request, env);
     if (path === '/social/invite/respond' && method === 'POST') return await handleInviteRespond(request, env);
     if (path === '/social/presence' && method === 'POST') return await handlePresence(request, env);
+    if (path === '/social/drawings' && isGet) return await handleListDrawings(env, request);
+    if (path === '/social/drawing' && method === 'POST') return await handleSaveDrawing(request, env);
+    // DELETE /social/drawing/:id - the id is the last path segment.
+    if (path.startsWith('/social/drawing/') && method === 'DELETE') return await handleDeleteDrawing(env, request, url);
     return fail(404, 'not_found', 'Unknown social endpoint.');
   } catch (error) {
     if (error instanceof HttpError) return fail(error.status, error.code, error.message);

@@ -129,8 +129,66 @@
   animation: vip-shimmer 3s linear infinite;
 }
 
+/* Extra VIP frame styles (selectable). */
+@keyframes vip-pulse {
+  0%,100% { box-shadow: 0 0 0 2px rgba(245,198,107,.6), 0 0 10px rgba(245,198,107,.45), 0 0 24px rgba(229,72,88,.25); transform: scale(1); }
+  50% { box-shadow: 0 0 0 3px rgba(240,166,255,.8), 0 0 18px rgba(240,166,255,.55), 0 0 36px rgba(245,198,107,.35); transform: scale(1.03); }
+}
+@keyframes vip-orbit {
+  to { transform: rotate(360deg); }
+}
+@keyframes vip-twinkle {
+  0%,100% { opacity: .2; transform: scale(.6) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.2) rotate(20deg); }
+}
+.vip-frame-glow {
+  position:absolute; inset:-4px; border-radius:9999px;
+  border:2px solid rgba(245,198,107,.9);
+  animation: vip-pulse 2.2s ease-in-out infinite;
+  pointer-events:none;
+}
+.vip-frame-orbit {
+  position:absolute; inset:-5px; border-radius:9999px;
+  border:2px dashed rgba(245,198,107,.85);
+  animation: vip-orbit 6s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(245,198,107,.55));
+  pointer-events:none;
+}
+.vip-frame-orbit::before {
+  content:''; position:absolute; top:-3px; left:50%; width:7px; height:7px; margin-left:-3px;
+  border-radius:9999px; background:#f5c66b; box-shadow:0 0 8px #f5c66b, 0 0 16px #e54858;
+}
+.vip-frame-sparkles {
+  position:absolute; inset:-6px; border-radius:9999px;
+  border:2px solid rgba(240,166,255,.75);
+  box-shadow:0 0 10px rgba(240,166,255,.45), inset 0 0 10px rgba(240,166,255,.15);
+  pointer-events:none;
+}
+.vip-frame-sparkles::before, .vip-frame-sparkles::after {
+  content:'✦'; position:absolute; color:#f5c66b; font-size:10px; line-height:1;
+  animation: vip-twinkle 1.6s ease-in-out infinite;
+  text-shadow:0 0 6px #f5c66b;
+}
+.vip-frame-sparkles::before { top:-2px; right:2px; }
+.vip-frame-sparkles::after { bottom:0; left:0; animation-delay:.8s; color:#f0a6ff; text-shadow:0 0 6px #f0a6ff; }
+.vip-frame-rainbow {
+  position:absolute; inset:-3px; border-radius:9999px; padding:2.5px;
+  background: conic-gradient(from 0deg, #ff5f6d,#ffc371,#ffd86f,#7dffb2,#6ecbff,#c79dff,#ff5f6d);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-rotate 3s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(255, 200, 120, 0.7));
+  pointer-events:none;
+}
+.vip-frame-selector {
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;
+}
+@media (max-width: 640px){ .vip-frame-selector{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .vip-ring, .vip-name { animation: none; }
+  .vip-ring, .vip-name, .vip-frame-glow, .vip-frame-orbit, .vip-frame-sparkles, .vip-frame-rainbow { animation: none; }
 }
 
 /* VIP join banner: big animated entrance bar, one gradient per style. */

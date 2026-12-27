@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Button, Card, Icon, Modal, VipBadge } from '../components/ui';
-import { VIP_BANNER_STYLES, VIP_ROOM_THEMES } from '../lib/social';
+import { VIP_BANNER_STYLES, VIP_FRAME_STYLES, VIP_ROOM_THEMES } from '../lib/social';
 
 const STYLE_NAMES: Record<string, [string, string, string]> = {
   royal: ['Royal', 'Royal', 'ملكي'],
@@ -115,6 +115,41 @@ export function Vip() {
                 </div>
               </div>
               <p className="mt-4 text-center text-xs text-muted">{tr('This is how VIP players look across MIMO DRAW — animated golden ring, crown badge and shining name.', 'Voici l’allure des joueurs VIP dans MIMO DRAW — anneau doré animé, badge couronne et nom brillant.', 'هكذا يبدو لاعبو VIP في MIMO DRAW — إطار ذهبي متحرك وشارة تاج واسم لامع.')}</p>
+            </Card>
+          )}
+
+          {systemSettings.vipFrameEnabled && (
+            <Card className="mb-6 p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your VIP frame', 'Votre cadre VIP', 'إطار VIP الخاص بك')}</h2>
+              <p className="mt-1 text-[11px] text-muted">{tr('Choose your animated avatar frame. It shows everywhere when VIP is active.', 'Choisissez votre cadre animé. Il s’affiche partout quand le VIP est actif.', 'اختر إطار صورتك المتحرك. يظهر في كل مكان عندما يكون VIP مفعّلاً.')}</p>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {VIP_FRAME_STYLES.map((style) => {
+                  const allowed = ((systemSettings as any).vipFrameStyles || VIP_FRAME_STYLES).includes(style);
+                  const selected = ((profile as any).vipFrame ?? 'ring') === style;
+                  const names: Record<string, [string,string,string]> = {
+                    ring: ['Ring', 'Anneau', 'حلقة'],
+                    orbit: ['Orbit', 'Orbite', 'مدار'],
+                    glow: ['Glow', 'Lueur', 'توهج'],
+                    sparkles: ['Sparkles', 'Étincelles', 'بريق'],
+                    rainbow: ['Rainbow', 'Arc-en-ciel', 'قوس قزح'],
+                  };
+                  return (
+                    <button
+                      key={style}
+                      type="button"
+                      disabled={!allowed}
+                      onClick={() => { updateProfile({ ...( { vipFrame: style } as any) }); toast(tr('Frame saved', 'Cadre enregistré', 'تم حفظ الإطار'), 'success'); }}
+                      className={`rounded-2xl border p-3 text-center transition ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/50' : 'border-line bg-white/[0.03] hover:border-accent/40'} ${allowed ? '' : 'cursor-not-allowed opacity-40'}`}
+                    >
+                      <div className="mx-auto mb-2 grid h-14 w-14 place-items-center">
+                        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={48} vip vipFrame={style} />
+                      </div>
+                      <div className="text-[11px] font-semibold text-cream">{tr(...(names[style] || [style,style,style]))}</div>
+                      <div className="mt-1 text-[10px] text-muted">{selected ? tr('Selected', 'Choisi', 'مختار') : !allowed ? tr('Locked', 'Verrouillé', 'مقفل') : tr('Select', 'Choisir', 'اختر')}</div>
+                    </button>
+                  );
+                })}
+              </div>
             </Card>
           )}
 

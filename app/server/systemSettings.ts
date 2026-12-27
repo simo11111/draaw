@@ -44,12 +44,16 @@ export interface SystemSettings {
   vipBannersAllowed: string[];
   vipRoomThemeEnabled: boolean;
   vipRoomThemesAllowed: string[];
+  vipFrame?: string;
+  vipFrameStyles: string[];
 }
 
 export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
 export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
+export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow'] as const;
+export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
   defaultRoundSeconds: 80,
@@ -91,6 +95,8 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   vipBannersAllowed: [...VIP_BANNER_STYLES],
   vipRoomThemeEnabled: true,
   vipRoomThemesAllowed: [...VIP_ROOM_THEMES],
+  vipFrame: 'ring',
+  vipFrameStyles: [...VIP_FRAME_STYLES],
 };
 
 /** camelCase setting -> snake_case storage key */
@@ -134,6 +140,8 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   vipBannersAllowed: 'vip_banners_allowed',
   vipRoomThemeEnabled: 'vip_room_theme_enabled',
   vipRoomThemesAllowed: 'vip_room_themes_allowed',
+  vipFrame: 'vip_frame',
+  vipFrameStyles: 'vip_frame_styles',
 };
 
 const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
@@ -190,6 +198,14 @@ export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> 
       if (!Array.isArray(value)) continue;
       const allowed = value.filter((v): v is string => typeof v === 'string' && (VIP_ROOM_THEMES as readonly string[]).includes(v));
       out.vipRoomThemesAllowed = allowed.length ? allowed : [...VIP_ROOM_THEMES];
+    } else if (key === 'vipFrameStyles') {
+      if (!Array.isArray(value)) continue;
+      const allowed = value.filter((v): v is string => typeof v === 'string' && (VIP_FRAME_STYLES as readonly string[]).includes(v));
+      out.vipFrameStyles = allowed.length ? allowed : [...VIP_FRAME_STYLES];
+    } else if (key === 'vipFrame') {
+      if (typeof value !== 'string') continue;
+      if (!(VIP_FRAME_STYLES as readonly string[]).includes(value)) continue;
+      out.vipFrame = value;
     } else if (key === 'guessPoints') {
       if (!Array.isArray(value)) continue;
       const points = value
