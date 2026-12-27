@@ -73,7 +73,7 @@ const ICONS = {
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M10 21h4" /></>,
   moon: <><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" /></>,
   door: <><path d="M13 4H4v16h9" /><path d="M17 8l4 4-4 4" /><path d="M21 12H10" /></>,
-  maximize: <><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 15v6h-6" /><path d="M3 9h6v6" /></>,
+  maximize: <><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /><path d="M8 3v5H3" /><path d="M21 8h-5" /><path d="M3 16h5" /><path d="M16 21v-5" /></>,
   minimize: <><path d="M4 14h6v6" /><path d="M20 10h-6V4" /><path d="M14 10l7-7" /><path d="M3 21l7-7" /></>,
 };
 

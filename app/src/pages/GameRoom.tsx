@@ -1201,11 +1201,11 @@ export function GameRoom({ code }: { code: string }) {
                 <button
                   type="button"
                   onClick={() => void toggleFocus()}
-                  className={"absolute bottom-2 end-2 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#40202B]/20 bg-white/75 text-[#40202B] shadow-sm backdrop-blur transition hover:bg-white " + (focusMode ? "" : "sm:hidden")}
+                  className={"absolute bottom-2 end-2 z-20 inline-flex aspect-square h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#40202B]/20 bg-white/85 text-[#40202B] shadow-sm backdrop-blur transition hover:bg-white " + (focusMode ? "" : "sm:hidden")}
                   aria-label={tr('Expand drawing', 'Agrandir le dessin', '\u062a\u0643\u0628\u064a\u0631 \u0627\u0644\u0631\u0633\u0645')}
                   title={tr('Expand drawing', 'Agrandir le dessin', '\u062a\u0643\u0628\u064a\u0631 \u0627\u0644\u0631\u0633\u0645')}
                 >
-                  <Icon name={focusMode ? 'minimize' : 'maximize'} size={16} />
+                  <Icon name={focusMode ? 'minimize' : 'maximize'} size={19} />
                 </button>
               )}
               {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
@@ -1360,35 +1360,130 @@ export function GameRoom({ code }: { code: string }) {
             </div>
 
             {/* exit */}
-            <button type="button" onClick={() => void toggleFocus()} className="absolute top-2 end-2 z-30 grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white/85 text-[#40202B] shadow-sm backdrop-blur" aria-label={tr('Exit', 'Fermer', '\u0625\u063a\u0644\u0627\u0642')}>
+            <button type="button" onClick={() => void toggleFocus()} className="absolute top-2 end-2 z-30 grid h-10 w-10 aspect-square shrink-0 place-items-center rounded-xl border border-[#7A1020] bg-[#A3162D] text-white shadow-md transition hover:bg-[#8f1226]" aria-label={tr('Exit', 'Fermer', '\u0625\u063a\u0644\u0627\u0642')}>
               <Icon name="x" size={16} />
             </button>
 
             {/* tools toggle */}
             {isDrawer && room.phase === 'drawing' && (
-              <button type="button" onClick={() => setFocusToolsOpen((v) => !v)} className="absolute top-2 start-2 z-30 grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white/85 text-[#40202B] shadow-sm backdrop-blur" aria-label={tr('Tools', 'Outils', '\u0627\u0644\u0623\u062f\u0648\u0627\u062a')}>
-                <Icon name={focusToolsOpen ? 'x' : 'pencil'} size={16} />
+              <button
+                type="button"
+                onClick={() => setFocusToolsOpen((v) => !v)}
+                className={focusToolsOpen
+                  ? 'absolute start-2 top-2 z-30 grid h-10 w-10 aspect-square shrink-0 place-items-center rounded-xl border border-[#7A1020] bg-[#A3162D] text-white shadow-md transition hover:bg-[#8f1226]'
+                  : 'absolute start-2 top-2 z-30 inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#40202B]/20 bg-white/90 px-2.5 text-[#40202B] shadow-sm backdrop-blur transition hover:bg-white'}
+                aria-label={tr('Tools', 'Outils', '\u0627\u0644\u0623\u062f\u0648\u0627\u062a')}
+                title={tool === 'eraser' ? tr('Eraser', 'Gomme', 'الممحاة') : tool === 'fill' ? tr('Fill bucket', 'Seau de remplissage', 'دلو التعبئة') : `${tr('Pen', 'Stylo', 'القلم')} ${color}`}
+              >
+                {focusToolsOpen ? (
+                  <Icon name="x" size={17} />
+                ) : (
+                  <>
+                    <span
+                      className="rounded-full border border-black/20 shrink-0"
+                      style={{
+                        width: Math.max(7, Math.min(18, width)),
+                        height: Math.max(7, Math.min(18, width)),
+                        backgroundColor: tool === 'eraser' ? '#ffffff' : color,
+                        boxShadow: tool === 'fill' ? `0 0 0 2px #fff, 0 0 0 3.5px ${color}` : undefined,
+                      }}
+                    />
+                    <Icon name="pencil" size={15} />
+                  </>
+                )}
               </button>
             )}
 
             {/* compact side tools */}
             {isDrawer && room.phase === 'drawing' && focusToolsOpen && (
-              <div className="absolute start-2 top-14 z-30 w-[168px] rounded-2xl border border-[#40202B]/15 bg-white/92 p-2 shadow-lg backdrop-blur">
+              <div className="absolute start-2 top-14 z-30 w-[204px] max-w-[calc(100vw-16px)] rounded-2xl border border-[#40202B]/15 bg-white/95 p-2.5 shadow-xl backdrop-blur">
+                <div className="mb-2 flex items-center gap-2 rounded-xl bg-[#40202B]/5 px-2 py-1.5">
+                  <span
+                    className="shrink-0 rounded-full border border-black/20"
+                    style={{
+                      width: Math.max(8, Math.min(22, width)),
+                      height: Math.max(8, Math.min(22, width)),
+                      backgroundColor: tool === 'eraser' ? '#ffffff' : color,
+                      boxShadow: tool === 'fill' ? `0 0 0 2px #fff, 0 0 0 3.5px ${color}` : 'inset 0 0 0 1px rgba(64,32,43,0.18)',
+                    }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#40202B]">
+                    {tool === 'eraser'
+                      ? tr('Eraser', 'Gomme', 'الممحاة')
+                      : tool === 'fill'
+                        ? tr('Fill', 'Remplissage', 'التعبئة')
+                        : tr('Pen', 'Stylo', 'القلم')}
+                    <span className="ms-1 font-normal text-[#40202B]/60">{width}px</span>
+                  </span>
+                  <span className="font-mono text-[10px] uppercase text-[#40202B]/60">{color}</span>
+                </div>
                 <div className="flex items-center gap-1.5">
-                  <button type="button" onClick={() => setTool('pen')} className={`grid h-8 w-8 place-items-center rounded-lg border ${tool === 'pen' ? 'border-accent bg-accent/10 text-accent' : 'border-[#40202B]/15 text-[#40202B]'}`} aria-label="Pen"><Icon name="pencil" size={14} /></button>
-                  <button type="button" onClick={() => setTool('eraser')} className={`grid h-8 w-8 place-items-center rounded-lg border ${tool === 'eraser' ? 'border-accent bg-accent/10 text-accent' : 'border-[#40202B]/15 text-[#40202B]'}`} aria-label="Eraser"><Icon name="eraser" size={14} /></button>
-                  <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} className="grid h-8 w-8 place-items-center rounded-lg border border-[#40202B]/15 text-[#40202B]" aria-label="Undo"><Icon name="undo" size={14} /></button>
-                  <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} className="grid h-8 w-8 place-items-center rounded-lg border border-[#40202B]/15 text-[#40202B]" aria-label="Clear"><Icon name="trash" size={14} /></button>
-                </div>
-                <div className="mt-2 grid grid-cols-7 gap-1">
-                  {COLORS.slice(0, 14).map((c) => (
-                    <button key={c} type="button" onClick={() => { setColor(c); setTool('pen'); }} className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: c, outline: color === c && tool !== 'eraser' ? '2px solid #A3162D' : 'none', outlineOffset: 1 }} aria-label={c} />
+                  {([
+                    ['pen', 'pencil', tr('Pen', 'Stylo', 'القلم')],
+                    ['fill', 'bucket', tr('Fill bucket', 'Seau de remplissage', 'دلو التعبئة')],
+                    ['eraser', 'eraser', tr('Eraser', 'Gomme', 'الممحاة')],
+                  ] as const).map(([id, icon, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTool(id)}
+                      title={label}
+                      aria-label={label}
+                      aria-pressed={tool === id}
+                      className={`grid h-9 w-9 place-items-center rounded-lg border transition ${tool === id ? 'border-[#A3162D] bg-[#A3162D] text-white shadow-sm' : 'border-[#40202B]/15 bg-white text-[#40202B] hover:border-[#A3162D]/50'}`}
+                    >
+                      <Icon name={icon} size={16} />
+                    </button>
                   ))}
+                  <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} title={tr('Undo', 'Annuler', 'تراجع')} aria-label={tr('Undo', 'Annuler', 'تراجع')} className="grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-[#A3162D]/50"><Icon name="undo" size={16} /></button>
+                  <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} title={tr('Clear', 'Effacer', 'مسح')} aria-label={tr('Clear', 'Effacer', 'مسح')} className="grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-red-400 hover:text-red-600"><Icon name="trash" size={16} /></button>
                 </div>
-                <div className="mt-2 flex items-center gap-1.5">
-                  {[3, 6, 10, 16].map((s) => (
-                    <button key={s} type="button" onClick={() => setWidth(s)} className={`grid h-7 w-7 place-items-center rounded-lg border ${width === s ? 'border-accent bg-accent/10' : 'border-[#40202B]/15'}`} aria-label={`size ${s}`}>
-                      <span className="rounded-full bg-[#40202B]" style={{ width: Math.max(3, s/1.5), height: Math.max(3, s/1.5) }} />
+                <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+                  {COLORS.map((c) => {
+                    const selected = color === c && tool !== 'eraser';
+                    const rgb = /^#?([0-9a-f]{6})$/i.exec(c);
+                    const lum = rgb ? (0.299 * parseInt(rgb[1].slice(0, 2), 16) + 0.587 * parseInt(rgb[1].slice(2, 4), 16) + 0.114 * parseInt(rgb[1].slice(4, 6), 16)) / 255 : 0;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => { setColor(c); if (tool === 'eraser') setTool('pen'); }}
+                        className={`relative h-6 w-6 rounded-full transition ${selected ? 'z-10 scale-110' : 'hover:scale-110'}`}
+                        style={{
+                          backgroundColor: c,
+                          boxShadow: selected
+                            ? '0 0 0 2px #ffffff, 0 0 0 4.5px #A3162D, 0 2px 6px rgba(64,32,43,0.35)'
+                            : 'inset 0 0 0 1.5px rgba(64,32,43,0.28), 0 1px 2px rgba(64,32,43,0.18)',
+                        }}
+                        aria-label={`Colour ${c}`}
+                        aria-pressed={selected}
+                      >
+                        {selected && (
+                          <span className="absolute inset-0 grid place-items-center">
+                            <Icon name="check" size={13} className={lum > 0.62 ? 'text-[#40202B]' : 'text-white'} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  <label
+                    className="relative grid h-6 w-6 cursor-pointer place-items-center overflow-hidden rounded-full"
+                    style={{ background: 'conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)', boxShadow: 'inset 0 0 0 1.5px rgba(64,32,43,0.28)' }}
+                    title={tr('Custom colour', 'Couleur personnalisée', 'لون مخصص')}
+                    aria-label={tr('Custom colour', 'Couleur personnalisée', 'لون مخصص')}
+                  >
+                    <input
+                      type="color"
+                      value={color}
+                      onChange={(event) => { setColor(event.target.value); if (tool === 'eraser') setTool('pen'); }}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </label>
+                </div>
+                <div className="mt-2.5 flex items-center gap-1.5">
+                  {BRUSHES.map((s) => (
+                    <button key={s} type="button" onClick={() => setWidth(s)} aria-label={`size ${s}`} aria-pressed={width === s} className={`grid h-8 flex-1 place-items-center rounded-lg border transition ${width === s ? 'border-[#A3162D] bg-[#A3162D]/10 ring-1 ring-[#A3162D]/40' : 'border-[#40202B]/15 bg-white hover:border-[#A3162D]/40'}`}>
+                      <span className="rounded-full border border-black/15" style={{ width: Math.max(3, s / 1.6), height: Math.max(3, s / 1.6), backgroundColor: tool === 'eraser' ? '#ffffff' : color }} />
                     </button>
                   ))}
                 </div>
@@ -1398,12 +1493,16 @@ export function GameRoom({ code }: { code: string }) {
             {/* transparent chat overlay (no send) */}
             <div className="pointer-events-none absolute inset-y-0 end-0 z-10 flex w-[min(220px,38%)] flex-col justify-end p-2">
               <div className="space-y-0.5 overflow-hidden px-1">
-                {room.messages.filter((m) => m.kind !== 'system').slice(-10).map((message) => (
-                  <div key={message.id} className="text-[10px] leading-snug text-white/70" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.75)' }}>
-                    <span className="font-semibold" style={{ color: message.color || '#fff' }}>{message.name ? `${message.name}: ` : ''}</span>
-                    <span>{message.text}</span>
-                  </div>
-                ))}
+                {room.messages.filter((m) => m.kind !== 'system').slice(-10).map((message) => {
+                  const sender = message.playerId ? room.players.find((p) => p.id === message.playerId) : undefined;
+                  const nameColor = sender?.isVip && systemSettings.vipEnabled ? '#f5c66b' : (message.color ?? hashToColor(message.name ?? 'player'));
+                  return (
+                    <div key={message.id} className="text-[10px] leading-snug text-white/75" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.8)' }}>
+                      <span className="font-bold" style={{ color: nameColor }}>{message.name ? `${message.name}: ` : ''}</span>
+                      <span>{message.text}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
