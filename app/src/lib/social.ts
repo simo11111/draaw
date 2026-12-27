@@ -240,6 +240,52 @@ export async function updateSocialProfile(patch: GuestProfilePatch): Promise<{ e
   return result.error ? { error: result.error } : {};
 }
 
+// ---------------------------------------------------------------- system settings
+
+export interface SystemSettings {
+  defaultRoundSeconds: number;
+  defaultPointsGoal: number;
+  defaultMaxPlayers: number;
+  guessPoints: number[];
+  drawerPerGuess: number;
+  drawerAllBonus: number;
+  choosingSeconds: number;
+  roundEndSeconds: number;
+  hostGraceSeconds: number;
+  chatEnabled: boolean;
+  dmEnabled: boolean;
+  reportsEnabled: boolean;
+  registrationsOpen: boolean;
+  maintenanceMode: boolean;
+  announcementEnabled: boolean;
+  announcementText: string;
+}
+
+export const SYSTEM_DEFAULTS: SystemSettings = {
+  defaultRoundSeconds: 80,
+  defaultPointsGoal: 4000,
+  defaultMaxPlayers: 20,
+  guessPoints: [300, 200, 150, 100, 50],
+  drawerPerGuess: 15,
+  drawerAllBonus: 30,
+  choosingSeconds: 12,
+  roundEndSeconds: 6,
+  hostGraceSeconds: 30,
+  chatEnabled: true,
+  dmEnabled: true,
+  reportsEnabled: true,
+  registrationsOpen: true,
+  maintenanceMode: false,
+  announcementEnabled: false,
+  announcementText: '',
+};
+
+export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings; error?: SocialError }> {
+  const result = await socialCall<{ settings?: Partial<SystemSettings> }>('/social/system');
+  if (result.error) return { error: result.error };
+  return { settings: { ...SYSTEM_DEFAULTS, ...(result.data?.settings ?? {}) } };
+}
+
 /** Permanently deletes the guest profile behind the stored guest token. */
 export async function deleteSocialGuest(): Promise<{ error?: SocialError }> {
   const result = await socialCall<{ ok: boolean }>('/social/guest/delete', { method: 'POST', body: {} });

@@ -271,7 +271,7 @@ export class RoomEngine {
     }
     if (id === this.hostId) {
       this.formerHostId = id;
-      this.hostGraceUntil = now + 30_000;
+      this.hostGraceUntil = now + (this.settings.hostGraceSeconds ?? 30) * 1000;
     }
     this.ensureHost(now);
     return this.state();
@@ -431,8 +431,8 @@ export class RoomEngine {
     }
     this.wordChoices = this.pickWordChoices();
     this.phase = 'choosing';
-    this.timeLeft = 12;
-    this.deadline = now + 12_000;
+    this.timeLeft = this.settings.choosingSeconds ?? 12;
+    this.deadline = now + this.timeLeft * 1000;
     // The "X is choosing a word" status is shown on the canvas, not in chat:
     // chat keeps only real events (joins, leaves, kicks, guesses, results).
     // Every client clears its canvas on an explicit reset, never as a side
@@ -501,20 +501,21 @@ export class RoomEngine {
     const answer = normalizeAnswer(this.word);
     const attempt = normalizeAnswer(clean);
     if (attempt === answer) {
-      // Order-based scoring: 1st 300, 2nd 200, 3rd 150, 4th 100, 5th+ 50.
+      // Order-based scoring from the room's table (default 300/200/150/100/50).
       this.guessOrder++;
-      const rewardTable = [300, 200, 150, 100];
-      const points = rewardTable[this.guessOrder - 1] ?? 50;
+      const rewardTable = this.settings.guessPoints?.length ? this.settings.guessPoints : [300, 200, 150, 100, 50];
+      const points = rewardTable[Math.min(this.guessOrder - 1, rewardTable.length - 1)] ?? 50;
       player.guessed = true;
       player.score += points;
       player.roundPoints += points;
       player.correctGuesses += 1;
-      // Drawer earns +15 for each correct guesser.
+      // Drawer earns a bonus for each correct guesser.
+      const perGuess = this.settings.drawerPerGuess ?? 15;
       const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
       if (drawer) {
-        drawer.score += 15;
-        drawer.roundPoints += 15;
-        drawer.drawerPoints += 15;
+        drawer.score += perGuess;
+        drawer.roundPoints += perGuess;
+        drawer.drawerPoints += perGuess;
       }
       const message = this.pushMessage({
         kind: 'correct',
@@ -534,13 +535,14 @@ export class RoomEngine {
       return events;
     }
     if (this.word.length > 2 && levenshtein(attempt, answer) <= 1) {
-      const message = this.pushMessage({ kind: 'close', name: player.name, text: `${player.name} is very close!` });
+      const message = this.pushMessage({ kind: 'close', name: player.name, text: this.loc(`${player.name} is very close!`, `${player.name} est très proche !`, `${player.name} قريب جداً!`) });
       return [{ type: 'chat', message }];
     }
     return this.chat(playerId, clean, now);
   }
 
   chat(playerId: string, text: string, now = Date.now()): EngineEvent[] {
+    if (this.settings.chatEnabled === false) return [];
     const player = this.players.get(playerId);
     const clean = cleanText(text, 160).trim();
     if (!player || !clean) return [];
@@ -555,7 +557,7 @@ export class RoomEngine {
             return [{ type: 'chat', message }];
           }
         } else if (!player.guessed && normalizeAnswer(clean).includes(answer)) {
-          const message = this.pushMessage({ kind: 'system', name: player.name, text: `${player.name} tried to sneak the answer into chat` });
+          const message = this.pushMessage({ kind: 'system', name: player.name, text: this.loc(`${player.name} tried to sneak the answer into chat`, `${player.name} a tenté de glisser la réponse dans le chat`, `${player.name} حاول تمرير الجواب في الدردشة`) });
           return [{ type: 'chat', message }];
         }
       }
@@ -589,9 +591,10 @@ export class RoomEngine {
     // Bonus: +30 if everyone guessed before time ran out.
     let drawerPoints = drawer?.roundPoints ?? 0;
     if (drawer && reason === 'all-guessed' && guesses.length > 0) {
-      drawer.score += 30;
-      drawer.roundPoints += 30;
-      drawer.drawerPoints += 30;
+      const bonus = this.settings.drawerAllBonus ?? 30;
+      drawer.score += bonus;
+      drawer.roundPoints += bonus;
+      drawer.drawerPoints += bonus;
       drawerPoints = drawer.roundPoints;
     }
     // Nobody found the word: keep it secret in the recap and in the chat.
@@ -606,8 +609,8 @@ export class RoomEngine {
     };
     this.lastRound = result;
     this.phase = 'roundEnd';
-    this.deadline = now + 6000;
-    this.timeLeft = 6;
+    this.timeLeft = this.settings.roundEndSeconds ?? 6;
+    this.deadline = now + this.timeLeft * 1000;
     if (reveal) this.system(this.loc(`The word was "${result.word}"`, `Le mot était « ${result.word} »`, `الكلمة كانت "${result.word}"`), 'system');
     else if (this.word) this.system(this.loc('Nobody guessed the word this time', 'Personne n’a trouvé le mot cette fois', 'لم يخمّن أحد الكلمة هذه المرة'), 'system');
     const events: EngineEvent[] = [{ type: 'roundEnd', result }];

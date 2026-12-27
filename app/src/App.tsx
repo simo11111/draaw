@@ -48,11 +48,13 @@ function Screens() {
     tr,
     go,
     lastRoomCode,
+    systemSettings,
   } = useApp();
   const immersive = page === 'room' || page === 'blocked';
   const latestInvite = roomInvites[0];
   const playedInvites = useRef<Set<string>>(new Set());
   const [dismissedRoom, setDismissedRoom] = useState<string | null>(null);
+  const [dismissedAnnouncement, setDismissedAnnouncement] = useState<string | null>(null);
 
   // Background music on every page, including inside a game.
   useEffect(() => {
@@ -157,6 +159,19 @@ function Screens() {
       </div>
       {!immersive && <Footer />}
       {!immersive && <MobileNav />}
+      {systemSettings.maintenanceMode && (
+        <div className="border-b border-gold/40 bg-gold/10 px-4 py-2 text-center text-xs font-semibold text-gold order-first">
+          {tr('MIMO DRAW is under maintenance — rooms may be unavailable.', 'MIMO DRAW est en maintenance — les salons peuvent être indisponibles.', 'MIMO DRAW في الصيانة — قد تكون الغرف غير متاحة.')}
+        </div>
+      )}
+      {systemSettings.announcementEnabled && systemSettings.announcementText && dismissedAnnouncement !== systemSettings.announcementText && (
+        <div className="flex items-center justify-center gap-3 border-b border-accent/30 bg-accent/10 px-4 py-2 text-center text-xs font-medium text-cream order-first">
+          <span className="min-w-0 truncate">{systemSettings.announcementText}</span>
+          <button type="button" onClick={() => setDismissedAnnouncement(systemSettings.announcementText)} aria-label={tr('Dismiss', 'Fermer', 'إغلاق')} className="shrink-0 text-muted transition hover:text-cream">
+            <Icon name="x" size={13} />
+          </button>
+        </div>
+      )}
       <FriendsDrawer />
       <DmPanel />
       {lastRoomCode && page !== 'room' && dismissedRoom !== lastRoomCode && (

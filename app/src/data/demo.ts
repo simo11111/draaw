@@ -114,7 +114,7 @@ export interface AdminUser {
   avatar: string;
   email: string;
   role: 'player' | 'moderator' | 'admin';
-  status: 'active' | 'suspended' | 'banned';
+  status: 'active' | 'suspended' | 'banned' | 'deleted';
   level: number;
   matches: number;
   reports: number;

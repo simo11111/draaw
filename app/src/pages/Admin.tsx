@@ -6,6 +6,7 @@ import { ADMIN_AUDIT, ADMIN_REPORTS, ADMIN_USERS, ACHIEVEMENTS, DEMO_ROOMS, type
 import { WORDS, LANGUAGE_LABELS } from '../game/words';
 import type { Language } from '../game/types';
 import { adminApi, type AdminOverview, type AdminReportRow, type AdminUserRow, type AdminWordRow, type AuditRow } from '../lib/adminApi';
+import { SYSTEM_DEFAULTS, type SystemSettings } from '../lib/social';
 import { config } from '../config';
 
 type AuditEntry = { id: string; actor: string; action: string; at: string; tone: 'neutral' | 'success' | 'warn' | 'danger' };
@@ -52,6 +53,17 @@ function toAuditEntry(row: AuditRow): AuditEntry {
   };
 }
 
+const TAB_LABELS: Record<TabId, [string, string, string]> = {
+  overview: ['Overview', 'Aperçu', 'نظرة عامة'],
+  users: ['Users', 'Utilisateurs', 'المستخدمون'],
+  rooms: ['Rooms', 'Salons', 'الغرف'],
+  reports: ['Reports', 'Signalements', 'البلاغات'],
+  words: ['Word packs', 'Packs de mots', 'حزم الكلمات'],
+  achievements: ['Achievements', 'Succès', 'الإنجازات'],
+  config: ['System settings', 'Réglages système', 'إعدادات النظام'],
+  audit: ['Audit log', 'Journal d’audit', 'سجل التدقيق'],
+};
+
 const TABS: { id: TabId; label: string; icon: 'home' | 'users' | 'door' | 'flag' | 'pencil' | 'medal' | 'settings' | 'list' }[] = [
   { id: 'overview', label: 'Overview', icon: 'home' },
   { id: 'users', label: 'Users', icon: 'users' },
@@ -78,7 +90,7 @@ function AdminStat({ label, value, delta, icon, tone = 'accent' }: { label: stri
 }
 
 export function Admin() {
-  const { profile, tr, toast, friends } = useApp();
+  const { profile, tr, toast, friends, refreshSystemSettings } = useApp();
   const [tab, setTab] = useState<TabId>('overview');
   const [users, setUsers] = useState<AdminUser[]>(ADMIN_USERS);
   const [reports, setReports] = useState<AdminReport[]>(ADMIN_REPORTS);
@@ -90,9 +102,10 @@ export function Admin() {
   const [newWord, setNewWord] = useState('');
   const [customWords, setCustomWords] = useState<Record<string, string[]>>({ en: ['mint tea', 'casbah'], fr: ['croissant'], ar: ['شاي بالنعناع'], ary: ['أتاي بالنعناع'] });
   const [achievementState, setAchievementState] = useState<Record<string, boolean>>(Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, true])));
-  const [configValues, setConfigValues] = useState({ maxPlayers: 20, pointsGoal: 7000, roundSeconds: 80, chatRate: 5, drawRate: 60 });
+  const [configValues, setConfigValues] = useState<SystemSettings>(SYSTEM_DEFAULTS);
+  const [savingConfig, setSavingConfig] = useState(false);
   const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
-  const [action, setAction] = useState<'ban' | 'suspend'>('ban');
+  const [action, setAction] = useState<'ban' | 'suspend' | 'delete' | 'purge'>('ban');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveWords, setLiveWords] = useState<AdminWordRow[] | null>(null);
@@ -122,6 +135,59 @@ export function Admin() {
       cancelled = true;
     };
   }, []);
+
+  // System settings load for the config tab from the live admin API.
+  useEffect(() => {
+    if (tab !== 'config' || !overview) return;
+    let cancelled = false;
+    void adminApi
+      .settings()
+      .then((result) => {
+        if (!cancelled && result?.settings) setConfigValues({ ...SYSTEM_DEFAULTS, ...result.settings });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) toast(error instanceof Error ? error.message : 'Could not load settings.', 'error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, overview, toast]);
+
+  const saveConfig = async () => {
+    if (!overview) {
+      toast(tr('Live admin API unavailable — changes were not saved.', 'API admin indisponible — modifications non enregistrées.', 'واجهة الأدمن غير متاحة — لم تُحفظ التغييرات.'), 'error');
+      return;
+    }
+    setSavingConfig(true);
+    try {
+      const result = await adminApi.updateSettings(configValues);
+      if (result?.settings) setConfigValues(result.settings);
+      log({ actor: profile.username, action: 'Updated system settings', tone: 'neutral' });
+      toast(tr('Configuration saved', 'Configuration enregistrée', 'تم حفظ الإعدادات'), 'success');
+      void refreshSystemSettings();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not save settings.', 'error');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const purgeUser = async (user: AdminUser) => {
+    if (!overview) {
+      toast(tr('Live admin API unavailable — changes were not saved.', 'API admin indisponible — modifications non enregistrées.', 'واجهة الأدمن غير متاحة — لم تُحفظ التغييرات.'), 'error');
+      setConfirmUser(null);
+      return;
+    }
+    try {
+      await adminApi.purgeUser(user.id);
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
+      log({ actor: profile.username, action: `Purged user ${user.username}`, tone: 'danger' });
+      toast(tr(`${user.displayName} permanently deleted`, `${user.displayName} définitivement supprimé`, `تم حذف ${user.displayName} نهائياً`), 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not purge the account.', 'error');
+    }
+    setConfirmUser(null);
+  };
 
   // The word inventory comes from the Worker when the live admin API is available.
   useEffect(() => {
@@ -292,7 +358,7 @@ export function Admin() {
       </div>
 
       <Card className="mb-5 overflow-hidden p-1.5">
-        <Tabs tabs={TABS} value={tab} onChange={(id) => setTab(id as TabId)} />
+        <Tabs tabs={TABS.map((item) => ({ ...item, label: tr(...TAB_LABELS[item.id]) }))} value={tab} onChange={(id) => setTab(id as TabId)} />
       </Card>
 
       {tab === 'overview' && (
@@ -377,7 +443,7 @@ export function Admin() {
               <input value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder="Search users…" className="h-9 w-56 rounded-xl border border-line bg-ink-2 ps-8 pe-3 text-xs focus:border-accent/60 focus:outline-none" />
             </div>
             <div className="flex items-center gap-1.5">
-              {(['all', 'active', 'suspended', 'banned'] as const).map((filter) => (
+              {(['all', 'active', 'suspended', 'banned', 'deleted'] as const).map((filter) => (
                 <button key={filter} onClick={() => setUserFilter(filter)} className={`rounded-pill border px-2.5 py-1 text-[10px] capitalize transition ${userFilter === filter ? 'border-accent/60 bg-accent/15 text-cream' : 'border-line text-muted'}`}>{filter}</button>
               ))}
             </div>
@@ -409,13 +475,22 @@ export function Admin() {
                     <td className="px-3 py-2.5">{user.reports > 0 ? <span className="font-semibold text-danger">{user.reports}{user.openReports ? <span className="font-normal"> ({user.openReports} open)</span> : null}</span> : <span className="text-muted">0</span>}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1">
-                        {user.status === 'active' ? (
+                        {user.status === 'deleted' ? (
+                          <>
+                            <Button size="sm" variant="secondary" icon="check" onClick={() => moderate(user, 'active')}>Restore</Button>
+                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('purge'); }}>Purge</Button>
+                          </>
+                        ) : user.status === 'active' ? (
                           <>
                             <Button size="sm" variant="ghost" icon="alert" onClick={() => { setConfirmUser(user); setAction('suspend'); }}>Suspend</Button>
                             <Button size="sm" variant="ghost" className="text-danger" icon="ban" onClick={() => { setConfirmUser(user); setAction('ban'); }}>Ban</Button>
+                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('delete'); }}>Delete</Button>
                           </>
                         ) : (
-                          <Button size="sm" variant="secondary" icon="check" onClick={() => moderate(user, 'active')}>Reactivate</Button>
+                          <>
+                            <Button size="sm" variant="secondary" icon="check" onClick={() => moderate(user, 'active')}>Reactivate</Button>
+                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('delete'); }}>Delete</Button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -558,35 +633,83 @@ export function Admin() {
 
       {tab === 'config' && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="p-5">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Game defaults</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Input label="Default max players" type="number" min={2} max={50} value={configValues.maxPlayers} onChange={(e) => setConfigValues({ ...configValues, maxPlayers: Number(e.target.value) })} />
-              <Input label="Default points target" type="number" min={0} max={7000} value={configValues.pointsGoal} onChange={(e) => setConfigValues({ ...configValues, pointsGoal: Number(e.target.value) })} />
-              <Input label="Turn seconds" type="number" min={30} max={180} value={configValues.roundSeconds} onChange={(e) => setConfigValues({ ...configValues, roundSeconds: Number(e.target.value) })} />
-              <Input label="Chat messages / 10s" type="number" min={1} max={30} value={configValues.chatRate} onChange={(e) => setConfigValues({ ...configValues, chatRate: Number(e.target.value) })} />
-              <Input label="Drawing events / s" type="number" min={10} max={120} value={configValues.drawRate} onChange={(e) => setConfigValues({ ...configValues, drawRate: Number(e.target.value) })} />
-            </div>
-            <Button className="mt-4" size="sm" icon="check" onClick={() => { log({ actor: profile.username, action: `Updated game configuration (max ${configValues.maxPlayers} players, ${configValues.roundSeconds}s turns, ${configValues.pointsGoal} pts target)`, tone: 'neutral' }); toast('Configuration saved', 'success'); }}>Save configuration</Button>
-          </Card>
-          <Card className="p-5">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Server health</h2>
-            <div className="mt-3 space-y-3 text-xs">
-              {[
-                { label: 'Cloudflare Worker API', value: 'operational', ok: true },
-                { label: 'Durable Object rooms', value: 'operational', ok: true },
-                { label: 'Supabase database', value: 'awaiting your credentials', ok: false },
-                { label: 'Realtime WebSocket', value: 'awaiting your credentials', ok: false },
-                { label: 'Storage (avatars)', value: 'awaiting your credentials', ok: false },
-              ].map((row) => (
-                <div key={row.label} className="flex items-center justify-between rounded-lg border border-line/50 bg-ink-2/40 px-3 py-2">
-                  <span className="text-cream/85">{row.label}</span>
-                  <span className={`inline-flex items-center gap-1 text-[10px] ${row.ok ? 'text-success' : 'text-gold'}`}><span className={`h-1.5 w-1.5 rounded-full ${row.ok ? 'bg-success' : 'bg-gold'}`} />{row.value}</span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-[10px] leading-relaxed text-muted">The app never claims a service is connected when its credentials are missing. Fill in the environment values to turn these green.</p>
-          </Card>
+          <div className="space-y-4">
+            <Card className="p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Game defaults</h2>
+              <p className="mt-1 text-[11px] text-muted">Applied to newly created rooms. Existing rooms keep their settings.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <Input label="Default max players" type="number" min={2} max={50} value={configValues.defaultMaxPlayers} onChange={(e) => setConfigValues({ ...configValues, defaultMaxPlayers: Number(e.target.value) })} />
+                <Input label="Default points target" type="number" min={0} max={7000} value={configValues.defaultPointsGoal} onChange={(e) => setConfigValues({ ...configValues, defaultPointsGoal: Number(e.target.value) })} />
+                <Input label="Turn seconds" type="number" min={30} max={180} value={configValues.defaultRoundSeconds} onChange={(e) => setConfigValues({ ...configValues, defaultRoundSeconds: Number(e.target.value) })} />
+              </div>
+            </Card>
+            <Card className="p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Scoring</h2>
+              <p className="mt-1 text-[11px] text-muted">Points for the 1st to 5th correct guesser (later guessers get the 5th value).</p>
+              <div className="mt-3 grid grid-cols-5 gap-2">
+                {configValues.guessPoints.map((points, i) => (
+                  <Input key={i} label={`${i + 1}${i === 0 ? 'st' : i === 1 ? 'nd' : i === 2 ? 'rd' : 'th'}`} type="number" min={0} max={5000} value={points} onChange={(e) => { const next = [...configValues.guessPoints]; next[i] = Number(e.target.value); setConfigValues({ ...configValues, guessPoints: next }); }} />
+                ))}
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Input label="Drawer points per guesser" type="number" min={0} max={500} value={configValues.drawerPerGuess} onChange={(e) => setConfigValues({ ...configValues, drawerPerGuess: Number(e.target.value) })} />
+                <Input label="All-guessed bonus" type="number" min={0} max={1000} value={configValues.drawerAllBonus} onChange={(e) => setConfigValues({ ...configValues, drawerAllBonus: Number(e.target.value) })} />
+              </div>
+            </Card>
+            <Card className="p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Timers</h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <Input label="Choosing seconds" type="number" min={3} max={60} value={configValues.choosingSeconds} onChange={(e) => setConfigValues({ ...configValues, choosingSeconds: Number(e.target.value) })} />
+                <Input label="Round-end seconds" type="number" min={1} max={30} value={configValues.roundEndSeconds} onChange={(e) => setConfigValues({ ...configValues, roundEndSeconds: Number(e.target.value) })} />
+                <Input label="Host grace seconds" type="number" min={0} max={300} value={configValues.hostGraceSeconds} onChange={(e) => setConfigValues({ ...configValues, hostGraceSeconds: Number(e.target.value) })} />
+              </div>
+              <Button className="mt-4" size="sm" icon="check" disabled={savingConfig} onClick={() => void saveConfig()}>{savingConfig ? 'Saving…' : 'Save configuration'}</Button>
+            </Card>
+          </div>
+          <div className="space-y-4">
+            <Card className="p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Features & access</h2>
+              <div className="mt-3 space-y-2">
+                {([
+                  ['maintenanceMode', 'Maintenance mode', 'Blocks room joins for non-admins'],
+                  ['registrationsOpen', 'New registrations open', 'Guest + email sign-up'],
+                  ['chatEnabled', 'Room chat enabled', 'Free chat in rooms (guessing still works)'],
+                  ['dmEnabled', 'Private messages enabled', 'Friend DMs'],
+                  ['reportsEnabled', 'Reports enabled', 'Players can file reports'],
+                ] as const).map(([key, label, desc]) => (
+                  <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-ink-2/40 px-3 py-2.5">
+                    <span><span className="block text-xs font-semibold text-cream">{label}</span><span className="block text-[10px] text-muted">{desc}</span></span>
+                    <input type="checkbox" checked={configValues[key]} onChange={(e) => setConfigValues({ ...configValues, [key]: e.target.checked })} className="h-4 w-4 shrink-0 accent-[#E54858]" />
+                  </label>
+                ))}
+              </div>
+            </Card>
+            <Card className="p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Announcement banner</h2>
+              <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-ink-2/40 px-3 py-2.5">
+                <span className="text-xs font-semibold text-cream">Show announcement</span>
+                <input type="checkbox" checked={configValues.announcementEnabled} onChange={(e) => setConfigValues({ ...configValues, announcementEnabled: e.target.checked })} className="h-4 w-4 shrink-0 accent-[#E54858]" />
+              </label>
+              <Input label="Announcement text" value={configValues.announcementText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, announcementText: e.target.value })} placeholder="e.g. Weekend tournament at 8pm!" />
+            </Card>
+            <Card className="p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Server health</h2>
+              <div className="mt-3 space-y-3 text-xs">
+                {[
+                  { label: 'Cloudflare Worker API', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
+                  { label: 'Durable Object rooms', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
+                  { label: 'Supabase database', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
+                  { label: 'Admin API', value: overview ? 'operational' : 'unavailable', ok: Boolean(overview) },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-center justify-between rounded-lg border border-line/50 bg-ink-2/40 px-3 py-2">
+                    <span className="text-cream/85">{row.label}</span>
+                    <span className={`inline-flex items-center gap-1 text-[10px] ${row.ok ? 'text-success' : 'text-gold'}`}><span className={`h-1.5 w-1.5 rounded-full ${row.ok ? 'bg-success' : 'bg-gold'}`} />{row.value}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-[10px] leading-relaxed text-muted">Health reflects the live Admin API (overview). Settings save to the database and apply to new rooms immediately.</p>
+            </Card>
+          </div>
         </div>
       )}
 
@@ -613,10 +736,14 @@ export function Admin() {
       <Modal
         open={Boolean(confirmUser)}
         onClose={() => setConfirmUser(null)}
-        title={action === 'ban' ? 'Ban this user?' : 'Suspend this user?'}
-        footer={<><Button variant="ghost" onClick={() => setConfirmUser(null)}>Cancel</Button><Button variant="danger" icon={action === 'ban' ? 'ban' : 'alert'} onClick={() => confirmUser && moderate(confirmUser, action === 'ban' ? 'banned' : 'suspended')}>{action === 'ban' ? 'Ban user' : 'Suspend 3 days'}</Button></>}
+        title={action === 'ban' ? 'Ban this user?' : action === 'suspend' ? 'Suspend this user?' : action === 'delete' ? 'Delete this account?' : 'Purge this account permanently?'}
+        footer={<><Button variant="ghost" onClick={() => setConfirmUser(null)}>Cancel</Button><Button variant="danger" icon={action === 'ban' ? 'ban' : action === 'suspend' ? 'alert' : 'trash'} onClick={() => { if (!confirmUser) return; if (action === 'purge') void purgeUser(confirmUser); else moderate(confirmUser, action === 'ban' ? 'banned' : action === 'delete' ? 'deleted' : 'suspended'); }}>{action === 'ban' ? 'Ban user' : action === 'suspend' ? 'Suspend 3 days' : action === 'delete' ? 'Delete account' : 'Purge permanently'}</Button></>}
       >
-        <p className="text-sm text-muted">{confirmUser?.displayName} (@{confirmUser?.username}) {tr(action === 'ban' ? 'will be permanently banned' : 'will be suspended', action === 'ban' ? 'sera banni définitivement' : 'sera suspendu', action === 'ban' ? 'سيتم حظره نهائياً' : 'سيتم إيقافه')} — {overview ? tr('This applies immediately and is written to the audit log.', 'Appliqué immédiatement et inscrit au journal d’audit.', 'يُطبق فوراً ويُسجل في سجل التدقيق.') : tr('demo session only (live API unavailable).', 'session démo uniquement (API indisponible).', 'جلسة تجريبية فقط (الواجهة غير متاحة).')}</p>
+        <p className="text-sm text-muted">{confirmUser?.displayName} (@{confirmUser?.username}) {tr(
+          action === 'ban' ? 'will be permanently banned' : action === 'suspend' ? 'will be suspended' : action === 'delete' ? 'will be deleted (hidden and locked out — restorable)' : 'will be permanently purged — this cannot be undone',
+          action === 'ban' ? 'sera banni définitivement' : action === 'suspend' ? 'sera suspendu' : action === 'delete' ? 'sera supprimé (masqué et verrouillé — restaurable)' : 'sera purgé définitivement — irréversible',
+          action === 'ban' ? 'سيتم حظره نهائياً' : action === 'suspend' ? 'سيتم إيقافه' : action === 'delete' ? 'سيتم حذفه (مخفي ومقفل — قابل للاستعادة)' : 'سيتم حذفه نهائياً — لا يمكن التراجع',
+        )} — {overview ? tr('This applies immediately and is written to the audit log.', 'Appliqué immédiatement et inscrit au journal d’audit.', 'يُطبق فوراً ويُسجل في سجل التدقيق.') : tr('demo session only (live API unavailable).', 'session démo uniquement (API indisponible).', 'جلسة تجريبية فقط (الواجهة غير متاحة).')}</p>
       </Modal>
     </PageShell>
   );

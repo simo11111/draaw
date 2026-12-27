@@ -9,13 +9,13 @@ import { isRealtimeConfigured } from '../config';
 import type { Language, WordCategory } from '../game/types';
 
 export function CreateRoom() {
-  const { profile, t, tr, go, setPendingRoom, rememberRoom, toast } = useApp();
+  const { profile, t, tr, go, setPendingRoom, rememberRoom, toast, systemSettings, lang } = useApp();
   const [name, setName] = useState(`${profile.displayName.split(' ')[0]}'s canvas`);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
-  const [maxPlayers, setMaxPlayers] = useState(20);
-  const [roundSeconds, setRoundSeconds] = useState(80);
-  const [pointsGoal, setPointsGoal] = useState(300);
-  const [language, setLanguage] = useState<Language>('en');
+  const [maxPlayers, setMaxPlayers] = useState(systemSettings.defaultMaxPlayers);
+  const [roundSeconds, setRoundSeconds] = useState(systemSettings.defaultRoundSeconds);
+  const [pointsGoal, setPointsGoal] = useState(systemSettings.defaultPointsGoal);
+  const [language, setLanguage] = useState<Language>(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en');
   const [categories, setCategories] = useState<WordCategory[]>(['animals', 'food']);
   const [customWords, setCustomWords] = useState('');
   const [password, setPassword] = useState('');

@@ -59,6 +59,19 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   // An empty string clears the room lock; the engine turns '' into "no password".
   if (typeof raw.password === 'string') out.password = cleanText(raw.password, 40).trim();
   if (Array.isArray(raw.customWords)) out.customWords = raw.customWords.filter((w): w is string => typeof w === 'string').slice(0, 100);
+  if (Array.isArray(raw.guessPoints)) {
+    const points = raw.guessPoints
+      .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+      .map((n) => Math.min(5000, Math.max(0, Math.floor(n))))
+      .slice(0, 8);
+    if (points.length) out.guessPoints = points;
+  }
+  if (typeof raw.drawerPerGuess === 'number') out.drawerPerGuess = Math.min(500, Math.max(0, Math.floor(raw.drawerPerGuess)));
+  if (typeof raw.drawerAllBonus === 'number') out.drawerAllBonus = Math.min(1000, Math.max(0, Math.floor(raw.drawerAllBonus)));
+  if (typeof raw.choosingSeconds === 'number') out.choosingSeconds = Math.min(60, Math.max(3, Math.floor(raw.choosingSeconds)));
+  if (typeof raw.roundEndSeconds === 'number') out.roundEndSeconds = Math.min(30, Math.max(1, Math.floor(raw.roundEndSeconds)));
+  if (typeof raw.hostGraceSeconds === 'number') out.hostGraceSeconds = Math.min(300, Math.max(0, Math.floor(raw.hostGraceSeconds)));
+  if (typeof raw.chatEnabled === 'boolean') out.chatEnabled = raw.chatEnabled;
   return out;
 }
 

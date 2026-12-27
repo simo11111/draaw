@@ -55,7 +55,7 @@ function toDemoRoom(room: LiveRoom): DemoRoom {
 }
 
 export function Lobby() {
-  const { profile, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, lang } = useApp();
+  const { profile, t, tr, go, setPendingRoom, rememberRoom, recentRoomCodes, toast, lang, systemSettings } = useApp();
   const createMode = window.location.hash.includes('create=1') || window.location.hash.includes('?create');
   const [langFilter, setLangFilter] = useState('all');
   const [themeFilter, setThemeFilter] = useState('all');
@@ -195,12 +195,12 @@ export function Lobby() {
     const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
     setPendingRoom({
       name: tr('Quick play', 'Partie rapide', 'لعب سريع'),
-      roundSeconds: 80,
+      roundSeconds: systemSettings.defaultRoundSeconds,
       language: chosen,
       categories: [],
       isPublic: true,
-      maxPlayers: 20,
-      pointsGoal: 4000,
+      maxPlayers: systemSettings.defaultMaxPlayers,
+      pointsGoal: systemSettings.defaultPointsGoal,
       code,
       intent: 'create',
     });

@@ -1,0 +1,141 @@
+/**
+ * System-wide settings stored in public.system_settings (key/value JSON).
+ * Defaults live here; the database overrides them. Admins edit them through
+ * POST /admin/settings (validated by sanitizeSystemSettings).
+ */
+
+export interface SystemSettings {
+  defaultRoundSeconds: number;
+  defaultPointsGoal: number;
+  defaultMaxPlayers: number;
+  guessPoints: number[];
+  drawerPerGuess: number;
+  drawerAllBonus: number;
+  choosingSeconds: number;
+  roundEndSeconds: number;
+  hostGraceSeconds: number;
+  chatEnabled: boolean;
+  dmEnabled: boolean;
+  reportsEnabled: boolean;
+  registrationsOpen: boolean;
+  maintenanceMode: boolean;
+  announcementEnabled: boolean;
+  announcementText: string;
+}
+
+export const SYSTEM_DEFAULTS: SystemSettings = {
+  defaultRoundSeconds: 80,
+  defaultPointsGoal: 4000,
+  defaultMaxPlayers: 20,
+  guessPoints: [300, 200, 150, 100, 50],
+  drawerPerGuess: 15,
+  drawerAllBonus: 30,
+  choosingSeconds: 12,
+  roundEndSeconds: 6,
+  hostGraceSeconds: 30,
+  chatEnabled: true,
+  dmEnabled: true,
+  reportsEnabled: true,
+  registrationsOpen: true,
+  maintenanceMode: false,
+  announcementEnabled: false,
+  announcementText: '',
+};
+
+/** camelCase setting -> snake_case storage key */
+export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
+  defaultRoundSeconds: 'default_round_seconds',
+  defaultPointsGoal: 'default_points_goal',
+  defaultMaxPlayers: 'default_max_players',
+  guessPoints: 'guess_points',
+  drawerPerGuess: 'drawer_per_guess',
+  drawerAllBonus: 'drawer_all_bonus',
+  choosingSeconds: 'choosing_seconds',
+  roundEndSeconds: 'round_end_seconds',
+  hostGraceSeconds: 'host_grace_seconds',
+  chatEnabled: 'chat_enabled',
+  dmEnabled: 'dm_enabled',
+  reportsEnabled: 'reports_enabled',
+  registrationsOpen: 'registrations_open',
+  maintenanceMode: 'maintenance_mode',
+  announcementEnabled: 'announcement_enabled',
+  announcementText: 'announcement_text',
+};
+
+const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
+  defaultRoundSeconds: [30, 180],
+  defaultPointsGoal: [0, 7000],
+  defaultMaxPlayers: [2, 50],
+  drawerPerGuess: [0, 500],
+  drawerAllBonus: [0, 1000],
+  choosingSeconds: [3, 60],
+  roundEndSeconds: [1, 30],
+  hostGraceSeconds: [0, 300],
+};
+
+const BOOL_KEYS: (keyof SystemSettings)[] = [
+  'chatEnabled',
+  'dmEnabled',
+  'reportsEnabled',
+  'registrationsOpen',
+  'maintenanceMode',
+  'announcementEnabled',
+];
+
+/** Validate an admin-supplied partial settings object (camelCase keys). */
+export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> {
+  if (!input || typeof input !== 'object') return {};
+  const raw = input as Record<string, unknown>;
+  const out: Partial<SystemSettings> = {};
+  for (const key of Object.keys(SYSTEM_KEY_MAP) as (keyof SystemSettings)[]) {
+    const value = raw[key];
+    if (value === undefined) continue;
+    if (key === 'guessPoints') {
+      if (!Array.isArray(value)) continue;
+      const points = value
+        .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+        .map((n) => Math.max(0, Math.min(5000, Math.floor(n))))
+        .slice(0, 8);
+      if (points.length) out.guessPoints = points;
+    } else if (key === 'announcementText') {
+      if (typeof value === 'string') out.announcementText = value.slice(0, 300);
+    } else if (BOOL_KEYS.includes(key)) {
+      if (typeof value === 'boolean') (out as Record<string, unknown>)[key] = value;
+    } else {
+      const range = RANGES[key];
+      if (typeof value === 'number' && Number.isFinite(value) && range) {
+        out[key] = Math.max(range[0], Math.min(range[1], Math.floor(value))) as never;
+      }
+    }
+  }
+  return out;
+}
+
+export interface SystemEnv {
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+}
+
+/** Reads every row and merges over the defaults. Never throws. */
+export async function fetchSystemSettings(env: SystemEnv): Promise<SystemSettings> {
+  const url = env.SUPABASE_URL?.replace(/\/+$/, '');
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return { ...SYSTEM_DEFAULTS };
+  try {
+    const response = await fetch(`${url}/rest/v1/system_settings?select=key,value`, {
+      headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' },
+    });
+    if (!response.ok) return { ...SYSTEM_DEFAULTS };
+    const rows = (await response.json()) as { key: string; value: unknown }[];
+    const reverse: Record<string, keyof SystemSettings> = {};
+    for (const [camel, snake] of Object.entries(SYSTEM_KEY_MAP)) reverse[snake] = camel as keyof SystemSettings;
+    const partial: Record<string, unknown> = {};
+    for (const row of rows ?? []) {
+      const camel = reverse[row.key];
+      if (camel) partial[camel] = row.value;
+    }
+    return { ...SYSTEM_DEFAULTS, ...sanitizeSystemSettings(partial) };
+  } catch {
+    return { ...SYSTEM_DEFAULTS };
+  }
+}

@@ -20,7 +20,7 @@ function friendlyAuthError(message: string): string {
  * A visitor can still choose a guest seat; nothing pretends to be cloud data.
  */
 export function Auth() {
-  const { authReady, continueAsGuest, lang, updateSettings, tr, sessionNotice, clearSessionNotice, onboarded, setAuthScreen } = useApp();
+  const { authReady, continueAsGuest, lang, updateSettings, tr, sessionNotice, clearSessionNotice, onboarded, setAuthScreen, systemSettings } = useApp();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -60,6 +60,10 @@ export function Auth() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    if (mode === 'signup' && !systemSettings.registrationsOpen) {
+      setError(tr('New accounts are temporarily closed by the administrator. You can still play as a guest.', 'Les inscriptions sont temporairement fermées par l’administrateur. Vous pouvez jouer en invité.', 'التسجيلات مغلقة مؤقتاً من المشرف. يمكنك اللعب كضيف.'));
+      return;
+    }
     if (mode === 'signup' && !/^[a-z0-9_]{3,16}$/.test(username)) {
       setError(
         tr(
@@ -221,7 +225,12 @@ export function Auth() {
                 </p>
               )}
 
-              <Button type="submit" size="lg" className="w-full" icon={mode === 'signin' ? 'logout' : mode === 'signup' ? 'plus' : 'mail'} disabled={busy}>
+              {mode === 'signup' && !systemSettings.registrationsOpen && (
+                <p className="flex items-start gap-1.5 rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-[11px] text-gold">
+                  <Icon name="alert" size={12} className="mt-0.5 shrink-0" /> {tr('New accounts are temporarily closed by the administrator. You can still play as a guest.', 'Les inscriptions sont temporairement fermées par l’administrateur. Vous pouvez jouer en invité.', 'التسجيلات مغلقة مؤقتاً من المشرف. يمكنك اللعب كضيف.')}
+                </p>
+              )}
+              <Button type="submit" size="lg" className="w-full" icon={mode === 'signin' ? 'logout' : mode === 'signup' ? 'plus' : 'mail'} disabled={busy || (mode === 'signup' && !systemSettings.registrationsOpen)}>
                 {busy
                   ? tr('Please wait…', 'Un instant…', 'لحظة…')
                   : mode === 'signin'

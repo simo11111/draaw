@@ -33,6 +33,14 @@ export interface RoomSettings {
   categories: WordCategory[];
   password?: string;
   customWords?: string[];
+  /** Admin system overrides snapshot at room creation (all optional). */
+  guessPoints?: number[];
+  drawerPerGuess?: number;
+  drawerAllBonus?: number;
+  choosingSeconds?: number;
+  roundEndSeconds?: number;
+  hostGraceSeconds?: number;
+  chatEnabled?: boolean;
 }
 
 export interface AvatarConfig {

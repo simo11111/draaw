@@ -24,6 +24,7 @@
  *   POST /social/presence              - heartbeat { status, roomCode }
  */
 import { verifySupabaseJwt, type AuthEnv } from './auth';
+import { fetchSystemSettings } from './systemSettings';
 
 export interface SocialEnv extends AuthEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -190,7 +191,7 @@ async function resolveIdentity(request: Request, env: SocialEnv): Promise<Identi
   const statusRows = await sb(env, `profiles?id=eq.${identity.profileId}&select=status&limit=1`);
   if (!statusRows.ok) throw dbError(statusRows, 'profiles');
   const status = ((statusRows.data ?? []) as { status: string }[])[0]?.status;
-  if (status === 'banned') throw new HttpError(403, 'account_banned', 'This account has been banned by a moderator.');
+  if (status === 'banned' || status === 'deleted') throw new HttpError(403, 'account_banned', 'This account has been banned by a moderator.');
   if (status === 'suspended') throw new HttpError(403, 'account_suspended', 'This account is suspended by a moderator.');
   return identity;
 }
@@ -350,6 +351,9 @@ async function handleRegisterGuest(request: Request, env: SocialEnv): Promise<Re
       username: existingProfiles[0]?.username ?? null,
       created: false,
     });
+  }
+  if (!(await fetchSystemSettings(env)).registrationsOpen) {
+    throw new HttpError(403, 'registrations_closed', 'New guest accounts are temporarily closed by the administrator.');
   }
   const requested = readString(body.username, 40).toLowerCase();
   if (!USERNAME_RE.test(requested)) {
@@ -539,6 +543,9 @@ const reportHits = new Map<string, number>();
 /** Files a moderation report for signed-in players and guests alike. */
 async function handleReport(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
+  if (!(await fetchSystemSettings(env)).reportsEnabled) {
+    throw new HttpError(403, 'reports_disabled', 'Reports are turned off by the administrator.');
+  }
   const now = Date.now();
   if (now - (reportHits.get(identity.profileId) ?? 0) < 10_000) {
     throw new HttpError(429, 'rate_limited', 'Please wait a few seconds between reports.');
@@ -567,6 +574,9 @@ async function handleReport(request: Request, env: SocialEnv): Promise<Response>
 
 async function handleDmSend(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
+  if (!(await fetchSystemSettings(env)).dmEnabled) {
+    throw new HttpError(403, 'dms_disabled', 'Private messages are turned off by the administrator.');
+  }
   const body = await readBody(request);
   const receiverId = readString(body.toUserId ?? body.receiverId, 64);
   const text = readString(body.body ?? body.text, 500);
@@ -1069,6 +1079,7 @@ export async function handleSocial(request: Request, env: SocialEnv, url: URL): 
     const method = request.method.toUpperCase();
     const isGet = method === 'GET';
     if (path === '/social/available' && isGet) return await handleAvailable(env, url);
+    if (path === '/social/system' && isGet) return json({ settings: await fetchSystemSettings(env) });
     if (path === '/social/register' && method === 'POST') return await handleRegisterGuest(request, env);
     if (path === '/social/profile' && method === 'POST') return await handleProfile(request, env);
     if (path === '/social/guest/delete' && method === 'POST') return await handleGuestDelete(request, env);

@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { supabase } from './supabase';
+import type { SystemSettings } from './social';
 
 /**
  * Client for the Worker admin API. Every call carries the current Supabase
@@ -24,7 +25,7 @@ export interface AdminUserRow {
   avatar_frame: string | null;
   country: string | null;
   role: 'player' | 'moderator' | 'admin';
-  status: 'active' | 'suspended' | 'banned';
+  status: 'active' | 'suspended' | 'banned' | 'deleted';
   level: number;
   xp: number;
   points: number;
@@ -111,4 +112,8 @@ export const adminApi = {
   updateWord: (id: string, patch: { active?: boolean; difficulty?: string; category_id?: string }) =>
     call<{ ok: boolean }>(`/words/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch }),
   matches: () => call<{ matches: unknown[] }>('/matches'),
+  settings: () => call<{ settings: SystemSettings }>('/settings'),
+  updateSettings: (settings: Partial<SystemSettings>) =>
+    call<{ settings: SystemSettings }>('/settings', { method: 'POST', body: { settings } }),
+  purgeUser: (id: string) => call<{ ok: boolean }>(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

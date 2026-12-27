@@ -1,6 +1,7 @@
 import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
 import type { ClientMessage, EngineEvent, PlayerState, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
 import { verifySupabaseJwt, type AuthEnv } from './auth';
+import { fetchSystemSettings } from './systemSettings';
 import { cleanText } from '../src/lib/text';
 
 export interface Env extends AuthEnv {
@@ -52,6 +53,19 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   // An empty string clears the room lock; the engine turns '' into "no password".
   if (typeof raw.password === 'string') out.password = cleanText(raw.password, 40).trim();
   if (Array.isArray(raw.customWords)) out.customWords = raw.customWords.filter((w): w is string => typeof w === 'string').map((w) => cleanText(w, 30).trim()).filter(Boolean).slice(0, 100);
+  if (Array.isArray(raw.guessPoints)) {
+    const points = raw.guessPoints
+      .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+      .map((n) => clamp(Math.floor(n), 0, 5000))
+      .slice(0, 8);
+    if (points.length) out.guessPoints = points;
+  }
+  if (typeof raw.drawerPerGuess === 'number') out.drawerPerGuess = clamp(Math.floor(raw.drawerPerGuess), 0, 500);
+  if (typeof raw.drawerAllBonus === 'number') out.drawerAllBonus = clamp(Math.floor(raw.drawerAllBonus), 0, 1000);
+  if (typeof raw.choosingSeconds === 'number') out.choosingSeconds = clamp(Math.floor(raw.choosingSeconds), 3, 60);
+  if (typeof raw.roundEndSeconds === 'number') out.roundEndSeconds = clamp(Math.floor(raw.roundEndSeconds), 1, 30);
+  if (typeof raw.hostGraceSeconds === 'number') out.hostGraceSeconds = clamp(Math.floor(raw.hostGraceSeconds), 0, 300);
+  if (typeof raw.chatEnabled === 'boolean') out.chatEnabled = raw.chatEnabled;
   return out;
 }
 
@@ -602,14 +616,15 @@ export class RoomDO {
       this.send(ws, { t: 'error', code: 'bad_identity', message: 'Choose a name and try again.' });
       return;
     }
-    // Moderation enforcement: banned/suspended accounts cannot join rooms.
+    // Moderation enforcement: banned/suspended/deleted accounts cannot join rooms.
+    let requesterIsAdmin = false;
     const statusId =
       authId ??
       (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId) ? playerId : null);
     if (statusId && this.env.SUPABASE_URL && this.env.SUPABASE_SERVICE_ROLE_KEY) {
       try {
         const res = await fetch(
-          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status&limit=1`,
+          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status,role&limit=1`,
           {
             headers: {
               apikey: this.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -619,13 +634,14 @@ export class RoomDO {
           },
         );
         if (res.ok) {
-          const rows = (await res.json()) as { status: string }[];
+          const rows = (await res.json()) as { status: string; role?: string }[];
           const status = rows?.[0]?.status;
-          if (status === 'banned' || status === 'suspended') {
+          requesterIsAdmin = rows?.[0]?.role === 'admin';
+          if (status === 'banned' || status === 'suspended' || status === 'deleted') {
             this.send(ws, {
               t: 'error',
               code: 'account_blocked',
-              message: status === 'banned' ? 'This account has been banned by a moderator.' : 'This account is suspended by a moderator.',
+              message: status === 'suspended' ? 'This account is suspended by a moderator.' : 'This account has been banned by a moderator.',
             });
             try {
               ws.close(4003, 'account_blocked');
@@ -638,6 +654,16 @@ export class RoomDO {
       } catch {
         /* status lookup is best-effort; social routes still enforce */
       }
+    }
+    const sys = await fetchSystemSettings(this.env);
+    if (sys.maintenanceMode && !requesterIsAdmin) {
+      this.send(ws, { t: 'error', code: 'maintenance', message: 'MIMO DRAW is under maintenance. Please come back soon.' });
+      try {
+        ws.close(4003, 'maintenance');
+      } catch {
+        /* already closed */
+      }
+      return;
     }
 
     await this.loadEngine();
@@ -656,13 +682,20 @@ export class RoomDO {
       engine = new RoomEngine(this.code, {
         name: settings.name ?? `Room ${this.code}`,
         isPublic: settings.isPublic ?? true,
-        maxPlayers: settings.maxPlayers ?? 20,
-        roundSeconds: settings.roundSeconds ?? 80,
-        pointsGoal: settings.pointsGoal ?? 300,
+        maxPlayers: settings.maxPlayers ?? sys.defaultMaxPlayers,
+        roundSeconds: settings.roundSeconds ?? sys.defaultRoundSeconds,
+        pointsGoal: settings.pointsGoal ?? sys.defaultPointsGoal,
         language: settings.language ?? 'en',
         categories: settings.categories ?? [],
         password: settings.password,
         customWords: settings.customWords,
+        guessPoints: settings.guessPoints ?? sys.guessPoints,
+        drawerPerGuess: settings.drawerPerGuess ?? sys.drawerPerGuess,
+        drawerAllBonus: settings.drawerAllBonus ?? sys.drawerAllBonus,
+        choosingSeconds: sys.choosingSeconds,
+        roundEndSeconds: sys.roundEndSeconds,
+        hostGraceSeconds: sys.hostGraceSeconds,
+        chatEnabled: sys.chatEnabled === false ? false : settings.chatEnabled,
       });
       this.engine = engine;
     }

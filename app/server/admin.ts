@@ -11,6 +11,7 @@
  * All data access uses the service-role key, which never leaves the Worker.
  */
 import { verifySupabaseJwt, type AuthEnv } from './auth';
+import { fetchSystemSettings, sanitizeSystemSettings, SYSTEM_KEY_MAP, type SystemSettings } from './systemSettings';
 
 export interface AdminEnv extends AuthEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -168,6 +169,25 @@ async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Res
     return json({ users, matches, openReports, words, auditLogs });
   }
 
+  // ---------------------------------------------------------------- settings
+  if (resource === 'settings' && method === 'GET') {
+    return json({ settings: await fetchSystemSettings(env) });
+  }
+  if (resource === 'settings' && method === 'POST') {
+    const body = await readBody(request);
+    const patch = sanitizeSystemSettings(body.settings ?? body);
+    const keys = Object.keys(patch) as (keyof SystemSettings)[];
+    if (!keys.length) throw new HttpError(400, 'Nothing allowed to update.');
+    const rows = keys.map((key) => ({ key: SYSTEM_KEY_MAP[key], value: patch[key], updated_by: actor.id }));
+    await rest(env, 'system_settings?on_conflict=key', {
+      method: 'POST',
+      headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: rows,
+    });
+    await audit(env, actor, 'settings.update', 'system_settings', keys.join(','), { keys });
+    return json({ settings: await fetchSystemSettings(env) });
+  }
+
   // ---------------------------------------------------------------- users
   if (resource === 'users' && !parts[1] && method === 'GET') {
     const search = stringParam(url.searchParams.get('search'), 40).replace(/[%,()*]/g, '');
@@ -205,11 +225,33 @@ async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Res
     });
   }
 
+  // Permanent purge: removes the profile row (cascades social data) and the
+  // Supabase auth user when one exists. Irreversible — the UI confirms first.
+  if (resource === 'users' && parts[1] && method === 'DELETE') {
+    const id = parts[1];
+    if (!/^[\w-]+$/.test(id)) throw new HttpError(400, 'Invalid user id.');
+    await rest(env, `profiles?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    try {
+      const url = env.SUPABASE_URL?.replace(/\/+$/, '');
+      const key = env.SUPABASE_SERVICE_ROLE_KEY;
+      if (url && key) {
+        await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { apikey: key, authorization: `Bearer ${key}` },
+        });
+      }
+    } catch {
+      /* guest profiles have no auth user */
+    }
+    await audit(env, actor, 'user.purge', 'user', id, {});
+    return json({ ok: true });
+  }
+
   if (resource === 'users' && parts[1] && method === 'PATCH') {
     const id = parts[1];
     const body = await readBody(request);
     const patch: Record<string, unknown> = {};
-    if (typeof body.status === 'string' && ['active', 'suspended', 'banned'].includes(body.status)) {
+    if (typeof body.status === 'string' && ['active', 'suspended', 'banned', 'deleted'].includes(body.status)) {
       patch.status = body.status;
     }
     if (typeof body.role === 'string' && ['player', 'moderator', 'admin'].includes(body.role)) {
