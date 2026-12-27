@@ -198,11 +198,12 @@ export function Friends() {
                 const outgoingRequest = requests.find((request) => request.direction === 'out' && (request.userId === player.id || request.username.toLowerCase() === player.username.toLowerCase()));
                 const isBlocked = blocked.some((item) => item.userId === player.id);
                 return (
-                  <div key={player.id} className="animate-message-in flex flex-wrap items-center gap-3 px-4 py-2.5">
-                    <Avatar seed={player.avatar} imageUrl={player.avatarUrl} bg={player.avatarColor} config={player.avatarConfig} name={player.displayName} size={34} />
+                  <div key={player.id} className={`animate-message-in flex flex-wrap items-center gap-3 px-4 py-2.5 ${player.isVip && systemSettings.vipEnabled && systemSettings.vipBannerEnabled ? 'vip-row' : ''}`}>
+                    <Avatar seed={player.avatar} imageUrl={player.avatarUrl} bg={player.avatarColor} config={player.avatarConfig} name={player.displayName} size={34} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-xs font-semibold">{player.displayName}</span>
+                        <span className={`truncate text-xs font-semibold ${player.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{player.displayName}</span>
+                        {player.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                         <LevelBadge level={player.level} size="sm" />
                       </div>
                       <div className="truncate text-[10px] text-muted">
@@ -468,11 +469,12 @@ export function Friends() {
             </div>
             <div className="divide-y divide-line/40">
               {incoming.map((request) => (
-                <div key={request.id} className="animate-message-in flex items-center gap-2.5 p-3">
-                  <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={36} />
+                <div key={request.id} className={`animate-message-in flex items-center gap-2.5 p-3 ${request.isVip && systemSettings.vipEnabled && systemSettings.vipBannerEnabled ? 'vip-row' : ''}`}>
+                  <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={36} vip={Boolean(request.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-xs font-semibold">{request.displayName}</span>
+                      <span className={`truncate text-xs font-semibold ${request.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{request.displayName}</span>
+                      {request.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                       <LevelBadge level={request.level} size="sm" />
                     </div>
                     <div className="truncate text-[10px] text-muted">@{request.username} · {request.sentAt}</div>
@@ -511,9 +513,9 @@ export function Friends() {
             <div className="divide-y divide-line/40">
               {outgoing.map((request) => (
                 <div key={request.id} className="flex items-center gap-2.5 p-3">
-                  <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={36} />
+                  <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={36} vip={Boolean(request.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold">{request.displayName}</div>
+                    <div className={`truncate text-xs font-semibold ${request.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{request.displayName}</div>
                     <div className="truncate text-[10px] text-muted">@{request.username} · {tr('waiting', 'en attente', 'قيد الانتظار')} · {request.sentAt}</div>
                   </div>
                   <Button size="sm" variant="ghost" disabled={!socialReady} onClick={() => rejectRequest(request.id)}>

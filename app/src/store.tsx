@@ -144,6 +144,8 @@ export interface FriendRequest {
   avatarUrl?: string;
   avatarColor?: string | null;
   avatarConfig?: AvatarConfig | null;
+  isVip?: boolean;
+  vipBanner?: string;
   level: number;
   direction: 'in' | 'out';
   sentAt: string;
@@ -475,7 +477,7 @@ function mapSocialProfile(profile: SocialState['friends'][number] | SocialInvite
     avatarUrl: (profile as any).avatarUrl ?? undefined,
     avatarColor: profile.avatarColor ?? null,
     avatarConfig: (profile as any).avatarConfig ?? undefined,
-    isVip: (profile as any).isVip ?? false,
+    isVip: Boolean((profile as any).isVip),
     vipBanner: (profile as any).vipBanner ?? 'royal',
     level: profile.level ?? 1,
     country: profile.country ?? '',
@@ -503,6 +505,8 @@ export function stateToStore(
       avatarUrl: profile.avatarUrl,
       avatarColor: profile.avatarColor,
       avatarConfig: profile.avatarConfig,
+      isVip: profile.isVip,
+      vipBanner: profile.vipBanner,
       level: profile.level,
       online: presence !== 'offline',
       presence,
@@ -526,6 +530,8 @@ export function stateToStore(
       avatarUrl: profile.avatarUrl,
       avatarColor: profile.avatarColor,
       avatarConfig: profile.avatarConfig,
+      isVip: profile.isVip,
+      vipBanner: profile.vipBanner,
       level: profile.level,
       direction,
       sentAt: new Date(request.createdAt).toLocaleDateString(),
