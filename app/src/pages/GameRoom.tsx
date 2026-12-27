@@ -697,6 +697,15 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
   const place = room.ranking.findIndex((p) => p.id === session.myId) + 1;
   const me = room.players.find((p) => p.id === session.myId);
   const serverSaved = session.mode === 'online' && Boolean(cloudUser);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      forgetRoom();
+      replaceNavigate('/lobby');
+    }, 5000);
+    return () => window.clearTimeout(t);
+  }, [forgetRoom]);
+
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8">
       <div className="text-center">
