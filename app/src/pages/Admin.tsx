@@ -416,10 +416,10 @@ export function Admin() {
       {tab === 'overview' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <AdminStat label="Registered players" value={overview ? overview.users.toLocaleString() : '12,406'} delta={overview ? 'live' : '+4.2%'} icon="users" />
-            <AdminStat label="Rooms open now" value={String(rooms.filter((r) => r.open).length)} delta="live" icon="door" tone="success" />
-            <AdminStat label="Open reports" value={String(openReports)} delta={openReports > 2 ? 'needs review' : 'healthy'} icon="flag" tone={openReports > 2 ? 'danger' : 'gold'} />
-            <AdminStat label="Finished matches" value={overview ? overview.matches.toLocaleString() : '3,182'} delta={overview ? 'stored' : '+11%'} icon="play" tone="gold" />
+            <AdminStat label={tr('Registered players', 'Joueurs inscrits', 'لاعبون مسجلون')} value={overview ? overview.users.toLocaleString() : '12,406'} delta={overview ? tr('live', 'en direct', 'مباشر') : '+4.2%'} icon="users" />
+            <AdminStat label={tr('Rooms open now', 'Salons ouverts', 'غرف مفتوحة الآن')} value={String(rooms.filter((r) => r.open).length)} delta={tr('live', 'en direct', 'مباشر')} icon="door" tone="success" />
+            <AdminStat label={tr('Open reports', 'Signalements ouverts', 'بلاغات مفتوحة')} value={String(openReports)} delta={openReports > 2 ? tr('needs review', 'à examiner', 'يحتاج مراجعة') : tr('healthy', 'sain', 'سليم')} icon="flag" tone={openReports > 2 ? 'danger' : 'gold'} />
+            <AdminStat label={tr('Finished matches', 'Parties terminées', 'مباريات منتهية')} value={overview ? overview.matches.toLocaleString() : '3,182'} delta={overview ? tr('stored', 'enregistrés', 'محفوظة') : '+11%'} icon="play" tone="gold" />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -462,7 +462,7 @@ export function Admin() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line/60 px-4 py-3"><h2 className="text-xs font-bold uppercase tracking-wider text-muted">Latest audit events</h2><Button size="sm" variant="ghost" onClick={() => setTab('audit')}>View all</Button></div>
+              <div className="flex items-center justify-between border-b border-line/60 px-4 py-3"><h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Latest audit events', 'Derniers événements d’audit', 'آخر أحداث التدقيق')}</h2><Button size="sm" variant="ghost" onClick={() => setTab('audit')}>{tr('View all', 'Tout voir', 'عرض الكل')}</Button></div>
               <div className="divide-y divide-line/40">
                 {audit.slice(0, 4).map((entry) => (
                   <div key={entry.id} className="flex items-start gap-2.5 px-4 py-2.5">
@@ -473,7 +473,7 @@ export function Admin() {
               </div>
             </Card>
             <Card className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line/60 px-4 py-3"><h2 className="text-xs font-bold uppercase tracking-wider text-muted">Reports queue</h2><Button size="sm" variant="ghost" onClick={() => setTab('reports')}>Open queue</Button></div>
+              <div className="flex items-center justify-between border-b border-line/60 px-4 py-3"><h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Reports queue', 'File des signalements', 'قائمة البلاغات')}</h2><Button size="sm" variant="ghost" onClick={() => setTab('reports')}>{tr('Open queue', 'Ouvrir la file', 'فتح القائمة')}</Button></div>
               {reports.filter((r) => r.status === 'open').slice(0, 3).map((report) => (
                 <div key={report.id} className="flex items-center gap-2.5 border-b border-line/40 px-4 py-2.5 last:border-0">
                   <span className="grid h-7 w-7 place-items-center rounded-lg bg-danger/10 text-danger"><Icon name="flag" size={13} /></span>
@@ -481,7 +481,7 @@ export function Admin() {
                   <Button size="sm" variant="secondary" onClick={() => resolveReport(report, 'resolved')}>Resolve</Button>
                 </div>
               ))}
-              {openReports === 0 && <p className="p-5 text-center text-xs text-muted">Queue is empty. Nice work.</p>}
+              {openReports === 0 && <p className="p-5 text-center text-xs text-muted">{tr('Queue is empty. Nice work.', 'File vide. Beau travail.', 'القائمة فارغة. عمل رائع.')}</p>}
             </Card>
           </div>
         </div>
@@ -504,13 +504,13 @@ export function Admin() {
             <table className="w-full min-w-[720px] text-start text-xs">
               <thead>
                 <tr className="border-b border-line/60 text-[9px] uppercase tracking-wider text-muted">
-                  <th className="px-4 py-2.5 text-start font-semibold">User</th>
-                  <th className="px-3 py-2.5 text-start font-semibold">Role</th>
-                  <th className="px-3 py-2.5 text-start font-semibold">Status</th>
-                  <th className="px-3 py-2.5 text-start font-semibold">Level</th>
+                  <th className="px-4 py-2.5 text-start font-semibold">{tr('User', 'Utilisateur', 'المستخدم')}</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">{tr('Role', 'Rôle', 'الدور')}</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">{tr('Status', 'Statut', 'الحالة')}</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">{tr('Level', 'Niveau', 'المستوى')}</th>
                   <th className="px-3 py-2.5 text-start font-semibold">VIP</th>
-                  <th className="px-3 py-2.5 text-start font-semibold">Reports</th>
-                  <th className="px-4 py-2.5 text-end font-semibold">Actions</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">{tr('Reports', 'Signalements', 'البلاغات')}</th>
+                  <th className="px-4 py-2.5 text-end font-semibold">{tr('Actions', 'Actions', 'الإجراءات')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/40">
@@ -530,10 +530,10 @@ export function Admin() {
                         <span className="inline-flex flex-col gap-0.5">
                           <span className="inline-flex items-center gap-1 font-semibold text-gold"><Icon name="crown" size={12} /> VIP</span>
                           <span className="text-[9px] text-muted">{user.vipUntil ? `until ${user.vipUntil.slice(0, 10)}` : 'lifetime'}</span>
-                          <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px]" onClick={() => setVip(user, null)}>Revoke</Button>
+                          <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px]" onClick={() => setVip(user, null)}>{tr('Revoke', 'Révoquer', 'إلغاء')}</Button>
                         </span>
                       ) : (
-                        <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px] text-gold" icon="crown" onClick={() => setVip(user, 30)}>Grant 30d</Button>
+                        <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px] text-gold" icon="crown" onClick={() => setVip(user, 30)}>{tr('Grant 30d', 'Accorder 30j', 'منح 30 يوم')}</Button>
                       )}
                     </td>
                     <td className="px-3 py-2.5">{user.reports > 0 ? <span className="font-semibold text-danger">{user.reports}{user.openReports ? <span className="font-normal"> ({user.openReports} open)</span> : null}</span> : <span className="text-muted">0</span>}</td>
@@ -541,19 +541,19 @@ export function Admin() {
                       <div className="flex justify-end gap-1">
                         {user.status === 'deleted' ? (
                           <>
-                            <Button size="sm" variant="secondary" icon="check" onClick={() => moderate(user, 'active')}>Restore</Button>
-                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('purge'); }}>Purge</Button>
+                            <Button size="sm" variant="secondary" icon="check" onClick={() => moderate(user, 'active')}>{tr('Restore', 'Restaurer', 'استعادة')}</Button>
+                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('purge'); }}>{tr('Purge', 'Pur­ger', 'حذف نهائي')}</Button>
                           </>
                         ) : user.status === 'active' ? (
                           <>
-                            <Button size="sm" variant="ghost" icon="alert" onClick={() => { setConfirmUser(user); setAction('suspend'); }}>Suspend</Button>
-                            <Button size="sm" variant="ghost" className="text-danger" icon="ban" onClick={() => { setConfirmUser(user); setAction('ban'); }}>Ban</Button>
-                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('delete'); }}>Delete</Button>
+                            <Button size="sm" variant="ghost" icon="alert" onClick={() => { setConfirmUser(user); setAction('suspend'); }}>{tr('Suspend', 'Suspendre', 'إيقاف')}</Button>
+                            <Button size="sm" variant="ghost" className="text-danger" icon="ban" onClick={() => { setConfirmUser(user); setAction('ban'); }}>{tr('Ban', 'Bannir', 'حظر')}</Button>
+                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('delete'); }}>{tr('Delete', 'Supprimer', 'حذف')}</Button>
                           </>
                         ) : (
                           <>
-                            <Button size="sm" variant="secondary" icon="check" onClick={() => moderate(user, 'active')}>Reactivate</Button>
-                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('delete'); }}>Delete</Button>
+                            <Button size="sm" variant="secondary" icon="check" onClick={() => moderate(user, 'active')}>{tr('Reactivate', 'Réactiver', 'إعادة تفعيل')}</Button>
+                            <Button size="sm" variant="ghost" className="text-danger" icon="trash" onClick={() => { setConfirmUser(user); setAction('delete'); }}>{tr('Delete', 'Supprimer', 'حذف')}</Button>
                           </>
                         )}
                       </div>
@@ -832,8 +832,8 @@ export function Admin() {
       <Modal
         open={Boolean(confirmUser)}
         onClose={() => setConfirmUser(null)}
-        title={action === 'ban' ? 'Ban this user?' : action === 'suspend' ? 'Suspend this user?' : action === 'delete' ? 'Delete this account?' : 'Purge this account permanently?'}
-        footer={<><Button variant="ghost" onClick={() => setConfirmUser(null)}>Cancel</Button><Button variant="danger" icon={action === 'ban' ? 'ban' : action === 'suspend' ? 'alert' : 'trash'} onClick={() => { if (!confirmUser) return; if (action === 'purge') void purgeUser(confirmUser); else moderate(confirmUser, action === 'ban' ? 'banned' : action === 'delete' ? 'deleted' : 'suspended'); }}>{action === 'ban' ? 'Ban user' : action === 'suspend' ? 'Suspend 3 days' : action === 'delete' ? 'Delete account' : 'Purge permanently'}</Button></>}
+        title={tr(action === 'ban' ? 'Ban this user?' : action === 'suspend' ? 'Suspend this user?' : action === 'delete' ? 'Delete this account?' : 'Purge this account permanently?', action === 'ban' ? 'Bannir cet utilisateur ?' : action === 'suspend' ? 'Suspendre cet utilisateur ?' : action === 'delete' ? 'Supprimer ce compte ?' : 'Pur­ger ce compte définitivement ?', action === 'ban' ? 'حظر هذا المستخدم؟' : action === 'suspend' ? 'إيقاف هذا المستخدم؟' : action === 'delete' ? 'حذف هذا الحساب؟' : 'حذف هذا الحساب نهائياً؟')}
+        footer={<><Button variant="ghost" onClick={() => setConfirmUser(null)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button><Button variant="danger" icon={action === 'ban' ? 'ban' : action === 'suspend' ? 'alert' : 'trash'} onClick={() => { if (!confirmUser) return; if (action === 'purge') void purgeUser(confirmUser); else moderate(confirmUser, action === 'ban' ? 'banned' : action === 'delete' ? 'deleted' : 'suspended'); }}>{tr(action === 'ban' ? 'Ban user' : action === 'suspend' ? 'Suspend 3 days' : action === 'delete' ? 'Delete account' : 'Purge permanently', action === 'ban' ? 'Bannir' : action === 'suspend' ? 'Suspendre 3 jours' : action === 'delete' ? 'Supprimer le compte' : 'Pur­ger définitivement', action === 'ban' ? 'حظر المستخدم' : action === 'suspend' ? 'إيقاف 3 أيام' : action === 'delete' ? 'حذف الحساب' : 'حذف نهائي')}</Button></>}
       >
         <p className="text-sm text-muted">{confirmUser?.displayName} (@{confirmUser?.username}) {tr(
           action === 'ban' ? 'will be permanently banned' : action === 'suspend' ? 'will be suspended' : action === 'delete' ? 'will be deleted (hidden and locked out — restorable)' : 'will be permanently purged — this cannot be undone',
