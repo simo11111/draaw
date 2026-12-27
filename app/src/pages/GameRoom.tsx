@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { useRoomSession, type SessionStatus } from '../game/useRoomSession';
 import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
@@ -67,11 +67,11 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
       onClick={onOpenActions}
       disabled={!onOpenActions}
       className={`group animate-message-in flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-start transition enabled:hover:bg-white/[0.06] disabled:cursor-default ${!player.connected ? 'opacity-45' : ''}`}
-      aria-label={onOpenActions ? tr(`Player actions for ${player.name}`, `Actions pour ${player.name}`, `Ø¥Ø¬Ø±Ø§Ø¡Ø§Øª Ø§Ù„Ù„Ø§Ø¹Ø¨ ${player.name}`) : undefined}
+      aria-label={onOpenActions ? tr(`Player actions for ${player.name}`, `Actions pour ${player.name}`, `إجراءات اللاعب ${player.name}`) : undefined}
     >
       <div className="relative shrink-0">
         <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.name} size={compact ? 26 : 32} frame={isDrawer ? 'crimson' : 'none'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
-        <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? tr('Online', 'En ligne', 'Ù…ØªØµÙ„') : tr('Offline', 'Hors ligne', 'ØºÙŠØ± Ù…ØªØµÙ„')} />
+        <span className={`absolute -top-0.5 -start-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${player.connected ? 'bg-success' : 'bg-muted/50'}`} title={player.connected ? tr('Online', 'En ligne', 'متصل') : tr('Offline', 'Hors ligne', 'غير متصل')} />
         {isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white animate-pulse-soft"><Icon name="pencil" size={9} /></span>}
         {guessed && !isDrawer && <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-success text-ink"><Icon name="check" size={9} /></span>}
       </div>
@@ -80,10 +80,10 @@ function PlayerRow({ player, drawerId, hostId, guessed, onOpenActions, compact =
           <span className={`truncate text-xs font-semibold ${player.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}><bdi>{player.name}</bdi></span>
           {player.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
           {player.id === hostId && <Icon name="crown" size={11} className="shrink-0 text-gold" />}
-          {player.isBot && <span className="rounded bg-white/5 px-1 text-[8px] uppercase tracking-wider text-muted">{tr('Bot', 'Bot', 'Ø¨ÙˆØª')}</span>}
-          {player.id === hostId && <span className="sr-only">{tr('host', 'hÃ´te', 'Ø§Ù„Ù…Ø¶ÙŠÙ')}</span>}
+          {player.isBot && <span className="rounded bg-white/5 px-1 text-[8px] uppercase tracking-wider text-muted">{tr('Bot', 'Bot', 'بوت')}</span>}
+          {player.id === hostId && <span className="sr-only">{tr('host', 'hôte', 'المضيف')}</span>}
         </div>
-        {!compact && <div className="text-[10px] text-muted">{isDrawer ? tr('Drawing now', 'En train de dessiner', 'ÙŠØ±Ø³Ù… Ø§Ù„Ø¢Ù†') : guessed ? tr('Guessed it', 'A trouvÃ©', 'Ø®Ù…Ù‘Ù† Ø§Ù„ÙƒÙ„Ù…Ø©') : player.connected ? tr('Ready', 'PrÃªt', 'Ø¬Ø§Ù‡Ø²') : tr('Disconnected', 'DÃ©connectÃ©', 'ØºÙŠØ± Ù…ØªØµÙ„')}</div>}
+        {!compact && <div className="text-[10px] text-muted">{isDrawer ? tr('Drawing now', 'En train de dessiner', 'يرسم الآن') : guessed ? tr('Guessed it', 'A trouvé', 'خمّن الكلمة') : player.connected ? tr('Ready', 'Prêt', 'جاهز') : tr('Disconnected', 'Déconnecté', 'غير متصل')}</div>}
       </div>
       <span key={player.score} className="animate-score-pop font-display text-xs font-bold text-cream">{player.score}</span>
       {onOpenActions && <Icon name="chevronRight" size={12} className="shrink-0 text-muted/50 transition group-hover:text-cream rtl:rotate-180" />}
@@ -174,9 +174,9 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
-        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> {tr('chat', 'chat', 'Ø§Ù„Ø¯Ø±Ø¯Ø´Ø©')}</span>
+        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="chat" size={12} /> {tr('chat', 'chat', 'الدردشة')}</span>
         {isDrawer && drawing && (
-          <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-ink-2/70 px-1.5 py-0.5 text-[9px] text-muted"><Icon name="pencil" size={9} className="text-accent" /> {tr('drawer chat', 'chat du dessinateur', 'Ø¯Ø±Ø¯Ø´Ø© Ø§Ù„Ø±Ø³Ø§Ù…')}</span>
+          <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-ink-2/70 px-1.5 py-0.5 text-[9px] text-muted"><Icon name="pencil" size={9} className="text-accent" /> {tr('drawer chat', 'chat du dessinateur', 'دردشة الرسام')}</span>
         )}
       </div>
       <div
@@ -187,7 +187,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
         }}
         className="min-h-0 flex-1 space-y-0.5 overscroll-contain overflow-y-auto px-3 py-2"
       >
-        {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? tr('Chat with your guessers while you draw.', 'Discutez avec les joueurs pendant que vous dessinez.', 'ØªØ­Ø¯Ø« Ù…Ø¹ Ø§Ù„Ù„Ø§Ø¹Ø¨ÙŠÙ† Ø£Ø«Ù†Ø§Ø¡ Ø§Ù„Ø±Ø³Ù….') : tr('Be the first to guess!', 'Soyez le premier Ã  deviner !', 'ÙƒÙ† Ø£ÙˆÙ„ Ù…Ù† ÙŠØ®Ù…Ù†!')) : tr('Say hi to the room.', 'Dites bonjour au salon.', 'Ù‚Ù„ Ù…Ø±Ø­Ø¨Ø§Ù‹ Ù„Ù„ØºØ±ÙØ©.')}</p>}
+        {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? tr('Chat with your guessers while you draw.', 'Discutez avec les joueurs pendant que vous dessinez.', 'تحدث مع اللاعبين أثناء الرسم.') : tr('Be the first to guess!', 'Soyez le premier à deviner !', 'كن أول من يخمن!')) : tr('Say hi to the room.', 'Dites bonjour au salon.', 'قل مرحباً للغرفة.')}</p>}
         {room.messages.slice(-60).map((message) => (
           <MessageLine key={message.id} message={message} players={room.players} />
         ))}
@@ -198,12 +198,12 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
           value={text}
           onChange={(event) => setText(event.target.value)}
           maxLength={140}
-          placeholder={canGuess ? tr('Type your guess...', 'Tapez votre rÃ©ponse...', 'Ø§ÙƒØªØ¨ ØªØ®Ù…ÙŠÙ†Ùƒ...') : isDrawer ? tr('Chat with players...', 'Discutez avec les joueurs...', 'ØªØ­Ø¯Ø« Ù…Ø¹ Ø§Ù„Ù„Ø§Ø¹Ø¨ÙŠÙ†...') : tr('Say something...', 'Dites quelque chose...', 'Ù‚Ù„ Ø´ÙŠØ¦Ø§Ù‹...')}
+          placeholder={canGuess ? tr('Type your guess...', 'Tapez votre réponse...', 'اكتب تخمينك...') : isDrawer ? tr('Chat with players...', 'Discutez avec les joueurs...', 'تحدث مع اللاعبين...') : tr('Say something...', 'Dites quelque chose...', 'قل شيئاً...')}
           className={`h-9 min-w-0 flex-1 rounded-lg border bg-ink-2 px-3 text-xs text-cream placeholder:text-muted/50 focus:outline-none ${canGuess ? 'border-accent/40 focus:border-accent' : 'border-line focus:border-accent/50'}`}
-          aria-label={canGuess ? tr('Your guess', 'Votre rÃ©ponse', 'ØªØ®Ù…ÙŠÙ†Ùƒ') : isDrawer ? tr('Drawer chat message', 'Message du dessinateur', 'Ø±Ø³Ø§Ù„Ø© Ø§Ù„Ø±Ø³Ø§Ù…') : tr('Chat message', 'Message', 'Ø±Ø³Ø§Ù„Ø© Ø¯Ø±Ø¯Ø´Ø©')}
+          aria-label={canGuess ? tr('Your guess', 'Votre réponse', 'تخمينك') : isDrawer ? tr('Drawer chat message', 'Message du dessinateur', 'رسالة الرسام') : tr('Chat message', 'Message', 'رسالة دردشة')}
           disabled={room.phase === 'gameEnd'}
         />
-        <button type="submit" className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label={tr('Send', 'Envoyer', 'Ø¥Ø±Ø³Ø§Ù„')}>
+        <button type="submit" className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label={tr('Send', 'Envoyer', 'إرسال')}>
           <Icon name={canGuess ? 'check' : 'send'} size={15} />
         </button>
       </form>
@@ -217,7 +217,7 @@ function PlayersPanel({ room, myId, onOpenActions }: { room: RoomView; myId: str
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between border-b border-line/60 px-3 py-2">
-        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="users" size={12} /> {tr('Players', 'Joueurs', 'Ø§Ù„Ù„Ø§Ø¹Ø¨ÙˆÙ†')}</span>
+        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Icon name="users" size={12} /> {tr('Players', 'Joueurs', 'اللاعبون')}</span>
         <span className="rounded-pill bg-white/5 px-1.5 py-0.5 text-[9px] text-muted">{room.players.length}/{room.settings.maxPlayers}</span>
       </div>
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
@@ -233,7 +233,7 @@ function PlayersPanel({ room, myId, onOpenActions }: { room: RoomView; myId: str
         ))}
       </div>
       <div className="border-t border-line/60 p-2 text-[9px] leading-relaxed text-muted">
-        {room.settings.pointsGoal > 0 ? tr(`First to ${room.settings.pointsGoal} points wins`, `Premier Ã  ${room.settings.pointsGoal} points gagne`, `Ø£ÙˆÙ„ Ù…Ù† ÙŠØµÙ„ Ø¥Ù„Ù‰ ${room.settings.pointsGoal} Ù†Ù‚Ø·Ø© ÙŠÙÙˆØ²`) : room.drawerId ? tr('Endless match', 'Partie sans fin', 'Ù…Ø¨Ø§Ø±Ø§Ø© Ø¨Ù„Ø§ Ù†Ù‡Ø§ÙŠØ©') : tr('Waiting in the lobby', 'En attente dans le salon', 'ÙÙŠ Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù„Ø§Ø¹Ø¨ÙŠÙ† ÙÙŠ Ø§Ù„ØºØ±ÙØ©')}
+        {room.settings.pointsGoal > 0 ? tr(`First to ${room.settings.pointsGoal} points wins`, `Premier à ${room.settings.pointsGoal} points gagne`, `أول من يصل إلى ${room.settings.pointsGoal} نقطة يفوز`) : room.drawerId ? tr('Endless match', 'Partie sans fin', 'مباراة بلا نهاية') : tr('Waiting in the lobby', 'En attente dans le salon', 'في انتظار اللاعبين في الغرفة')}
       </div>
     </div>
   );
@@ -257,17 +257,17 @@ function WordDisplay({ room, isDrawer }: { room: RoomView; isDrawer: boolean }) 
   if (room.phase === 'drawing' || room.phase === 'roundEnd') {
     return (
       <div className="min-w-0 text-center">
-        <div className="text-[9px] uppercase tracking-[0.2em] text-muted">{isDrawer ? tr('Your word', 'Votre mot', 'ÙƒÙ„Ù…ØªÙƒ') : tr('Guess this', 'Devinez', 'Ø®Ù…Ù‘Ù†')}</div>
+        <div className="text-[9px] uppercase tracking-[0.2em] text-muted">{isDrawer ? tr('Your word', 'Votre mot', 'كلمتك') : tr('Guess this', 'Devinez', 'خمّن')}</div>
         <div className={`mt-0.5 truncate font-display text-sm font-bold tracking-[0.12em] ${isDrawer ? 'text-gold' : 'text-cream'}`}>
-          {isDrawer ? room.word ?? room.lastRound?.word : room.hint || 'ï¼¿ ï¼¿ ï¼¿'}
+          {isDrawer ? room.word ?? room.lastRound?.word : room.hint || '＿ ＿ ＿'}
         </div>
       </div>
     );
   }
   return (
     <div className="text-center">
-      <div className="text-[9px] uppercase tracking-[0.2em] text-muted">{tr('Word', 'Mot', 'Ø§Ù„ÙƒÙ„Ù…Ø©')}</div>
-      <div className="mt-0.5 font-display text-sm font-bold tracking-widest text-muted">ï¼¿ ï¼¿ ï¼¿</div>
+      <div className="text-[9px] uppercase tracking-[0.2em] text-muted">{tr('Word', 'Mot', 'الكلمة')}</div>
+      <div className="mt-0.5 font-display text-sm font-bold tracking-widest text-muted">＿ ＿ ＿</div>
     </div>
   );
 }
@@ -332,7 +332,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
     saveRetried.current = false;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = null;
-    toast(tr('Room settings updated', 'ParamÃ¨tres du salon mis Ã  jour', 'ØªÙ… ØªØ­Ø¯ÙŠØ« Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª Ø§Ù„ØºØ±ÙØ©'), 'success');
+    toast(tr('Room settings updated', 'Paramètres du salon mis à jour', 'تم تحديث إعدادات الغرفة'), 'success');
   }, [room.settings, room.hasPassword, room.version, toast]);
 
   useEffect(() => () => {
@@ -340,7 +340,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
   }, []);
 
   const copyRoomCode = async () => {
-    if (room && await copyText(room.code)) toast(tr('Room code copied', 'Code du salon copiÃ©', 'ØªÙ… Ù†Ø³Ø® Ø±Ù…Ø² Ø§Ù„ØºØ±ÙØ©'), 'success');
+    if (room && await copyText(room.code)) toast(tr('Room code copied', 'Code du salon copié', 'تم نسخ رمز الغرفة'), 'success');
   };
 
   const share = async () => {
@@ -352,7 +352,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
         /* cancelled */
       }
     }
-    if (await copyText(invite)) toast(tr('Invite link copied', 'Lien dâ€™invitation copiÃ©', 'ØªÙ… Ù†Ø³Ø® Ø±Ø§Ø¨Ø· Ø§Ù„Ø¯Ø¹ÙˆØ©'), 'success');
+    if (await copyText(invite)) toast(tr('Invite link copied', 'Lien d’invitation copié', 'تم نسخ رابط الدعوة'), 'success');
     else toast(invite);
   };
 
@@ -369,7 +369,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       patch.password === undefined;
     setSettingsOpen(false);
     if (unchanged) {
-      toast(tr('No changes to save', 'Aucun changement Ã  enregistrer', 'Ù„Ø§ ØªØºÙŠÙŠØ±Ø§Øª Ù„Ù„Ø­ÙØ¸'), 'success');
+      toast(tr('No changes to save', 'Aucun changement à enregistrer', 'لا تغييرات للحفظ'), 'success');
       return;
     }
     // Say "updated" only after the authoritative snapshot changed.
@@ -392,7 +392,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
         }
         savedFrom.current = null;
         savedVersion.current = null;
-        toast(tr('The room settings did not change - check the limits.', 'Les paramÃ¨tres nâ€™ont pas changÃ© - vÃ©rifiez les limites.', 'Ù„Ù… ØªØªØºÙŠØ± Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª Ø§Ù„ØºØ±ÙØ© â€” ØªØ­Ù‚Ù‚ Ù…Ù† Ø§Ù„Ø­Ø¯ÙˆØ¯ Ø§Ù„Ù…Ø³Ù…ÙˆØ­Ø©.'), 'error');
+        toast(tr('The room settings did not change - check the limits.', 'Les paramètres n’ont pas changé - vérifiez les limites.', 'لم تتغير إعدادات الغرفة — تحقق من الحدود المسموحة.'), 'error');
       }, 4000);
     };
     armTimer();
@@ -408,15 +408,15 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-display text-2xl font-bold sm:text-3xl">{room.settings.name}</h1>
-            <Badge tone={room.settings.isPublic ? 'accent' : 'neutral'}>{room.settings.isPublic ? tr('Public', 'Public', 'Ø¹Ø§Ù…Ø©') : tr('Private', 'PrivÃ©', 'Ø®Ø§ØµØ©')}</Badge>
-            {room.hasPassword && <Badge tone="neutral"><Icon name="lock" size={9} /> {tr('Locked', 'VerrouillÃ©', 'Ù…Ù‚ÙÙ„Ø©')}</Badge>}
+            <Badge tone={room.settings.isPublic ? 'accent' : 'neutral'}>{room.settings.isPublic ? tr('Public', 'Public', 'عامة') : tr('Private', 'Privé', 'خاصة')}</Badge>
+            {room.hasPassword && <Badge tone="neutral"><Icon name="lock" size={9} /> {tr('Locked', 'Verrouillé', 'مقفلة')}</Badge>}
           </div>
-          <p className="mt-1 text-xs text-muted">{tr(`Hosted by ${room.players.find((p) => p.id === room.hostId)?.name ?? 'someone'}`, `HÃ©bergÃ© par ${room.players.find((p) => p.id === room.hostId)?.name ?? 'quelquâ€™un'}`, `Ø§Ù„Ù…Ø¶ÙŠÙ ${room.players.find((p) => p.id === room.hostId)?.name ?? 'Ø´Ø®Øµ Ù…Ø§'}`)} Â· {room.settings.pointsGoal ? tr(`first to ${room.settings.pointsGoal} pts`, `premier Ã  ${room.settings.pointsGoal} pts`, `Ø§Ù„Ù‡Ø¯Ù ${room.settings.pointsGoal} Ù†Ù‚Ø·Ø©`) : tr('endless', 'sans fin', 'Ø¨Ù„Ø§ Ù†Ù‡Ø§ÙŠØ©')} Â· {tr(`${room.settings.roundSeconds}s turns`, `tours de ${room.settings.roundSeconds}s`, `Ø§Ù„Ø¬ÙˆÙ„Ø© ${room.settings.roundSeconds} Ø«Ø§Ù†ÙŠØ©`)}</p>
+          <p className="mt-1 text-xs text-muted">{tr(`Hosted by ${room.players.find((p) => p.id === room.hostId)?.name ?? 'someone'}`, `Hébergé par ${room.players.find((p) => p.id === room.hostId)?.name ?? 'quelqu’un'}`, `المضيف ${room.players.find((p) => p.id === room.hostId)?.name ?? 'شخص ما'}`)} · {room.settings.pointsGoal ? tr(`first to ${room.settings.pointsGoal} pts`, `premier à ${room.settings.pointsGoal} pts`, `الهدف ${room.settings.pointsGoal} نقطة`) : tr('endless', 'sans fin', 'بلا نهاية')} · {tr(`${room.settings.roundSeconds}s turns`, `tours de ${room.settings.roundSeconds}s`, `الجولة ${room.settings.roundSeconds} ثانية`)}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" icon="users" onClick={() => setFriendsDrawerOpen(true)}>{tr('Friends', 'Amis', 'Ø§Ù„Ø£ØµØ¯Ù‚Ø§Ø¡')}{onlineFriendCount > 0 ? ` (${onlineFriendCount})` : ''}</Button>
-          <Button variant="secondary" size="sm" icon="share" onClick={share}>{tr('Invite', 'Inviter', 'Ø¯Ø¹ÙˆØ©')}</Button>
-          {session.isHost && <Button variant="secondary" size="sm" icon="settings" onClick={() => setSettingsOpen(true)}>{tr('Settings', 'ParamÃ¨tres', 'Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª')}</Button>}
+          <Button variant="secondary" size="sm" icon="users" onClick={() => setFriendsDrawerOpen(true)}>{tr('Friends', 'Amis', 'الأصدقاء')}{onlineFriendCount > 0 ? ` (${onlineFriendCount})` : ''}</Button>
+          <Button variant="secondary" size="sm" icon="share" onClick={share}>{tr('Invite', 'Inviter', 'دعوة')}</Button>
+          {session.isHost && <Button variant="secondary" size="sm" icon="settings" onClick={() => setSettingsOpen(true)}>{tr('Settings', 'Paramètres', 'الإعدادات')}</Button>}
         </div>
       </div>
 
@@ -424,16 +424,16 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
         <Card className="overflow-hidden">
           <div className="relative flex h-36 items-center justify-between overflow-hidden border-b border-line bg-[radial-gradient(130%_130%_at_0%_0%,rgba(163,22,45,0.45),rgba(25,13,18,0.3))] px-6" style={ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] ? { backgroundImage: ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] } : undefined}>
             <div className="relative z-10">
-              <div className="text-[10px] uppercase tracking-[0.24em] text-muted">{tr('Room code', 'Code du salon', 'Ø±Ù…Ø² Ø§Ù„ØºØ±ÙØ©')}</div>
-              <div className="mt-1 flex items-center gap-2"><span className="font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</span><button type="button" onClick={() => void copyRoomCode()} className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-ink-2 text-muted hover:border-accent/50 hover:text-cream" aria-label={tr('Copy room code', 'Copier le code', 'Ù†Ø³Ø® Ø±Ù…Ø² Ø§Ù„ØºØ±ÙØ©')} title={tr('Copy room code', 'Copier le code', 'Ù†Ø³Ø® Ø±Ù…Ø² Ø§Ù„ØºØ±ÙØ©')}><Icon name="copy" size={15} /></button></div>
-              <button onClick={share} className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:underline"><Icon name="link" size={11} /> {tr('Copy invite link', 'Copier le lien dâ€™invitation', 'Ù†Ø³Ø® Ø±Ø§Ø¨Ø· Ø§Ù„Ø¯Ø¹ÙˆØ©')}</button>
+              <div className="text-[10px] uppercase tracking-[0.24em] text-muted">{tr('Room code', 'Code du salon', 'رمز الغرفة')}</div>
+              <div className="mt-1 flex items-center gap-2"><span className="font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</span><button type="button" onClick={() => void copyRoomCode()} className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-ink-2 text-muted hover:border-accent/50 hover:text-cream" aria-label={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')} title={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')}><Icon name="copy" size={15} /></button></div>
+              <button onClick={share} className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:underline"><Icon name="link" size={11} /> {tr('Copy invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة')}</button>
             </div>
             <RoomDoodle variant={room.code.charCodeAt(0) % 4} className="relative z-10 h-24 w-28 opacity-90" />
             <div className="absolute -end-10 -top-10 h-40 w-40 rounded-full bg-accent/15 blur-2xl" />
           </div>
           <div className="p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('In the room', 'Dans le salon', 'ÙÙŠ Ø§Ù„ØºØ±ÙØ©')}</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('In the room', 'Dans le salon', 'في الغرفة')}</h2>
               <span className="text-[10px] text-muted">{room.players.length}/{room.settings.maxPlayers}</span>
             </div>
             <div className="space-y-1">
@@ -442,7 +442,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
               ))}
             </div>
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5 text-[11px] text-muted">
-              <Icon name="users" size={13} /> {tr('Invite friends with the code or link - they appear here instantly.', 'Invitez des amis avec le code ou le lien - ils apparaÃ®tront ici instantanÃ©ment.', 'Ø§Ø¯Ø¹Ù Ø£ØµØ¯Ù‚Ø§Ø¡Ùƒ Ø¨Ø§Ù„Ø±Ù…Ø² Ø£Ùˆ Ø§Ù„Ø±Ø§Ø¨Ø· â€” Ø³ÙŠØ¸Ù‡Ø±ÙˆÙ† Ù‡Ù†Ø§ ÙÙˆØ±Ø§Ù‹.')}
+              <Icon name="users" size={13} /> {tr('Invite friends with the code or link - they appear here instantly.', 'Invitez des amis avec le code ou le lien - ils apparaîtront ici instantanément.', 'ادعُ أصدقاءك بالرمز أو الرابط — سيظهرون هنا فوراً.')}
             </div>
           </div>
         </Card>
@@ -452,22 +452,22 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
             <div className="flex items-center gap-2">
               {session.isHost ? (
                 <Button className="w-full" size="lg" icon="play" onClick={session.start} disabled={connectedCount < 2}>
-                  {tr('Start drawing', 'Commencer Ã  dessiner', 'Ø§Ø¨Ø¯Ø£ Ø§Ù„Ø±Ø³Ù…')}
+                  {tr('Start drawing', 'Commencer à dessiner', 'ابدأ الرسم')}
                 </Button>
               ) : (
                 <Button className="w-full" size="lg" variant="secondary" disabled icon="clock">
-                  {tr('Waiting for the host', 'En attente de lâ€™hÃ´te', 'ÙÙŠ Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù…Ø¶ÙŠÙ')}
+                  {tr('Waiting for the host', 'En attente de l’hôte', 'في انتظار المضيف')}
                 </Button>
               )}
             </div>
-            {connectedCount < 2 && <p className="mt-2 text-center text-[10px] text-muted">{tr('At least 2 players are needed to start.', 'Il faut au moins 2 joueurs pour commencer.', 'ÙŠÙ„Ø²Ù… Ù„Ø§Ø¹Ø¨Ø§Ù† Ù…ØªØµÙ„Ø§Ù† Ø¹Ù„Ù‰ Ø§Ù„Ø£Ù‚Ù„ Ù„Ù„Ø¨Ø¯Ø¡.')}</p>}
+            {connectedCount < 2 && <p className="mt-2 text-center text-[10px] text-muted">{tr('At least 2 players are needed to start.', 'Il faut au moins 2 joueurs pour commencer.', 'يلزم لاعبان متصلان على الأقل للبدء.')}</p>}
             
             <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
               {[
-                [tr('Turn time', 'DurÃ©e du tour', 'Ù…Ø¯Ø© Ø§Ù„Ø¬ÙˆÙ„Ø©'), `${room.settings.roundSeconds}s`],
-                [tr('Language', 'Langue', 'Ø§Ù„Ù„ØºØ©'), LANGUAGE_LABELS[room.settings.language].native],
-                [tr('Goal', 'Objectif', 'Ø§Ù„Ù‡Ø¯Ù'), room.settings.pointsGoal ? `${room.settings.pointsGoal} pts` : tr('Endless', 'Sans fin', 'Ø¨Ù„Ø§ Ù†Ù‡Ø§ÙŠØ©')],
-                [tr('Players', 'Joueurs', 'Ø§Ù„Ù„Ø§Ø¹Ø¨ÙˆÙ†'), `${room.players.length}/${room.settings.maxPlayers}`],
+                [tr('Turn time', 'Durée du tour', 'مدة الجولة'), `${room.settings.roundSeconds}s`],
+                [tr('Language', 'Langue', 'اللغة'), LANGUAGE_LABELS[room.settings.language].native],
+                [tr('Goal', 'Objectif', 'الهدف'), room.settings.pointsGoal ? `${room.settings.pointsGoal} pts` : tr('Endless', 'Sans fin', 'بلا نهاية')],
+                [tr('Players', 'Joueurs', 'اللاعبون'), `${room.players.length}/${room.settings.maxPlayers}`],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-ink-2/50 px-2.5 py-2">
                   <div className="text-[9px] uppercase tracking-wider text-muted">{label}</div>
@@ -484,14 +484,14 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
 
           {session.isHost && room.kickedPlayers && room.kickedPlayers.length > 0 && (
             <Card className="p-4">
-              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="x" size={13} /> {tr('Removed players', 'Joueurs retirÃ©s', 'Ù„Ø§Ø¹Ø¨ÙˆÙ† Ù…Ø­Ø°ÙˆÙÙˆÙ†')}</h3>
-              <p className="mt-1 text-[10px] text-muted">{tr('They cannot rejoin this room unless you allow them back.', 'Ils ne peuvent pas rejoindre ce salon sans votre autorisation.', 'Ù„Ø§ ÙŠÙ…ÙƒÙ†Ù‡Ù… Ø¥Ø¹Ø§Ø¯Ø© Ø§Ù„Ø§Ù†Ø¶Ù…Ø§Ù… Ø¥Ù„Ù‰ Ù‡Ø°Ù‡ Ø§Ù„ØºØ±ÙØ© Ø¥Ù„Ø§ Ø¥Ø°Ø§ Ø³Ù…Ø­Øª Ù„Ù‡Ù… Ø¨Ø§Ù„Ø¹ÙˆØ¯Ø©.')}</p>
+              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted"><Icon name="x" size={13} /> {tr('Removed players', 'Joueurs retirés', 'لاعبون محذوفون')}</h3>
+              <p className="mt-1 text-[10px] text-muted">{tr('They cannot rejoin this room unless you allow them back.', 'Ils ne peuvent pas rejoindre ce salon sans votre autorisation.', 'لا يمكنهم إعادة الانضمام إلى هذه الغرفة إلا إذا سمحت لهم بالعودة.')}</p>
               <div className="mt-2 space-y-1">
                 {room.kickedPlayers.map((player) => (
                   <div key={player.id} className="flex items-center gap-2 rounded-lg px-1 py-1">
                     <span className="min-w-0 flex-1 truncate text-[11px] text-cream">{player.name}</span>
                     <Button size="sm" variant="secondary" className="h-7 px-2 text-[10px]" icon="undo" onClick={() => session.unkick(player.id)}>
-                      {tr('Allow back', 'Autoriser le retour', 'Ø§Ù„Ø³Ù…Ø§Ø­ Ø¨Ø§Ù„Ø¹ÙˆØ¯Ø©')}
+                      {tr('Allow back', 'Autoriser le retour', 'السماح بالعودة')}
                     </Button>
                   </div>
                 ))}
@@ -504,44 +504,44 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       <Modal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        title={tr('Room settings', 'ParamÃ¨tres du salon', 'Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª Ø§Ù„ØºØ±ÙØ©')}
-        footer={<><Button variant="ghost" onClick={() => setSettingsOpen(false)}>{tr('Cancel', 'Annuler', 'Ø¥Ù„ØºØ§Ø¡')}</Button><Button icon="check" onClick={saveSettings}>{tr('Save settings', 'Enregistrer', 'Ø­ÙØ¸ Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª')}</Button></>}
+        title={tr('Room settings', 'Paramètres du salon', 'إعدادات الغرفة')}
+        footer={<><Button variant="ghost" onClick={() => setSettingsOpen(false)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button><Button icon="check" onClick={saveSettings}>{tr('Save settings', 'Enregistrer', 'حفظ الإعدادات')}</Button></>}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select label={tr('Turn time', 'DurÃ©e du tour', 'Ù…Ø¯Ø© Ø§Ù„Ø¬ÙˆÙ„Ø©')} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+          <Select label={tr('Turn time', 'Durée du tour', 'مدة الجولة')} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
             {[30, 45, 60, 80, 90, 120, 180].map((n) => <option key={n} value={n}>{n}s</option>)}
           </Select>
-          <Select label={tr('Points to win', 'Points pour gagner', 'Ø§Ù„Ù†Ù‚Ø§Ø· Ù„Ù„ÙÙˆØ²')} value={goal} onChange={(e) => setGoal(Number(e.target.value))}>
-            <option value={0}>{tr('Endless', 'Sans fin', 'Ø¨Ù„Ø§ Ù†Ù‡Ø§ÙŠØ©')}</option>
+          <Select label={tr('Points to win', 'Points pour gagner', 'النقاط للفوز')} value={goal} onChange={(e) => setGoal(Number(e.target.value))}>
+            <option value={0}>{tr('Endless', 'Sans fin', 'بلا نهاية')}</option>
             {[200, 300, 500, 800, 1200, 1500, 2000, 3000, 4000, 5000, 6000, 7000].map((n) => <option key={n} value={n}>{n} pts</option>)}
           </Select>
-          <Select label={tr(`Maximum players (${room.players.length} in the room)`, `Joueurs maximum (${room.players.length} dans le salon)`, `Ø§Ù„Ø­Ø¯ Ø§Ù„Ø£Ù‚ØµÙ‰ Ù„Ù„Ø§Ø¹Ø¨ÙŠÙ† (${room.players.length} ÙÙŠ Ø§Ù„ØºØ±ÙØ©)`)} value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))}>
+          <Select label={tr(`Maximum players (${room.players.length} in the room)`, `Joueurs maximum (${room.players.length} dans le salon)`, `الحد الأقصى للاعبين (${room.players.length} في الغرفة)`)} value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))}>
             {[2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50].filter((n, i, all) => all.indexOf(n) === i && n >= room.players.length).map((n) => <option key={n} value={n}>{n} players</option>)}
           </Select>
-          <Select label={tr('Language', 'Langue', 'Ø§Ù„Ù„ØºØ©')} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+          <Select label={tr('Language', 'Langue', 'اللغة')} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
             {(Object.keys(LANGUAGE_LABELS) as Language[]).map((id) => <option key={id} value={id}>{LANGUAGE_LABELS[id].native} - {LANGUAGE_LABELS[id].name}</option>)}
           </Select>
           <div className="sm:col-span-2">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Room password', 'Mot de passe du salon', 'ÙƒÙ„Ù…Ø© Ø³Ø± Ø§Ù„ØºØ±ÙØ©')}</span>
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Room password', 'Mot de passe du salon', 'كلمة سر الغرفة')}</span>
               <input
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 maxLength={40}
-                placeholder={room.hasPassword ? tr('A password is set - type a new one', 'Un mot de passe est dÃ©fini - tapez-en un nouveau', 'ØªÙˆØ¬Ø¯ ÙƒÙ„Ù…Ø© Ø³Ø± â€” Ø§ÙƒØªØ¨ ÙˆØ§Ø­Ø¯Ø© Ø¬Ø¯ÙŠØ¯Ø©') : tr('No password (open room)', 'Aucun mot de passe (ouvert)', 'Ø¨Ù„Ø§ ÙƒÙ„Ù…Ø© Ø³Ø± (Ù…ÙØªÙˆØ­Ø©)')}
+                placeholder={room.hasPassword ? tr('A password is set - type a new one', 'Un mot de passe est défini - tapez-en un nouveau', 'توجد كلمة سر — اكتب واحدة جديدة') : tr('No password (open room)', 'Aucun mot de passe (ouvert)', 'بلا كلمة سر (مفتوحة)')}
                 className="h-10 w-full rounded-xl border border-line bg-ink-2 px-3 text-sm text-cream placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
               />
             </label>
             {room.hasPassword && (
               <label className="mt-2 flex items-center gap-2 text-[11px] text-muted">
                 <input type="checkbox" checked={removePassword} onChange={(event) => setRemovePassword(event.target.checked)} />
-                {tr('Remove the current password', 'Supprimer le mot de passe actuel', 'Ø¥Ø²Ø§Ù„Ø© ÙƒÙ„Ù…Ø© Ø§Ù„Ø³Ø± Ø§Ù„Ø­Ø§Ù„ÙŠØ©')}
+                {tr('Remove the current password', 'Supprimer le mot de passe actuel', 'إزالة كلمة السر الحالية')}
               </label>
             )}
           </div>
           <div className="sm:col-span-2">
-            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{tr('Word categories', 'CatÃ©gories de mots', 'ÙØ¦Ø§Øª Ø§Ù„ÙƒÙ„Ù…Ø§Øª')}</div>
+            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{tr('Word categories', 'Catégories de mots', 'فئات الكلمات')}</div>
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(CATEGORY_META) as WordCategory[]).filter((c) => c !== 'custom').map((category) => (
                 <Chip key={category} active={categories.includes(category)} onClick={() => toggleCategory(category)}>{CATEGORY_META[category].icon} {lang === 'fr' ? CATEGORY_META[category].fr : lang === 'ar' ? CATEGORY_META[category].ar : CATEGORY_META[category].en}</Chip>
@@ -552,7 +552,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       </Modal>
 
       <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-muted">
-        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={14} /> <span>{tr('You are', 'Vous Ãªtes', 'Ø£Ù†Øª')} <bdi className="font-medium text-cream/80">{profile.displayName}</bdi> Â· {room.hostId === session.myId ? tr('host', 'hÃ´te', 'Ø§Ù„Ù…Ø¶ÙŠÙ') : tr('guest', 'invitÃ©', 'Ø¶ÙŠÙ')}</span>
+        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={14} /> <span>{tr('You are', 'Vous êtes', 'أنت')} <bdi className="font-medium text-cream/80">{profile.displayName}</bdi> · {room.hostId === session.myId ? tr('host', 'hôte', 'المضيف') : tr('guest', 'invité', 'ضيف')}</span>
       </div>
     </div>
   );
@@ -699,10 +699,10 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8">
       <div className="text-center">
-        <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-pill border border-gold/30 bg-gold/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold"><Icon name="trophy" size={12} /> {tr('Match complete', 'Match terminÃ©', 'Ø§Ù†ØªÙ‡Øª Ø§Ù„Ù…Ø¨Ø§Ø±Ø§Ø©')}</div>
-        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{place === 1 ? tr('You took the crown!', 'Vous avez gagnÃ© !', 'ÙØ²Øª Ø¨Ø§Ù„ØªØ§Ø¬!') : tr(`You placed #${place}`, `Vous Ãªtes #${place}`, `Ø§Ø­ØªÙ„Ù„Øª Ø§Ù„Ù…Ø±ØªØ¨Ø© #${place}`)}</h1>
+        <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-pill border border-gold/30 bg-gold/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold"><Icon name="trophy" size={12} /> {tr('Match complete', 'Match terminé', 'انتهت المباراة')}</div>
+        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{place === 1 ? tr('You took the crown!', 'Vous avez gagné !', 'فزت بالتاج!') : tr(`You placed #${place}`, `Vous êtes #${place}`, `احتللت المرتبة #${place}`)}</h1>
         <p className="mt-1 text-sm text-muted">
-          {me?.score ?? 0} {tr('points', 'points', 'Ù†Ù‚Ø·Ø©')} Â· {serverSaved ? tr('verified and saved by the game server', 'vÃ©rifiÃ© et enregistrÃ© par le serveur', 'ØªÙ… Ø§Ù„ØªØ­Ù‚Ù‚ ÙˆØ§Ù„Ø­ÙØ¸ Ù…Ù† Ø§Ù„Ø®Ø§Ø¯Ù…') : tr('saved in this browser', 'enregistrÃ© dans ce navigateur', 'Ù…Ø­ÙÙˆØ¸ ÙÙŠ Ù‡Ø°Ø§ Ø§Ù„Ù…ØªØµÙØ­')} Â· +{45 + Math.round((me?.score ?? 0) / 4)} XP
+          {me?.score ?? 0} {tr('points', 'points', 'نقطة')} · {serverSaved ? tr('verified and saved by the game server', 'vérifié et enregistré par le serveur', 'تم التحقق والحفظ من الخادم') : tr('saved in this browser', 'enregistré dans ce navigateur', 'محفوظ في هذا المتصفح')} · +{45 + Math.round((me?.score ?? 0) / 4)} XP
         </p>
       </div>
 
@@ -713,21 +713,21 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
             <div key={player.id} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${player.id === session.myId ? 'bg-accent/8' : ''}`}>
               <span className={`w-5 text-center font-display text-xs font-bold ${index === 0 ? 'text-gold' : 'text-muted'}`}>{index + 1}</span>
               <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={26} />
-              <span className="min-w-0 flex-1 truncate text-xs font-medium text-cream">{player.name} {player.id === session.myId && <span className="text-accent">({tr('you', 'vous', 'Ø£Ù†Øª')})</span>} {player.isBot && <span className="text-[9px] text-muted">{tr('bot', 'bot', 'Ø¨ÙˆØª')}</span>}</span>
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-cream">{player.name} {player.id === session.myId && <span className="text-accent">({tr('you', 'vous', 'أنت')})</span>} {player.isBot && <span className="text-[9px] text-muted">{tr('bot', 'bot', 'بوت')}</span>}</span>
               <span className="font-display text-xs font-bold">{player.score}</span>
             </div>
           ))}
         </div>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {session.isHost ? (
-            <Button icon="refresh" onClick={session.playAgain}>{tr('Play again', 'Rejouer', 'Ø§Ù„Ø¹Ø¨ Ù…Ø±Ø© Ø£Ø®Ø±Ù‰')}</Button>
+            <Button icon="refresh" onClick={session.playAgain}>{tr('Play again', 'Rejouer', 'العب مرة أخرى')}</Button>
           ) : (
-            <Button variant="secondary" disabled icon="clock">{tr('Waiting for host', 'En attente de lâ€™hÃ´te', 'ÙÙŠ Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù…Ø¶ÙŠÙ')}</Button>
+            <Button variant="secondary" disabled icon="clock">{tr('Waiting for host', 'En attente de l’hôte', 'في انتظار المضيف')}</Button>
           )}
-          <Button variant="secondary" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Back to lobby', 'Retour au salon', 'Ø¹ÙˆØ¯Ø© Ø¥Ù„Ù‰ Ø§Ù„Ù„ÙˆØ¨ÙŠ')}</Button>
-          <Button variant="ghost" icon="user" onClick={() => go('/profile')}>{tr('View profile', 'Voir le profil', 'Ø¹Ø±Ø¶ Ø§Ù„Ù…Ù„Ù')}</Button>
+          <Button variant="secondary" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
+          <Button variant="ghost" icon="user" onClick={() => go('/profile')}>{tr('View profile', 'Voir le profil', 'عرض الملف')}</Button>
         </div>
-        <p className="mt-3 text-center text-[10px] text-muted">{cloudUser ? tr(`Signed in as ${profile.displayName} Â· results are verified by the server`, `ConnectÃ© en tant que ${profile.displayName} Â· rÃ©sultats vÃ©rifiÃ©s par le serveur`, `Ù…Ø³Ø¬Ù„ Ø¨Ø§Ø³Ù… ${profile.displayName} Â· Ø§Ù„Ù†ØªØ§Ø¦Ø¬ Ù…ÙˆØ«Ù‚Ø© Ù…Ù† Ø§Ù„Ø®Ø§Ø¯Ù…`) : tr('Guest session Â· results stay in this browser', 'Session invitÃ© Â· rÃ©sultats conservÃ©s dans ce navigateur', 'Ø¬Ù„Ø³Ø© Ø¶ÙŠÙ Â· Ø§Ù„Ù†ØªØ§Ø¦Ø¬ Ù…Ø­ÙÙˆØ¸Ø© ÙÙŠ Ù‡Ø°Ø§ Ø§Ù„Ù…ØªØµÙØ­')}</p>
+        <p className="mt-3 text-center text-[10px] text-muted">{cloudUser ? tr(`Signed in as ${profile.displayName} · results are verified by the server`, `Connecté en tant que ${profile.displayName} · résultats vérifiés par le serveur`, `مسجل باسم ${profile.displayName} · النتائج موثقة من الخادم`) : tr('Guest session · results stay in this browser', 'Session invité · résultats conservés dans ce navigateur', 'جلسة ضيف · النتائج محفوظة في هذا المتصفح')}</p>
       </Card>
       <OthersCelebration room={room} session={session} />
     </div>
@@ -766,10 +766,10 @@ export function GameRoom({ code }: { code: string }) {
         onClick={() => setVipBannerShow(null)}
         className="vip-banner pointer-events-auto flex items-center gap-2.5 px-5 py-3"
         data-style={vipBannerShow.style}
-        aria-label={tr('VIP joined', 'VIP entrÃ©', 'Ø§Ù†Ø¶Ù… VIP')}
+        aria-label={tr('VIP joined', 'VIP entré', 'انضم VIP')}
       >
         <Icon name="crown" size={18} />
-        <span className="text-sm font-bold"><bdi>{vipBannerShow.name}</bdi> {tr('joined the room', 'a rejoint le salon', 'Ø§Ù†Ø¶Ù… Ø¥Ù„Ù‰ Ø§Ù„ØºØ±ÙØ©')}</span>
+        <span className="text-sm font-bold"><bdi>{vipBannerShow.name}</bdi> {tr('joined the room', 'a rejoint le salon', 'انضم إلى الغرفة')}</span>
         <VipBadge />
       </button>
     </div>
@@ -898,7 +898,7 @@ export function GameRoom({ code }: { code: string }) {
       toast(result.error, 'error');
       return;
     }
-    toast(tr('Report sent to the moderators', 'Signalement envoyÃ© aux modÃ©rateurs', 'ØªÙ… Ø¥Ø±Ø³Ø§Ù„ Ø§Ù„Ø¨Ù„Ø§Øº Ø¥Ù„Ù‰ Ø§Ù„Ù…Ø´Ø±ÙÙŠÙ†'), 'success');
+    toast(tr('Report sent to the moderators', 'Signalement envoyé aux modérateurs', 'تم إرسال البلاغ إلى المشرفين'), 'success');
     setReportTarget(null);
     setReportDetails('');
   };
@@ -939,8 +939,8 @@ export function GameRoom({ code }: { code: string }) {
     <Modal
       open={Boolean(actionTarget)}
       onClose={() => setActionTarget(null)}
-      title={actionTarget ? tr(`Player actions: ${actionTarget.name}`, `Actions du joueur : ${actionTarget.name}`, `Ø¥Ø¬Ø±Ø§Ø¡Ø§Øª Ø§Ù„Ù„Ø§Ø¹Ø¨: ${actionTarget.name}`) : tr('Player actions', 'Actions du joueur', 'Ø¥Ø¬Ø±Ø§Ø¡Ø§Øª Ø§Ù„Ù„Ø§Ø¹Ø¨')}
-      footer={<Button variant="ghost" onClick={() => setActionTarget(null)}>{tr('Close', 'Fermer', 'Ø¥ØºÙ„Ø§Ù‚')}</Button>}
+      title={actionTarget ? tr(`Player actions: ${actionTarget.name}`, `Actions du joueur : ${actionTarget.name}`, `إجراءات اللاعب: ${actionTarget.name}`) : tr('Player actions', 'Actions du joueur', 'إجراءات اللاعب')}
+      footer={<Button variant="ghost" onClick={() => setActionTarget(null)}>{tr('Close', 'Fermer', 'إغلاق')}</Button>}
     >
       {actionTarget && (
         <div className="space-y-2">
@@ -949,14 +949,14 @@ export function GameRoom({ code }: { code: string }) {
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-cream">{actionTarget.name}</div>
               <div className="text-[10px] text-muted">
-                {actionTarget.isBot ? tr('MIMO bot', 'Bot MIMO', 'Ø¨ÙˆØª MIMO') : actionTarget.id === room?.hostId ? tr('Room host', 'HÃ´te du salon', 'Ù…Ø¶ÙŠÙ Ø§Ù„ØºØ±ÙØ©') : actionTarget.connected ? tr('Online player', 'Joueur en ligne', 'Ù„Ø§Ø¹Ø¨ Ù…ØªØµÙ„') : tr('Disconnected', 'DÃ©connectÃ©', 'ØºÙŠØ± Ù…ØªØµÙ„')}
+                {actionTarget.isBot ? tr('MIMO bot', 'Bot MIMO', 'بوت MIMO') : actionTarget.id === room?.hostId ? tr('Room host', 'Hôte du salon', 'مضيف الغرفة') : actionTarget.connected ? tr('Online player', 'Joueur en ligne', 'لاعب متصل') : tr('Disconnected', 'Déconnecté', 'غير متصل')}
               </div>
             </div>
           </div>
           {friend ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" icon="chat" onClick={() => { setDmFriend(friend); setActionTarget(null); }}>{tr('Message', 'Message', 'Ø±Ø³Ø§Ù„Ø©')}</Button>
-              <Button variant="ghost" icon="trash" onClick={() => { removeFriend(friend.id); setActionTarget(null); }}>{tr('Remove friend', 'Retirer lâ€™ami', 'Ø¥Ø²Ø§Ù„Ø© Ø§Ù„ØµØ¯ÙŠÙ‚')}</Button>
+              <Button variant="secondary" icon="chat" onClick={() => { setDmFriend(friend); setActionTarget(null); }}>{tr('Message', 'Message', 'رسالة')}</Button>
+              <Button variant="ghost" icon="trash" onClick={() => { removeFriend(friend.id); setActionTarget(null); }}>{tr('Remove friend', 'Retirer l’ami', 'إزالة الصديق')}</Button>
             </div>
           ) : (
             <Button
@@ -966,15 +966,15 @@ export function GameRoom({ code }: { code: string }) {
               disabled={!canAddFriend(actionTarget)}
               onClick={() => addFriend(actionTarget)}
             >
-              {tr('Add friend', 'Ajouter un ami', 'Ø¥Ø¶Ø§ÙØ© ØµØ¯ÙŠÙ‚')}
+              {tr('Add friend', 'Ajouter un ami', 'إضافة صديق')}
             </Button>
           )}
           <Button className="w-full" variant="secondary" icon="flag" disabled={actionTarget.isBot} onClick={() => { setReportTarget(actionTarget); setActionTarget(null); }}>
-            {tr('Report player', 'Signaler le joueur', 'Ø§Ù„Ø¥Ø¨Ù„Ø§Øº Ø¹Ù† Ø§Ù„Ù„Ø§Ø¹Ø¨')}
+            {tr('Report player', 'Signaler le joueur', 'الإبلاغ عن اللاعب')}
           </Button>
           {session.isHost && actionTarget.id !== session.myId && (
             <Button className="w-full" variant="danger" icon="x" onClick={() => { session.kick(actionTarget.id); setActionTarget(null); }}>
-              {tr('Kick from room', 'Retirer du salon', 'Ø·Ø±Ø¯ Ù…Ù† Ø§Ù„ØºØ±ÙØ©')}
+              {tr('Kick from room', 'Retirer du salon', 'طرد من الغرفة')}
             </Button>
           )}
         </div>
@@ -994,32 +994,32 @@ export function GameRoom({ code }: { code: string }) {
               </div>
               <h1 className="mt-3 font-display text-xl font-bold">
                 {joinError.code === 'room_not_found'
-                  ? tr('Room not found', 'Salon introuvable', 'Ø§Ù„ØºØ±ÙØ© ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯Ø©')
+                  ? tr('Room not found', 'Salon introuvable', 'الغرفة غير موجودة')
                   : joinError.code === 'bad_password'
-                  ? tr('This room is locked', 'Ce salon est verrouillÃ©', 'Ù‡Ø°Ù‡ Ø§Ù„ØºØ±ÙØ© Ù…Ù‚ÙÙ„Ø©')
+                  ? tr('This room is locked', 'Ce salon est verrouillé', 'هذه الغرفة مقفلة')
                   : joinError.code === 'room_full'
-                    ? tr('This room is full', 'Ce salon est complet', 'Ù‡Ø°Ù‡ Ø§Ù„ØºØ±ÙØ© Ù…Ù…ØªÙ„Ø¦Ø©')
+                    ? tr('This room is full', 'Ce salon est complet', 'هذه الغرفة ممتلئة')
                     : joinError.code === 'already_connected'
-                      ? tr('Already open in another tab', 'DÃ©jÃ  ouvert dans un autre onglet', 'Ù…ÙØªÙˆØ­ ÙÙŠ ØªØ¨ÙˆÙŠØ¨ Ø¢Ø®Ø±')
+                      ? tr('Already open in another tab', 'Déjà ouvert dans un autre onglet', 'مفتوح في تبويب آخر')
                       : joinError.code === 'kicked'
-                        ? tr('You were removed from this room', 'Vous avez Ã©tÃ© retirÃ© de ce salon', 'ØªÙ…Øª Ø¥Ø²Ø§Ù„ØªÙƒ Ù…Ù† Ù‡Ø°Ù‡ Ø§Ù„ØºØ±ÙØ©')
-                        : tr('Could not join the room', 'Impossible de rejoindre le salon', 'ØªØ¹Ø°Ø± Ø§Ù„Ø§Ù†Ø¶Ù…Ø§Ù… Ø¥Ù„Ù‰ Ø§Ù„ØºØ±ÙØ©')}
+                        ? tr('You were removed from this room', 'Vous avez été retiré de ce salon', 'تمت إزالتك من هذه الغرفة')
+                        : tr('Could not join the room', 'Impossible de rejoindre le salon', 'تعذر الانضمام إلى الغرفة')}
               </h1>
               {joinError.code !== 'kicked' && (
                 <p className="mt-1 text-sm text-muted">
                   {joinError.code === 'room_not_found'
-                    ? tr('That room code does not exist. Check the code and try again.', 'Ce code de salon nâ€™existe pas. VÃ©rifiez le code et rÃ©essayez.', 'Ø±Ù…Ø² Ø§Ù„ØºØ±ÙØ© ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯. ØªØ­Ù‚Ù‚ Ù…Ù† Ø§Ù„Ø±Ù…Ø² ÙˆØ­Ø§ÙˆÙ„ Ù…Ø±Ø© Ø£Ø®Ø±Ù‰.')
+                    ? tr('That room code does not exist. Check the code and try again.', 'Ce code de salon n’existe pas. Vérifiez le code et réessayez.', 'رمز الغرفة غير موجود. تحقق من الرمز وحاول مرة أخرى.')
                     : joinError.code === 'bad_password'
-                      ? tr('That room password is not right.', 'Ce mot de passe est incorrect.', 'ÙƒÙ„Ù…Ø© Ø³Ø± Ø§Ù„ØºØ±ÙØ© ØºÙŠØ± ØµØ­ÙŠØ­Ø©.')
+                      ? tr('That room password is not right.', 'Ce mot de passe est incorrect.', 'كلمة سر الغرفة غير صحيحة.')
                       : joinError.code === 'room_full'
-                        ? tr('This room is full. Try another room.', 'Ce salon est complet. Essayez-en un autre.', 'Ù‡Ø°Ù‡ Ø§Ù„ØºØ±ÙØ© Ù…Ù…ØªÙ„Ø¦Ø©. Ø¬Ø±Ù‘Ø¨ ØºØ±ÙØ© Ø£Ø®Ø±Ù‰.')
+                        ? tr('This room is full. Try another room.', 'Ce salon est complet. Essayez-en un autre.', 'هذه الغرفة ممتلئة. جرّب غرفة أخرى.')
                         : joinError.code === 'bad_identity'
-                          ? tr('Choose a name and try again.', 'Choisissez un nom et rÃ©essayez.', 'Ø§Ø®ØªØ± Ø§Ø³Ù…Ø§Ù‹ ÙˆØ­Ø§ÙˆÙ„ Ù…Ø±Ø© Ø£Ø®Ø±Ù‰.')
+                          ? tr('Choose a name and try again.', 'Choisissez un nom et réessayez.', 'اختر اسماً وحاول مرة أخرى.')
                           : joinError.message}
                 </p>
               )}
               {joinError.code === 'kicked' && (
-                <p className="mt-1 text-sm text-muted">{tr('The host removed you. Ask them to allow you back from the room lobby, or join another room.', 'Lâ€™hÃ´te vous a retirÃ©. Demandez-lui de vous rÃ©admettre depuis le salon, ou rejoignez-en un autre.', 'Ø£Ø²Ø§Ù„Ùƒ Ø§Ù„Ù…Ø¶ÙŠÙ. Ø§Ø·Ù„Ø¨ Ù…Ù†Ù‡ Ø§Ù„Ø³Ù…Ø§Ø­ Ù„Ùƒ Ø¨Ø§Ù„Ø¹ÙˆØ¯Ø© Ù…Ù† Ø§Ù„ØºØ±ÙØ©ØŒ Ø£Ùˆ Ø§Ù†Ø¶Ù… Ø¥Ù„Ù‰ ØºØ±ÙØ© Ø£Ø®Ø±Ù‰.')}</p>
+                <p className="mt-1 text-sm text-muted">{tr('The host removed you. Ask them to allow you back from the room lobby, or join another room.', 'L’hôte vous a retiré. Demandez-lui de vous réadmettre depuis le salon, ou rejoignez-en un autre.', 'أزالك المضيف. اطلب منه السماح لك بالعودة من الغرفة، أو انضم إلى غرفة أخرى.')}</p>
               )}
               {joinError.code === 'bad_password' && (
                 <form
@@ -1033,32 +1033,32 @@ export function GameRoom({ code }: { code: string }) {
                     type="password"
                     value={joinPassword}
                     onChange={(event) => setJoinPassword(event.target.value)}
-                    placeholder={tr('Room password', 'Mot de passe du salon', 'ÙƒÙ„Ù…Ø© Ø³Ø± Ø§Ù„ØºØ±ÙØ©')}
+                    placeholder={tr('Room password', 'Mot de passe du salon', 'كلمة سر الغرفة')}
                     autoFocus
                     className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-ink-2 px-3 text-sm text-cream placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
                   />
-                  <Button type="submit" icon="door" disabled={!joinPassword.trim()}>{tr('Enter', 'Entrer', 'Ø¯Ø®ÙˆÙ„')}</Button>
+                  <Button type="submit" icon="door" disabled={!joinPassword.trim()}>{tr('Enter', 'Entrer', 'دخول')}</Button>
                 </form>
               )}
               {joinError.code === 'already_connected' && (
-                <p className="mt-2 text-[11px] text-muted">{tr('Close the other tab or window, then try again. Reconnecting with the same saved session is automatic.', 'Fermez lâ€™autre onglet ou fenÃªtre, puis rÃ©essayez. La reconnexion avec la mÃªme session est automatique.', 'Ø£ØºÙ„Ù‚ Ø§Ù„ØªØ¨ÙˆÙŠØ¨ Ø£Ùˆ Ø§Ù„Ù†Ø§ÙØ°Ø© Ø§Ù„Ø£Ø®Ø±Ù‰ Ø«Ù… Ø­Ø§ÙˆÙ„ Ù…Ø±Ø© Ø£Ø®Ø±Ù‰. Ø¥Ø¹Ø§Ø¯Ø© Ø§Ù„Ø§ØªØµØ§Ù„ Ø¨Ù†ÙØ³ Ø§Ù„Ø¬Ù„Ø³Ø© ØªÙ„Ù‚Ø§Ø¦ÙŠØ©.')}</p>
+                <p className="mt-2 text-[11px] text-muted">{tr('Close the other tab or window, then try again. Reconnecting with the same saved session is automatic.', 'Fermez l’autre onglet ou fenêtre, puis réessayez. La reconnexion avec la même session est automatique.', 'أغلق التبويب أو النافذة الأخرى ثم حاول مرة أخرى. إعادة الاتصال بنفس الجلسة تلقائية.')}</p>
               )}
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 
-                <Button variant="ghost" onClick={() => go('/lobby')}>{tr('Back to lobby', 'Retour au salon', 'Ø¹ÙˆØ¯Ø© Ø¥Ù„Ù‰ Ø§Ù„Ù„ÙˆØ¨ÙŠ')}</Button>
+                <Button variant="ghost" onClick={() => go('/lobby')}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
               </div>
             </>
           ) : session.status === 'open' || session.status === 'connecting' || session.status === 'reconnecting' ? (
             <>
-              <LoadingMark label={tr('Connecting to the room', 'Connexion au salon', 'Ø¬Ø§Ø±Ù Ø§Ù„Ø§ØªØµØ§Ù„ Ø¨Ø§Ù„ØºØ±ÙØ©')} />
-              <p className="mt-2 max-w-sm text-xs text-muted">{tr('Connecting to the live room. Please wait while the server confirms your player session.', 'Connexion Ã  la salle en direct. Veuillez patienter pendant que le serveur confirme votre session.', 'Ø¬Ø§Ø±Ù Ø§Ù„Ø§ØªØµØ§Ù„ Ø¨Ø§Ù„ØºØ±ÙØ© Ø§Ù„Ù…Ø¨Ø§Ø´Ø±Ø©. Ø§Ù†ØªØ¸Ø± Ù‚Ù„ÙŠÙ„Ø§Ù‹ Ø¨ÙŠÙ†Ù…Ø§ ÙŠØ¤ÙƒØ¯ Ø§Ù„Ø®Ø§Ø¯Ù… Ø¬Ù„Ø³ØªÙƒ.')}</p>
+              <LoadingMark label={tr('Connecting to the room', 'Connexion au salon', 'جارٍ الاتصال بالغرفة')} />
+              <p className="mt-2 max-w-sm text-xs text-muted">{tr('Connecting to the live room. Please wait while the server confirms your player session.', 'Connexion à la salle en direct. Veuillez patienter pendant que le serveur confirme votre session.', 'جارٍ الاتصال بالغرفة المباشرة. انتظر قليلاً بينما يؤكد الخادم جلستك.')}</p>
             </>
           ) : (
             <>
-              <EmptyState icon="alert" title={tr('Room unavailable', 'Salon indisponible', 'Ø§Ù„ØºØ±ÙØ© ØºÙŠØ± Ù…ØªØ§Ø­Ø©')} text={tr('The live server could not confirm this room. Check your connection, practise with bots, or return to the lobby.', 'Le serveur nâ€™a pas pu confirmer ce salon. VÃ©rifiez votre connexion, entraÃ®nez-vous avec des bots ou retournez au salon.', 'ØªØ¹Ø°Ø± Ø¹Ù„Ù‰ Ø§Ù„Ø®Ø§Ø¯Ù… ØªØ£ÙƒÙŠØ¯ Ù‡Ø°Ù‡ Ø§Ù„ØºØ±ÙØ©. ØªØ­Ù‚Ù‚ Ù…Ù† Ø§ØªØµØ§Ù„ÙƒØŒ ØªØ¯Ø±Ù‘Ø¨ Ù…Ø¹ Ø§Ù„Ø¨ÙˆØªØ§ØªØŒ Ø£Ùˆ Ø¹Ø¯ Ø¥Ù„Ù‰ Ø§Ù„Ù„ÙˆØ¨ÙŠ.')} />
+              <EmptyState icon="alert" title={tr('Room unavailable', 'Salon indisponible', 'الغرفة غير متاحة')} text={tr('The live server could not confirm this room. Check your connection, practise with bots, or return to the lobby.', 'Le serveur n’a pas pu confirmer ce salon. Vérifiez votre connexion, entraînez-vous avec des bots ou retournez au salon.', 'تعذر على الخادم تأكيد هذه الغرفة. تحقق من اتصالك، تدرّب مع البوتات، أو عد إلى اللوبي.')} />
               <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="secondary" icon="pencil" onClick={session.switchToPractice}>{tr('Practice with bots', 'Sâ€™entraÃ®ner avec des bots', 'Ø§Ù„ØªØ¯Ø±Ù‘Ø¨ Ù…Ø¹ Ø§Ù„Ø¨ÙˆØªØ§Øª')}</Button>
-                <Button variant="ghost" onClick={() => go('/lobby')}>{tr('Back to lobby', 'Retour au salon', 'Ø¹ÙˆØ¯Ø© Ø¥Ù„Ù‰ Ø§Ù„Ù„ÙˆØ¨ÙŠ')}</Button>
+                <Button variant="secondary" icon="pencil" onClick={session.switchToPractice}>{tr('Practice with bots', 'S’entraîner avec des bots', 'التدرّب مع البوتات')}</Button>
+                <Button variant="ghost" onClick={() => go('/lobby')}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
               </div>
             </>
           )}
@@ -1094,10 +1094,10 @@ export function GameRoom({ code }: { code: string }) {
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <span className="rounded-pill border border-line bg-ink-2/70 px-2 py-1 text-[10px] font-semibold text-muted">
-                  {room.settings.pointsGoal > 0 ? tr(`First to ${room.settings.pointsGoal}`, `Premier Ã  ${room.settings.pointsGoal}`, `Ø§Ù„Ù‡Ø¯Ù ${room.settings.pointsGoal}`) : tr('Endless', 'Sans fin', 'Ø¨Ù„Ø§ Ù†Ù‡Ø§ÙŠØ©')}
+                  {room.settings.pointsGoal > 0 ? tr(`First to ${room.settings.pointsGoal}`, `Premier à ${room.settings.pointsGoal}`, `الهدف ${room.settings.pointsGoal}`) : tr('Endless', 'Sans fin', 'بلا نهاية')}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-pill border border-accent/30 bg-accent/10 px-2 py-1 text-[10px] font-semibold text-accent">
-                  <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? 'â€¦'}
+                  <Icon name="pencil" size={10} /> {room.players.find((p) => p.id === room.drawerId)?.name ?? '…'}
                 </span>
               </div>
               <WordDisplay room={room} isDrawer={isDrawer} />
@@ -1120,8 +1120,8 @@ export function GameRoom({ code }: { code: string }) {
                 <div className="grid h-full place-items-center p-6 text-center">
                   <div>
                     <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-[#40202B]/20 bg-white/60 text-[#A3162D]"><Icon name="pencil" size={24} /></div>
-                    <div className="font-display text-lg font-bold text-[#211219]">{tr(`${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Quelquâ€™un'} choisit un mot`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Ø´Ø®Øµ Ù…Ø§'} ÙŠØ®ØªØ§Ø± ÙƒÙ„Ù…Ø©`)}</div>
-                    <div className="mt-1 text-xs text-[#211219]/50">{tr(`Drawing starts in ${room.timeLeft}sâ€¦`, `Le dessin commence dans ${room.timeLeft}sâ€¦`, `ÙŠØ¨Ø¯Ø£ Ø§Ù„Ø±Ø³Ù… Ø®Ù„Ø§Ù„ ${room.timeLeft} Ø«ÙˆØ§Ù†Ùâ€¦`)}</div>
+                    <div className="font-display text-lg font-bold text-[#211219]">{tr(`${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Someone'} is choosing a word`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'Quelqu’un'} choisit un mot`, `${room.players.find((p) => p.id === room.drawerId)?.name ?? 'شخص ما'} يختار كلمة`)}</div>
+                    <div className="mt-1 text-xs text-[#211219]/50">{tr(`Drawing starts in ${room.timeLeft}s…`, `Le dessin commence dans ${room.timeLeft}s…`, `يبدأ الرسم خلال ${room.timeLeft} ثوانٍ…`)}</div>
                     <div className="mt-3 flex justify-center gap-1">
                       {[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#A3162D]/60" style={{ animationDelay: `${i * 120}ms` }} />)}
                     </div>
@@ -1133,10 +1133,10 @@ export function GameRoom({ code }: { code: string }) {
                 <div className="absolute inset-0 grid place-items-center bg-ink/55 p-4 backdrop-blur-[2px]">
                   <div className="w-full max-w-md rounded-2xl border border-line bg-ink-2/95 p-4 shadow-2xl">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-display text-sm font-bold text-cream">{tr('Choose your word', 'Choisis ton mot', 'Ø§Ø®ØªØ± ÙƒÙ„Ù…ØªÙƒ')}</h3>
+                      <h3 className="font-display text-sm font-bold text-cream">{tr('Choose your word', 'Choisis ton mot', 'اختر كلمتك')}</h3>
                       <span className="flex items-center gap-1 text-[10px] text-muted"><Icon name="clock" size={11} /> {room.timeLeft}s</span>
                     </div>
-                    <p className="mt-0.5 text-[10px] text-muted">{tr('Pick something you can sketch before the timer ends.', 'Choisis quelque chose de facile Ã  dessiner avant la fin du temps.', 'Ø§Ø®ØªØ± Ø´ÙŠØ¦Ø§Ù‹ ÙŠÙ…ÙƒÙ†Ùƒ Ø±Ø³Ù…Ù‡ Ù‚Ø¨Ù„ Ø§Ù†ØªÙ‡Ø§Ø¡ Ø§Ù„ÙˆÙ‚Øª.')}</p>
+                    <p className="mt-0.5 text-[10px] text-muted">{tr('Pick something you can sketch before the timer ends.', 'Choisis quelque chose de facile à dessiner avant la fin du temps.', 'اختر شيئاً يمكنك رسمه قبل انتهاء الوقت.')}</p>
                     <div className="mt-3 space-y-2">
                       {room.wordChoices.map((word, index) => (
                         <button
@@ -1183,7 +1183,7 @@ export function GameRoom({ code }: { code: string }) {
                         <span className="font-bold text-gold">+{room.lastRound.drawerPoints}</span>
                       </div>
                     ) : null}
-                    <div className="mt-2 text-[10px] text-muted">Next turn in {room.timeLeft}sâ€¦</div>
+                    <div className="mt-2 text-[10px] text-muted">Next turn in {room.timeLeft}s…</div>
                   </div>
                 </div>
               )}
@@ -1241,7 +1241,7 @@ export function GameRoom({ code }: { code: string }) {
         open={Boolean(reportTarget)}
         onClose={() => setReportTarget(null)}
         title={`Report ${reportTarget?.name ?? 'player'}`}
-        footer={<><Button variant="ghost" onClick={() => setReportTarget(null)}>Cancel</Button><Button variant="danger" icon="flag" disabled={reportBusy} onClick={() => void submitPlayerReport()}>{reportBusy ? 'Sendingâ€¦' : 'Send report'}</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setReportTarget(null)}>Cancel</Button><Button variant="danger" icon="flag" disabled={reportBusy} onClick={() => void submitPlayerReport()}>{reportBusy ? 'Sending…' : 'Send report'}</Button></>}
       >
         <div className="space-y-3">
           <p className="text-xs text-muted">Moderators review reports with the room code and your account. False reports can be moderated too.</p>
@@ -1270,8 +1270,8 @@ function RoomTopBar({ room, onShare, status }: { room: RoomView; onShare: () => 
   const connection =
     status === 'open' ? 'live' : status === 'local' ? 'practice' : status === 'connecting' || status === 'reconnecting' ? 'reconnecting' : 'offline';
   const copyCode = async () => {
-    if (await copyText(room.code)) toast(tr('Room code copied', 'Code du salon copiÃ©', 'ØªÙ… Ù†Ø³Ø® Ø±Ù…Ø² Ø§Ù„ØºØ±ÙØ©'), 'success');
-    else toast(tr('Could not copy the code', 'Impossible de copier le code', 'ØªØ¹Ø°Ø± Ù†Ø³Ø® Ø§Ù„Ø±Ù…Ø²'), 'error');
+    if (await copyText(room.code)) toast(tr('Room code copied', 'Code du salon copié', 'تم نسخ رمز الغرفة'), 'success');
+    else toast(tr('Could not copy the code', 'Impossible de copier le code', 'تعذر نسخ الرمز'), 'error');
   };
   return (
     <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
@@ -1282,8 +1282,8 @@ function RoomTopBar({ room, onShare, status }: { room: RoomView; onShare: () => 
           <div className="min-w-0">
             <div className="hidden truncate text-xs font-semibold text-cream sm:block">{room.settings.name}</div>
             <div className="flex items-center gap-1 text-[9px] text-muted">
-              <button onClick={copyCode} className="font-mono tracking-widest transition hover:text-cream" title={tr('Copy room code', 'Copier le code', 'Ù†Ø³Ø® Ø§Ù„Ø±Ù…Ø²')} aria-label={tr('Copy room code', 'Copier le code', 'Ù†Ø³Ø® Ø§Ù„Ø±Ù…Ø²')}>{room.code} â§‰</button>
-              <span className="hidden sm:inline">Â·</span>
+              <button onClick={copyCode} className="font-mono tracking-widest transition hover:text-cream" title={tr('Copy room code', 'Copier le code', 'نسخ الرمز')} aria-label={tr('Copy room code', 'Copier le code', 'نسخ الرمز')}>{room.code} ⧉</button>
+              <span className="hidden sm:inline">·</span>
               <span className="hidden items-center gap-0.5 sm:inline-flex"><Icon name="users" size={8} /> {room.players.length}</span>
               <ConnectionBadge status={connection} className="ms-1" />
             </div>
@@ -1293,7 +1293,7 @@ function RoomTopBar({ room, onShare, status }: { room: RoomView; onShare: () => 
           <button
             type="button"
             onClick={() => setFriendsDrawerOpen(true)}
-            aria-label={tr('Friends', 'Amis', 'Ø§Ù„Ø£ØµØ¯Ù‚Ø§Ø¡')}
+            aria-label={tr('Friends', 'Amis', 'الأصدقاء')}
             className="focus-ring relative grid h-10 w-10 place-items-center rounded-xl border border-line bg-ink-2 text-muted transition hover:border-accent/40 hover:text-cream"
           >
             <Icon name="users" size={17} />
@@ -1302,12 +1302,12 @@ function RoomTopBar({ room, onShare, status }: { room: RoomView; onShare: () => 
             )}
           </button>
           <VolumeButton />
-          <IconButton name="link" label={tr('Copy invite link', 'Copier le lien dâ€™invitation', 'Ù†Ø³Ø® Ø±Ø§Ø¨Ø· Ø§Ù„Ø¯Ø¹ÙˆØ©')} onClick={onShare} />
+          <IconButton name="link" label={tr('Copy invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة')} onClick={onShare} />
           <div className="hidden sm:block">
-            <Button variant="secondary" size="sm" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Leave room', 'Quitter', 'Ù…ØºØ§Ø¯Ø±Ø©')}</Button>
+            <Button variant="secondary" size="sm" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
           </div>
           <div className="sm:hidden">
-            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'Ù…ØºØ§Ø¯Ø±Ø© Ø§Ù„ØºØ±ÙØ©')} onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }} />
+            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }} />
           </div>
         </div>
       </div>
