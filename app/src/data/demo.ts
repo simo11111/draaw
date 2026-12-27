@@ -28,6 +28,33 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'podium', title: 'Podium Finish', desc: 'Finish in the top 3 of a match.', icon: 'medal', rarity: 'common', xp: 80, color: '#F5C66B' },
 ] as AchievementDef[];
 
+/** Localized achievement names/descriptions: [title, desc] per language. */
+export const ACHIEVEMENT_TEXT: Record<string, { fr: [string, string]; ar: [string, string] }> = {
+  'first-game': { fr: ['Première partie', 'Jouez votre toute première partie sur MIMO DRAW.'], ar: ['أول مباراة', 'العب أول مباراة لك في MIMO DRAW.'] },
+  'first-win': { fr: ['Première victoire', 'Terminez une partie en première place.'], ar: ['أول فوز', 'أنهِ مباراة في المرتبة الأولى.'] },
+  'perfect-round': { fr: ['Manche parfaite', 'Devinez tous les mots d’une manche sans erreur.'], ar: ['جولة مثالية', 'خمّن كل كلمات جولة دون أي خطأ.'] },
+  'fast-guesser': { fr: ['Rapide', 'Devinez un mot en moins de cinq secondes.'], ar: ['سريع التخمين', 'خمّن كلمة في أقل من خمس ثوانٍ.'] },
+  'master-artist': { fr: ['Artiste maître', 'Gagnez 150 points de dessinateur en une manche.'], ar: ['فنان محترف', 'اكسب 150 نقطة رسام في جولة واحدة.'] },
+  'winning-streak': { fr: ['Série de victoires', 'Gagnez trois parties de suite.'], ar: ['سلسلة انتصارات', 'افُز بثلاث مباريات متتالية.'] },
+  'social-player': { fr: ['Joueur social', 'Ajoutez cinq amis à votre cercle.'], ar: ['لاعب اجتماعي', 'أضف خمسة أصدقاء إلى دائرتك.'] },
+  'daily-player': { fr: ['Joueur quotidien', 'Jouez sur trois jours différents.'], ar: ['لاعب يومي', 'العب في ثلاثة أيام مختلفة.'] },
+  'tournament-champion': { fr: ['Champion de tournois', 'Atteignez 25 victoires au total.'], ar: ['بطل البطولات', 'حقق 25 انتصاراً إجمالاً.'] },
+  'polyglot': { fr: ['Polyglotte', 'Jouez dans des salons anglais, français et arabes.'], ar: ['متعدد اللغات', 'العب في غرف إنجليزية وفرنسية وعربية.'] },
+  'host-most': { fr: ['Hôte en chef', 'Créez dix de vos propres salons.'], ar: ['أفضل مضيف', 'استضف عشر غرف خاصة بك.'] },
+  'night-owl': { fr: ['Oiseau de nuit', 'Dessinez après minuit et devinez juste.'], ar: ['ساهر الليل', 'ارسم بعد منتصف الليل وخمّن صائباً.'] },
+  'sharp-eye': { fr: ['Œil vif', 'Devinez au moins 3 mots en une partie.'], ar: ['عين حادة', 'خمّن 3 كلمات على الأقل في مباراة واحدة.'] },
+  'team-artist': { fr: ['Artiste d’équipe', 'Aidez au moins 4 joueurs à trouver vos dessins.'], ar: ['فنان الفريق', 'ساعد 4 لاعبين على الأقل في تخمين رسوماتك.'] },
+  'podium': { fr: ['Sur le podium', 'Terminez dans le top 3 d’une partie.'], ar: ['على المنصة', 'أنهِ مباراة ضمن الثلاثة الأوائل.'] },
+};
+
+export function achievementText(def: AchievementDef, lang: string): { title: string; desc: string } {
+  const localized = ACHIEVEMENT_TEXT[def.id];
+  if (!localized) return { title: def.title, desc: def.desc };
+  if (lang === 'fr') return { title: localized.fr[0], desc: localized.fr[1] };
+  if (lang === 'ar' || lang === 'ary') return { title: localized.ar[0], desc: localized.ar[1] };
+  return { title: def.title, desc: def.desc };
+}
+
 export interface LadderPlayer {
   id: string;
   username: string;

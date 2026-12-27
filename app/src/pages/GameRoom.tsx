@@ -3,7 +3,7 @@ import { useApp } from '../store';
 import { useRoomSession, type SessionStatus } from '../game/useRoomSession';
 import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
 import { AchievementCelebration, Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select, type AchievementCelebrationData } from '../components/ui';
-import { ACHIEVEMENTS } from '../data/demo';
+import { ACHIEVEMENTS, achievementText } from '../data/demo';
 import { RoomDoodle, LoadingMark } from '../components/Art';
 import { navigate, replaceNavigate } from '../router';
 import { VolumeButton } from '../components/Layout';
@@ -637,7 +637,7 @@ function Podium({ room }: { room: RoomView }) {
 
 /** Center-screen celebrations for OTHER players' match achievements. */
 function OthersCelebration({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
-  const { settings } = useApp();
+  const { settings, lang } = useApp();
   const shownFor = useRef('');
   const [index, setIndex] = useState(0);
   const queue = room.matchAchievements ?? {};
@@ -663,10 +663,11 @@ function OthersCelebration({ room, session }: { room: RoomView; session: ReturnT
   if (!current) return null;
   const def = ACHIEVEMENTS.find((a) => a.id === current.id);
   if (!def) return null;
+  const text = achievementText(def, lang);
   const data: AchievementCelebrationData = {
     id: def.id,
-    title: `${current.playerName}: ${def.title}`,
-    desc: def.desc,
+    title: `${current.playerName}: ${text.title}`,
+    desc: text.desc,
     icon: def.icon as AchievementCelebrationData['icon'],
     color: def.color,
     xp: def.xp,
@@ -720,7 +721,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
 // ------------------------------------------------------------------ page
 
 export function GameRoom({ code }: { code: string }) {
-  const { toast, go, settings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend, profile, cloudUser, tr, rememberRoom } = useApp();
+  const { toast, go, settings, friends, sendFriendRequestToId, removeFriend, profile, cloudUser, tr, rememberRoom, setDmFriend } = useApp();
   const session = useRoomSession(code);
   const { room } = session;
   const [tool, setTool] = useState<DrawTool>('pen');
@@ -854,7 +855,7 @@ export function GameRoom({ code }: { code: string }) {
       toast(result.error, 'error');
       return;
     }
-    toast('Report sent to the moderators', 'success');
+    toast(tr('Report sent to the moderators', 'Signalement envoyé aux modérateurs', 'تم إرسال البلاغ إلى المشرفين'), 'success');
     setReportTarget(null);
     setReportDetails('');
   };
@@ -895,8 +896,8 @@ export function GameRoom({ code }: { code: string }) {
     <Modal
       open={Boolean(actionTarget)}
       onClose={() => setActionTarget(null)}
-      title={actionTarget ? `Player actions: ${actionTarget.name}` : 'Player actions'}
-      footer={<Button variant="ghost" onClick={() => setActionTarget(null)}>Close</Button>}
+      title={actionTarget ? tr(`Player actions: ${actionTarget.name}`, `Actions du joueur : ${actionTarget.name}`, `إجراءات اللاعب: ${actionTarget.name}`) : tr('Player actions', 'Actions du joueur', 'إجراءات اللاعب')}
+      footer={<Button variant="ghost" onClick={() => setActionTarget(null)}>{tr('Close', 'Fermer', 'إغلاق')}</Button>}
     >
       {actionTarget && (
         <div className="space-y-2">
@@ -905,14 +906,14 @@ export function GameRoom({ code }: { code: string }) {
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-cream">{actionTarget.name}</div>
               <div className="text-[10px] text-muted">
-                {actionTarget.isBot ? 'MIMO bot' : actionTarget.id === room?.hostId ? 'Room host' : actionTarget.connected ? 'Online player' : 'Disconnected'}
+                {actionTarget.isBot ? tr('MIMO bot', 'Bot MIMO', 'بوت MIMO') : actionTarget.id === room?.hostId ? tr('Room host', 'Hôte du salon', 'مضيف الغرفة') : actionTarget.connected ? tr('Online player', 'Joueur en ligne', 'لاعب متصل') : tr('Disconnected', 'Déconnecté', 'غير متصل')}
               </div>
             </div>
           </div>
           {friend ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" icon="play" onClick={() => { if (room) sendRoomInvite(friend, room.code, room.settings.name); setActionTarget(null); }}>Invite to room</Button>
-              <Button variant="ghost" icon="trash" onClick={() => { removeFriend(friend.id); setActionTarget(null); }}>Remove friend</Button>
+              <Button variant="secondary" icon="chat" onClick={() => { setDmFriend(friend); setActionTarget(null); }}>{tr('Message', 'Message', 'رسالة')}</Button>
+              <Button variant="ghost" icon="trash" onClick={() => { removeFriend(friend.id); setActionTarget(null); }}>{tr('Remove friend', 'Retirer l’ami', 'إزالة الصديق')}</Button>
             </div>
           ) : (
             <Button
@@ -922,15 +923,15 @@ export function GameRoom({ code }: { code: string }) {
               disabled={!canAddFriend(actionTarget)}
               onClick={() => addFriend(actionTarget)}
             >
-              Add friend
+              {tr('Add friend', 'Ajouter un ami', 'إضافة صديق')}
             </Button>
           )}
           <Button className="w-full" variant="secondary" icon="flag" disabled={actionTarget.isBot} onClick={() => { setReportTarget(actionTarget); setActionTarget(null); }}>
-            Report player
+            {tr('Report player', 'Signaler le joueur', 'الإبلاغ عن اللاعب')}
           </Button>
           {session.isHost && actionTarget.id !== session.myId && (
             <Button className="w-full" variant="danger" icon="x" onClick={() => { session.kick(actionTarget.id); setActionTarget(null); }}>
-              Kick from room
+              {tr('Kick from room', 'Retirer du salon', 'طرد من الغرفة')}
             </Button>
           )}
         </div>

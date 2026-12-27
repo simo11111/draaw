@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Select, Toggle } from '../components/ui';
+import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Toggle } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
-import { AVATAR_BACKGROUNDS, AVATAR_SEEDS } from '../lib/avatar';
 import { isSupabaseConfigured } from '../config';
 import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset } from '../lib/supabase';
 import { SOUND_GROUPS, playSound } from '../lib/audio';
@@ -305,7 +304,7 @@ export function Settings() {
             </div>
           </SectionCard>
 
-          <SectionCard id="appearance" title={tr('Appearance', 'Apparence', 'المظهر')} subtitle={tr('Theme accent and profile colour', 'Couleur du thème et du profil', 'لون السمة والبروفايل')} icon="palette">
+          <SectionCard id="appearance" title={tr('Appearance', 'Apparence', 'المظهر')} subtitle={tr('Theme accent for the whole app', 'Couleur du thème de l’application', 'سمة التطبيق بالكامل')} icon="palette">
             <div className="grid gap-2 sm:grid-cols-3">
               {THEMES.map((theme) => (
                 <button
@@ -320,45 +319,6 @@ export function Settings() {
                   </span>
                 </button>
               ))}
-            </div>
-            <div className="mt-5">
-              <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Avatar mascot</span>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_SEEDS.map((seed) => (
-                  <button
-                    key={seed}
-                    type="button"
-                    onClick={() => updateProfile({ avatar: seed })}
-                    className={`rounded-full p-0.5 transition ${profile.avatar === seed ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-line'}`}
-                    aria-label={`Avatar ${seed}`}
-                    title={seed}
-                  >
-                    <Avatar seed={seed} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} size={40} />
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-[10px] text-muted">Your uploaded photo (if any) stays on top. The mascot shows when there is no photo.</p>
-            </div>
-            <div className="mt-4">
-              <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">Background color</span>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_BACKGROUNDS.map((bg) => (
-                  <button
-                    key={bg.id}
-                    type="button"
-                    onClick={() => updateProfile({ avatarColor: bg.id })}
-                    className={`h-9 w-9 rounded-full border-2 transition ${(profile.avatarColor ?? 'auto') === bg.id ? 'border-accent scale-110' : 'border-line/60 hover:border-accent/40'}`}
-                    style={{ background: `linear-gradient(135deg, ${bg.from}, ${bg.to})` }}
-                    aria-label={`Background ${bg.label}`}
-                    title={bg.label}
-                  />
-                ))}
-              </div>
-            </div>
-            <div className="mt-4">
-              <Select label={tr('Avatar frame', 'Cadre d’avatar', 'إطار الصورة')} value={profile.avatarFrame} onChange={(e) => updateProfile({ avatarFrame: e.target.value as typeof profile.avatarFrame })}>
-                {['none', 'bronze', 'silver', 'gold', 'crimson'].map((frame) => <option key={frame} value={frame}>{frame}</option>)}
-              </Select>
             </div>
           </SectionCard>
 

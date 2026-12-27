@@ -259,18 +259,51 @@ export async function saveCloudSettings(patch: Partial<CloudSettings>): Promise<
   return { error: error?.message ?? null };
 }
 
-/** Files a moderation report. The database records the signed-in reporter itself. */
+/** Files a moderation report via the Worker (works for guests and signed-in players). */
 export async function submitReport(input: {
   reportedUserId?: string | null;
   roomCode?: string;
   reason: string;
   details?: string;
 }): Promise<{ error: string | null }> {
+  const reason = input.reason.trim().slice(0, 200);
+  if (reason.length < 3) return { error: 'Describe the problem in a few words.' };
+  const base = config.apiBaseUrl?.replace(/\/+$/, '');
+  if (base) {
+    try {
+      const headers: Record<string, string> = { accept: 'application/json', 'content-type': 'application/json' };
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) headers.authorization = `Bearer ${data.session.access_token}`;
+      }
+      if (!headers.authorization) {
+        try {
+          const guestToken = localStorage.getItem('mimo-draw:guest-token');
+          if (guestToken) headers['x-guest-token'] = guestToken;
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      const response = await fetch(`${base}/social/report`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          reportedUserId: input.reportedUserId ?? null,
+          roomCode: input.roomCode,
+          reason,
+          details: input.details?.trim().slice(0, 1000) || null,
+        }),
+      });
+      if (response.ok) return { error: null };
+      const body = (await response.json().catch(() => null)) as { message?: string } | null;
+      return { error: body?.message ?? `Report failed (${response.status}).` };
+    } catch {
+      /* fall through to the direct signed-in path */
+    }
+  }
   if (!supabase) return { error: 'Supabase is not configured yet.' };
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) return { error: 'Sign in to report a player.' };
-  const reason = input.reason.trim().slice(0, 200);
-  if (reason.length < 3) return { error: 'Describe the problem in a few words.' };
   const { error } = await supabase.from('reports').insert({
     reporter_id: userData.user.id,
     reported_user_id: input.reportedUserId ?? null,

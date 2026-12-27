@@ -524,6 +524,37 @@ function toDmMessage(row: DmRow) {
   return { id: row.id, senderId: row.sender_id, receiverId: row.receiver_id, body: row.body, createdAt: row.created_at, readAt: row.read_at };
 }
 
+const reportHits = new Map<string, number>();
+
+/** Files a moderation report for signed-in players and guests alike. */
+async function handleReport(request: Request, env: SocialEnv): Promise<Response> {
+  const identity = await resolveIdentity(request, env);
+  const now = Date.now();
+  if (now - (reportHits.get(identity.profileId) ?? 0) < 10_000) {
+    throw new HttpError(429, 'rate_limited', 'Please wait a few seconds between reports.');
+  }
+  reportHits.set(identity.profileId, now);
+  const body = await readBody(request);
+  const reason = readString(body.reason, 200);
+  if (reason.length < 3) throw new HttpError(400, 'invalid_reason', 'Describe the problem in a few words.');
+  const rawTarget = readString(body.reportedUserId ?? body.reportedId, 80);
+  const stripped = rawTarget.startsWith('u_') ? rawTarget.slice(2) : rawTarget;
+  const reportedId = UUID_RE.test(stripped) ? stripped : null;
+  const inserted = await sb(env, 'reports', {
+    method: 'POST',
+    body: {
+      reporter_id: identity.profileId,
+      reported_user_id: reportedId,
+      room_code: readString(body.roomCode, 12).toUpperCase() || null,
+      reason,
+      details: readString(body.details, 1000) || null,
+    },
+    prefer: 'return=minimal',
+  });
+  if (!inserted.ok) throw dbError(inserted, 'reports');
+  return json({ ok: true });
+}
+
 async function handleDmSend(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
   const body = await readBody(request);
@@ -1031,6 +1062,7 @@ export async function handleSocial(request: Request, env: SocialEnv, url: URL): 
     if (path === '/social/register' && method === 'POST') return await handleRegisterGuest(request, env);
     if (path === '/social/profile' && method === 'POST') return await handleProfile(request, env);
     if (path === '/social/guest/delete' && method === 'POST') return await handleGuestDelete(request, env);
+    if (path === '/social/report' && method === 'POST') return await handleReport(request, env);
     if (path === '/social/dm/send' && method === 'POST') return await handleDmSend(request, env);
     if (path === '/social/dm/conversation' && isGet) return await handleDmConversation(request, env, url);
     if (path === '/social/dm/inbox' && isGet) return await handleDmInbox(request, env);

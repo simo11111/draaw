@@ -33,7 +33,7 @@ import {
   type SocialPresence,
   type SocialState,
 } from './lib/social';
-import { ACHIEVEMENTS } from './data/demo';
+import { ACHIEVEMENTS, achievementText } from './data/demo';
 import type { AchievementCelebrationData } from './components/ui';
 import {
   fetchCloudMatches,
@@ -1121,7 +1121,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           total += conversation.unread;
         }
         setDmUnread(next);
-        if (dmTotalRef.current !== null && total > dmTotalRef.current) {
+        if (dmTotalRef.current !== null && total > dmTotalRef.current && dataRef.current.settings.notifications) {
           const top = [...conversations].sort((a, b) => b.unread - a.unread)[0];
           const senderName = top ? dataRef.current.friends.find((f) => f.userId === top.userId)?.displayName : undefined;
           const currentLang = dataRef.current.settings.language;
@@ -1141,7 +1141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const incomingIds = new Set(incoming.map((r) => r.id));
         if (knownIncomingRef.current !== null) {
           for (const req of incoming) {
-            if (!knownIncomingRef.current.has(req.id)) {
+            if (!knownIncomingRef.current.has(req.id) && dataRef.current.settings.notifications) {
               const currentLang = dataRef.current.settings.language;
               toast(
                 tri(currentLang, `New friend request from ${req.displayName}`, `Nouvelle demande d’ami de ${req.displayName}`, `طلب صداقة جديد من ${req.displayName}`),
@@ -1294,10 +1294,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const queueAchievementCelebration = useCallback((id: string) => {
     const def = ACHIEVEMENTS.find((a) => a.id === id);
     if (!def) return;
+    const { title, desc } = achievementText(def, dataRef.current.settings.language);
     const payload: AchievementCelebrationData = {
       id: def.id,
-      title: def.title,
-      desc: def.desc,
+      title,
+      desc,
       icon: def.icon as AchievementCelebrationData['icon'],
       color: def.color,
       xp: def.xp,

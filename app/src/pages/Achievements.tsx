@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { AchievementMedallion, Badge, Button, Card, Icon, Progress } from '../components/ui';
-import { ACHIEVEMENTS } from '../data/demo';
+import { ACHIEVEMENTS, achievementText } from '../data/demo';
 
 type Filter = 'all' | 'unlocked' | 'locked';
 
@@ -14,7 +14,7 @@ const RARITY: Record<string, { label: string; color: string; tone: 'neutral' | '
 };
 
 export function Achievements() {
-  const { profile, friends, history, tr, go } = useApp();
+  const { profile, friends, history, tr, go, lang } = useApp();
   const [filter, setFilter] = useState<Filter>('all');
 
   const unlockedCount = ACHIEVEMENTS.filter((a) => profile.achievements.includes(a.id)).length;
@@ -74,12 +74,12 @@ export function Achievements() {
                 </svg>
                 <div className="text-center">
                   <div className="font-display text-2xl font-extrabold">{percent}%</div>
-                  <div className="text-[9px] uppercase tracking-wider text-muted">complete</div>
+                  <div className="text-[9px] uppercase tracking-wider text-muted">{tr('complete', 'terminé', 'مكتمل')}</div>
                 </div>
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="font-display text-lg font-bold">{unlockedCount} of {ACHIEVEMENTS.length} medallions unlocked</h2>
-                <p className="mt-1 text-xs text-muted">You have collected <span className="font-semibold text-cream">{xpEarned} XP</span> from achievements. Keep playing to fill the cabinet.</p>
+                <h2 className="font-display text-lg font-bold">{tr(`${unlockedCount} of ${ACHIEVEMENTS.length} medallions unlocked`, `${unlockedCount} médailles débloquées sur ${ACHIEVEMENTS.length}`, `تم فتح ${unlockedCount} من ${ACHIEVEMENTS.length} ميداليات`)}</h2>
+                <p className="mt-1 text-xs text-muted">{tr('You have collected', 'Vous avez collecté', 'جمعت')} <span className="font-semibold text-cream">{xpEarned} XP</span> {tr('from achievements. Keep playing to fill the cabinet.', 'grâce aux succès. Continuez à jouer pour remplir la vitrine.', 'من الإنجازات. واصل اللعب لملء الخزانة.')}</p>
                 <Progress className="mt-3" value={unlockedCount} max={ACHIEVEMENTS.length} />
               </div>
             </div>
@@ -92,7 +92,7 @@ export function Achievements() {
                 onClick={() => setFilter(item)}
                 className={`rounded-pill border px-3.5 py-1.5 text-xs font-semibold capitalize transition ${filter === item ? 'border-accent/60 bg-accent/15 text-cream' : 'border-line bg-card/50 text-muted hover:text-cream'}`}
               >
-                {item} {item === 'all' ? ACHIEVEMENTS.length : item === 'unlocked' ? unlockedCount : ACHIEVEMENTS.length - unlockedCount}
+                {item === 'all' ? tr('All', 'Tous', 'الكل') : item === 'unlocked' ? tr('Unlocked', 'Débloqués', 'تم فتحها') : tr('Locked', 'Verrouillés', 'مقفلة')} {item === 'all' ? ACHIEVEMENTS.length : item === 'unlocked' ? unlockedCount : ACHIEVEMENTS.length - unlockedCount}
               </button>
             ))}
           </div>
@@ -108,17 +108,17 @@ export function Achievements() {
                     <AchievementMedallion icon={achievement.icon} unlocked={unlocked} color={achievement.color} size={54} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="font-display text-sm font-bold text-cream">{achievement.title}</h3>
+                        <h3 className="font-display text-sm font-bold text-cream">{achievementText(achievement, lang).title}</h3>
                         <Badge tone={rarity.tone}>{rarity.label}</Badge>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-muted">{achievement.desc}</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-muted">{achievementText(achievement, lang).desc}</p>
                       <div className="mt-2.5 flex items-center gap-2">
                         <Progress value={progress} max={1} tone={unlocked ? 'gold' : 'crimson'} className="h-1.5" />
-                        <span className="shrink-0 text-[9px] font-semibold text-muted">{unlocked ? 'Unlocked' : progress >= 1 ? 'Ready' : `${Math.round(progress * 100)}%`}</span>
+                        <span className="shrink-0 text-[9px] font-semibold text-muted">{unlocked ? tr('Unlocked', 'Débloqué', 'تم الفتح') : progress >= 1 ? tr('Ready', 'Prêt', 'جاهز') : `${Math.round(progress * 100)}%`}</span>
                       </div>
                       <div className="mt-1.5 flex items-center justify-between text-[9px] text-muted">
                         <span className="inline-flex items-center gap-1"><Icon name="sparkles" size={9} className="text-gold" /> {achievement.xp} XP</span>
-                        {unlocked && <span className="inline-flex items-center gap-1 text-success"><Icon name="check" size={9} /> collected</span>}
+                        {unlocked && <span className="inline-flex items-center gap-1 text-success"><Icon name="check" size={9} /> {tr('Collected', 'Obtenu', 'تم جمعه')}</span>}
                       </div>
                     </div>
                   </div>
@@ -133,12 +133,12 @@ export function Achievements() {
           {featured && (
             <Card className="relative overflow-hidden border-gold/25 p-5" glow>
               <div className="absolute -end-8 -top-8 h-28 w-28 rounded-full bg-gold/15 blur-2xl" />
-              <Badge tone="gold"><Icon name="crown" size={10} /> rarest</Badge>
+              <Badge tone="gold"><Icon name="crown" size={10} /> {tr('Rarest', 'Le plus rare', 'الأندر')}</Badge>
               <div className="mt-3 flex justify-center"><AchievementMedallion icon={featured.icon} unlocked={profile.achievements.includes(featured.id)} color="#F5C66B" size={96} /></div>
-              <h3 className="mt-3 text-center font-display text-base font-bold">{featured.title}</h3>
-              <p className="mt-1 text-center text-[11px] leading-relaxed text-muted">{featured.desc}</p>
+              <h3 className="mt-3 text-center font-display text-base font-bold">{achievementText(featured, lang).title}</h3>
+              <p className="mt-1 text-center text-[11px] leading-relaxed text-muted">{achievementText(featured, lang).desc}</p>
               <div className="mt-3 flex items-center justify-center gap-2 text-[10px] text-muted">
-                <Badge tone="gold">Legendary</Badge>
+                <Badge tone="gold">{tr('Legendary', 'Légendaire', 'أسطوري')}</Badge>
                 <span className="inline-flex items-center gap-1"><Icon name="sparkles" size={10} /> 500 XP</span>
               </div>
             </Card>
@@ -165,13 +165,13 @@ export function Achievements() {
                 <div key={achievement.id} className="flex items-center gap-2.5">
                   <AchievementMedallion icon={achievement.icon} color={achievement.color} size={30} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium text-cream">{achievement.title}</div>
+                    <div className="truncate text-xs font-medium text-cream">{achievementText(achievement, lang).title}</div>
                     <div className="text-[9px] text-muted">+{achievement.xp} XP</div>
                   </div>
                   <Icon name="check" size={12} className="text-success" />
                 </div>
               ))}
-              {profile.achievements.length === 0 && <p className="text-xs text-muted">Nothing yet. Play a match to unlock your first medallion.</p>}
+              {profile.achievements.length === 0 && <p className="text-xs text-muted">{tr('Nothing yet. Play a match to unlock your first medallion.', 'Rien pour le moment. Jouez une partie pour débloquer votre première médaille.', 'لا شيء بعد. العب مباراة لفتح أول ميدالية.')}</p>}
             </div>
           </Card>
         </aside>

@@ -85,7 +85,7 @@ function Screens() {
       playedInvites.current.add(invite.id);
       fresh = true;
     }
-    if (fresh) playSound('invite', settings.sound, settings.soundVolumes);
+    if (fresh) playSound('invite', settings.sound && settings.notifications, settings.soundVolumes);
   }, [roomInvites, settings.sound, settings.soundVolumes]);
 
   // Confirmation links and the archived Cloudflare capture page stay reachable

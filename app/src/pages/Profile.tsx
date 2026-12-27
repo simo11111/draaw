@@ -4,7 +4,7 @@ import { PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input } from '../components/ui';
 import { AvatarBuilder, normalizeAvatarConfig } from '../components/AvatarBuilder';
 import { uploadAvatar } from '../lib/supabase';
-import { ACHIEVEMENTS, LADDER } from '../data/demo';
+import { ACHIEVEMENTS, LADDER, achievementText } from '../data/demo';
 import { flagEmoji, prettyDate } from '../lib/format';
 import { countryOptions, normalizeCountryCode } from '../lib/countries';
 import { CATEGORY_META } from '../game/words';
@@ -336,7 +336,7 @@ export function Profile({ username }: { username?: string }) {
               {ACHIEVEMENTS.slice(0, 12).map((achievement) => {
                 const unlocked = subject.achievements.includes(achievement.id);
                 return (
-                  <div key={achievement.id} className="flex flex-col items-center gap-1.5 text-center" title={achievement.title}>
+                  <div key={achievement.id} className="flex flex-col items-center gap-1.5 text-center" title={achievementText(achievement, lang).title}>
                     <span
                       className="grid h-14 w-14 place-items-center rounded-full border"
                       style={{
@@ -346,7 +346,7 @@ export function Profile({ username }: { username?: string }) {
                     >
                       <Icon name={unlocked ? achievement.icon : 'lock'} size={20} className={unlocked ? 'text-cream' : 'text-muted/60'} />
                     </span>
-                    <span className="line-clamp-1 text-[9px] text-muted">{achievement.title}</span>
+                    <span className="line-clamp-1 text-[9px] text-muted">{achievementText(achievement, lang).title}</span>
                   </div>
                 );
               })}

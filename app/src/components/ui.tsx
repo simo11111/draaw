@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
-import { RANK_TIERS, rankForLevel, type RankTier } from '../store';
+import { RANK_TIERS, rankForLevel, useApp, type RankTier } from '../store';
 import { avatarPalette, avatarSeedOrHash, resolveAvatarImage } from '../lib/avatar';
 import { AvatarFace } from './AvatarFace';
 import type { AvatarConfig } from '../store';
@@ -570,6 +570,7 @@ export interface AchievementCelebrationData {
 
 /** Center-screen celebration shown the moment an achievement unlocks. */
 export function AchievementCelebration({ achievement, onClose }: { achievement: AchievementCelebrationData | null; onClose: () => void }) {
+  const { tr } = useApp();
   useEffect(() => {
     if (!achievement) return;
     const timer = window.setTimeout(onClose, 6000);
@@ -577,11 +578,11 @@ export function AchievementCelebration({ achievement, onClose }: { achievement: 
   }, [achievement, onClose]);
   if (!achievement) return null;
   return (
-    <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label={`Achievement unlocked: ${achievement.title}`}>
+    <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label={`${tr('Achievement unlocked', 'Succès débloqué', 'تم فتح إنجاز')}: ${achievement.title}`}>
       <div className="card-surface animate-pop w-full max-w-sm overflow-hidden text-center shadow-glow" style={{ borderColor: `${achievement.color}88` }}>
         <div className="relative px-6 pb-6 pt-8">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: `radial-gradient(60% 100% at 50% 0%, ${achievement.color}33, transparent 70%)` }} aria-hidden="true" />
-          <p className="relative text-[11px] font-bold uppercase tracking-[0.28em] text-accent">Achievement unlocked</p>
+          <p className="relative text-[11px] font-bold uppercase tracking-[0.28em] text-accent">{tr('Achievement unlocked', 'Succès débloqué', 'تم فتح إنجاز')}</p>
           <div className="relative mt-4 flex justify-center">
             <span className="animate-float-slow"><AchievementMedallion icon={achievement.icon} color={achievement.color} size={104} /></span>
           </div>
@@ -592,7 +593,7 @@ export function AchievementCelebration({ achievement, onClose }: { achievement: 
           <p className="relative mt-3 inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold/10 px-3 py-1 text-xs font-bold text-gold">
             <Icon name="sparkles" size={13} /> +{achievement.xp} XP
           </p>
-          <Button className="relative mt-5 w-full" icon="check" onClick={onClose}>Awesome</Button>
+          <Button className="relative mt-5 w-full" icon="check" onClick={onClose}>{tr('Awesome', 'Super', 'رائع')}</Button>
         </div>
       </div>
     </div>
