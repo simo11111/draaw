@@ -14,6 +14,7 @@ import { Rankings } from './pages/Rankings';
 import { Achievements } from './pages/Achievements';
 import { Friends } from './pages/Friends';
 import { Settings } from './pages/Settings';
+import { Vip } from './pages/Vip';
 import { Admin } from './pages/Admin';
 import { HowToPlay, Legal, NotFound, Support } from './pages/Info';
 import { Blocked } from './pages/Blocked';
@@ -151,6 +152,7 @@ function Screens() {
         {page === 'achievements' && <Achievements />}
         {page === 'friends' && <Friends />}
         {page === 'settings' && <Settings />}
+        {page === 'vip' && <Vip />}
         {page === 'admin' && <Admin />}
         {page === 'how-to-play' && <HowToPlay />}
         {page === 'legal' && <Legal />}

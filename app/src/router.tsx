@@ -67,7 +67,7 @@ export function matchRoute(path: string): { page: string; param?: string } {
   const [first, second] = clean.split('/');
   // /create is retired: Lobby owns room creation.
   if (first === 'create') return { page: 'create-redirect' };
-  const known = ['home', 'lobby', 'room', 'profile', 'rankings', 'achievements', 'friends', 'settings', 'admin', 'how-to-play', 'legal', 'support', 'confirm', 'blocked'];
+  const known = ['home', 'lobby', 'room', 'profile', 'rankings', 'achievements', 'friends', 'settings', 'admin', 'vip', 'how-to-play', 'legal', 'support', 'confirm', 'blocked'];
   if (!known.includes(first)) return { page: 'notfound' };
   return { page: first, param: second };
 }

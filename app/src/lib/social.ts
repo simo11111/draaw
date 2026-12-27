@@ -272,6 +272,9 @@ export interface SystemSettings {
   inviteTtlMinutes: number;
   reportCooldownSeconds: number;
   vipEnabled: boolean;
+  vipMonthlyPrice: string;
+  vipYearlyPrice: string;
+  vipLifetimePrice: string;
 }
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
@@ -302,6 +305,9 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   inviteTtlMinutes: 10,
   reportCooldownSeconds: 10,
   vipEnabled: true,
+  vipMonthlyPrice: '$4.99',
+  vipYearlyPrice: '$39.99',
+  vipLifetimePrice: '$99.99',
 };
 
 export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings; error?: SocialError }> {

@@ -241,6 +241,25 @@ export function Admin() {
       });
   };
 
+  const setVipLifetime = (user: AdminUser) => {
+    if (!overview) {
+      toast(tr('Live admin API unavailable — changes were not saved.', 'API admin indisponible — modifications non enregistrées.', 'واجهة الأدمن غير متاحة — لم تُحفظ التغييرات.'), 'error');
+      return;
+    }
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isVip: true, vipUntil: null } : u)));
+    void adminApi
+      .updateUser(user.id, { is_vip: true, vip_until: null })
+      .then(() => Promise.all([adminApi.users(), adminApi.audit()]))
+      .then(([usersResult, auditResult]) => {
+        if (usersResult) setUsers(usersResult.users.map(toAdminUser));
+        if (auditResult) setAudit(auditResult.logs.map(toAuditEntry));
+      })
+      .catch((error: unknown) => {
+        toast(error instanceof Error ? error.message : 'Could not update VIP.', 'error');
+        setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isVip: user.isVip, vipUntil: user.vipUntil } : u)));
+      });
+  };
+
   // The word inventory comes from the Worker when the live admin API is available.
   useEffect(() => {
     if (tab !== 'words' || !overview) {
@@ -533,7 +552,10 @@ export function Admin() {
                           <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px]" onClick={() => setVip(user, null)}>{tr('Revoke', 'Révoquer', 'إلغاء')}</Button>
                         </span>
                       ) : (
-                        <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px] text-gold" icon="crown" onClick={() => setVip(user, 30)}>{tr('Grant 30d', 'Accorder 30j', 'منح 30 يوم')}</Button>
+                        <span className="flex gap-1">
+                          <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px] text-gold" icon="crown" onClick={() => setVip(user, 30)}>{tr('Grant 30d', 'Accorder 30j', 'منح 30 يوم')}</Button>
+                          <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px] text-gold" icon="crown" onClick={() => setVipLifetime(user)}>{tr('Lifetime', 'À vie', 'مدى الحياة')}</Button>
+                        </span>
                       )}
                     </td>
                     <td className="px-3 py-2.5">{user.reports > 0 ? <span className="font-semibold text-danger">{user.reports}{user.openReports ? <span className="font-normal"> ({user.openReports} open)</span> : null}</span> : <span className="text-muted">0</span>}</td>
@@ -778,6 +800,15 @@ export function Admin() {
               </div>
               <div className="mt-3">
                 <Input label={tr('Maintenance message (optional)', 'Message de maintenance (optionnel)', 'رسالة الصيانة (اختيارية)')} value={configValues.maintenanceText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, maintenanceText: e.target.value })} placeholder={tr('Shown instead of the default maintenance text', 'Affiché à la place du texte par défaut', 'يظهر بدل نص الصيانة الافتراضي')} />
+              </div>
+              <div className="mt-4 border-t border-line/60 pt-4">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">{tr('VIP prices (displayed)', 'Prix VIP (affichés)', 'أسعار VIP (المعروضة)')}</h3>
+                <p className="mt-1 text-[11px] text-muted">{tr('Shown on the VIP page. Online payments are not wired yet — activation is manual by an admin.', 'Affichés sur la page VIP. Les paiements en ligne ne sont pas encore branchés — activation manuelle par un admin.', 'تظهر في صفحة VIP. الدفع الإلكتروني غير مربوط بعد — التفعيل يدوي من المشرف.')}</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <Input label={tr('Monthly price', 'Prix mensuel', 'الثمن الشهري')} value={configValues.vipMonthlyPrice} maxLength={20} onChange={(e) => setConfigValues({ ...configValues, vipMonthlyPrice: e.target.value })} />
+                  <Input label={tr('Yearly price', 'Prix annuel', 'الثمن السنوي')} value={configValues.vipYearlyPrice} maxLength={20} onChange={(e) => setConfigValues({ ...configValues, vipYearlyPrice: e.target.value })} />
+                  <Input label={tr('Lifetime price', 'Prix à vie', 'ثمن مدى الحياة')} value={configValues.vipLifetimePrice} maxLength={20} onChange={(e) => setConfigValues({ ...configValues, vipLifetimePrice: e.target.value })} />
+                </div>
               </div>
             </Card>
             <Card className="p-5">

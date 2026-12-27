@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { levelProgress, rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Toggle } from '../components/ui';
+import { Avatar, Badge, Button, Card, Icon, Input, LevelBadge, Modal, Progress, Segmented, Toggle, VipBadge } from '../components/ui';
 import { UI_LANGUAGES } from '../i18n';
 import { isSupabaseConfigured } from '../config';
 import { signInWithEmail, signUpWithEmail, supabase, uploadAvatar, updatePassword, requestPasswordReset } from '../lib/supabase';
@@ -252,7 +252,7 @@ function AccountConnection() {
 }
 
 export function Settings() {
-  const { profile, settings, updateSettings, updateProfile, tr, systemSettings } = useApp();
+  const { profile, settings, updateSettings, updateProfile, tr, systemSettings, go } = useApp();
   const rank = rankForLevel(profile.level);
   const xpProgress = levelProgress(profile.xp, systemSettings.xpBase, systemSettings.xpExponent);
 
@@ -298,6 +298,9 @@ export function Settings() {
                   <span className="text-[10px] text-muted">{xpProgress.percent}% {tr('to next level', 'vers le niveau suivant', 'للمستوى التالي')}</span>
                 </div>
               </div>
+              {profile.isVip && systemSettings.vipEnabled ? <VipBadge /> : (
+                <Button size="sm" variant="secondary" icon="crown" onClick={() => go('/vip')}>{tr('Get VIP', 'Obtenir VIP', 'احصل على VIP')}</Button>
+              )}
               <Button size="sm" variant="secondary" icon="edit" onClick={() => { window.location.hash = '/profile'; }}>{tr('Edit profile', 'Modifier', 'تعديل')}</Button>
             </div>
             <div className="mt-5 border-t border-line/60 pt-4">

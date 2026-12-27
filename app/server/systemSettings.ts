@@ -32,6 +32,9 @@ export interface SystemSettings {
   inviteTtlMinutes: number;
   reportCooldownSeconds: number;
   vipEnabled: boolean;
+  vipMonthlyPrice: string;
+  vipYearlyPrice: string;
+  vipLifetimePrice: string;
 }
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
@@ -62,6 +65,9 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   inviteTtlMinutes: 10,
   reportCooldownSeconds: 10,
   vipEnabled: true,
+  vipMonthlyPrice: '$4.99',
+  vipYearlyPrice: '$39.99',
+  vipLifetimePrice: '$99.99',
 };
 
 /** camelCase setting -> snake_case storage key */
@@ -93,6 +99,9 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   inviteTtlMinutes: 'invite_ttl_minutes',
   reportCooldownSeconds: 'report_cooldown_seconds',
   vipEnabled: 'vip_enabled',
+  vipMonthlyPrice: 'vip_monthly_price',
+  vipYearlyPrice: 'vip_yearly_price',
+  vipLifetimePrice: 'vip_lifetime_price',
 };
 
 const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
@@ -124,7 +133,7 @@ const BOOL_KEYS: (keyof SystemSettings)[] = [
   'vipEnabled',
 ];
 
-const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText'];
+const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice'];
 
 /** Validate an admin-supplied partial settings object (camelCase keys). */
 export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> {

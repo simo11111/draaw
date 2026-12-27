@@ -98,6 +98,7 @@ function ProfileMenu() {
             { label: t('profile'), icon: 'user' as const, path: '/profile' },
             { label: tr('Edit profile', 'Modifier le profil', 'تعديل الملف'), icon: 'edit' as const, path: '/profile?edit=1' },
             { label: t('settings'), icon: 'settings' as const, path: '/settings' },
+            { label: tr('VIP', 'VIP', 'VIP'), icon: 'crown' as const, path: '/vip' },
             ...(profile.role === 'admin' ? [{ label: t('admin'), icon: 'shield' as const, path: '/admin' }] : []),
           ].map((item) => (
             <button
