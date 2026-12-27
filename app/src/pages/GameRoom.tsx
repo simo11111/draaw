@@ -702,7 +702,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
     const t = window.setTimeout(() => {
       forgetRoom();
       replaceNavigate('/lobby');
-    }, 5000);
+    }, 15000);
     return () => window.clearTimeout(t);
   }, [forgetRoom]);
 
