@@ -55,6 +55,7 @@ export interface RoomSession {
   isDrawer: boolean;
   joinError: JoinError | null;
   retryJoin: (password?: string) => void;
+  leave: () => void;
   switchToPractice: () => void;
   start: () => void;
   playAgain: () => void;
@@ -421,6 +422,16 @@ export function useRoomSession(code: string): RoomSession {
     }
   }, [isPractice, applyPracticeEvents, myId]);
 
+  /** Explicit Leave: tell the server now so the player is removed for good. */
+  const leave = useCallback(() => {
+    if (isPractice) {
+      const practice = practiceRef.current;
+      if (practice) applyPracticeEvents(practice.engine.leavePlayer(myId));
+    } else {
+      socketRef.current?.leave();
+    }
+  }, [isPractice, applyPracticeEvents, myId]);
+
   const retryJoin = useCallback((password?: string) => {
     setJoinError(null);
     socketRef.current?.retryJoin(password);
@@ -443,6 +454,7 @@ export function useRoomSession(code: string): RoomSession {
     isDrawer,
     joinError,
     retryJoin,
+    leave,
     switchToPractice,
     start,
     playAgain,

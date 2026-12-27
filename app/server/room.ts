@@ -526,10 +526,17 @@ export class RoomDO {
         }
         break;
       }
-      case 'leave':
-        events = engine.removePlayer(att.playerId);
+      case 'leave': {
+        // Explicit Leave is permanent: delete the player now (not the
+        // disconnect grace path) and drop their reconnect tokens so the
+        // saved reconnect credential cannot resurrect a ghost entry.
+        events = engine.leavePlayer(att.playerId);
+        for (const [token, pid] of [...this.tokens.entries()]) {
+          if (pid === att.playerId) this.tokens.delete(token);
+        }
         ws.close(1000, 'left');
         break;
+      }
       case 'stroke': {
         if (!isStrokeEvent(message.event)) break;
         const event = message.event;
@@ -806,6 +813,12 @@ export class RoomDO {
       }
       const engine = this.engine;
       if (!engine) return;
+      if (engine.phase === 'gameEnd') {
+        // Finished matches leave the directory at once: quick play and the
+        // lobby must never offer an already-ended room again.
+        await this.syncLobby(true);
+        return;
+      }
       const connectedPlayers = [...engine.players.values()].filter((player) => player.connected).length;
       if (connectedPlayers === 0) {
         await this.syncLobby(true);

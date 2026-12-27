@@ -241,6 +241,8 @@ export interface PendingRoom {
   intent?: 'create' | 'join';
   /** VIP room theme chosen at creation (validated again on the server). */
   roomTheme?: string;
+  /** True when this room came from Quick Play (no match-end screen). */
+  quick?: boolean;
   customWords?: string[];
 }
 
@@ -1448,7 +1450,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { title, desc } = achievementText(def, dataRef.current.settings.language);
     const payload: AchievementCelebrationData = {
       id: def.id,
-      title,
+      title: profileRef.current.displayName ? `${profileRef.current.displayName}: ${title}` : title,
       desc,
       icon: def.icon as AchievementCelebrationData['icon'],
       color: def.color,

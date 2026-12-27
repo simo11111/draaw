@@ -97,6 +97,8 @@ export interface DemoRoom {
   roundSeconds: number;
   tags: string[];
   private?: boolean;
+  /** Live phase from the server directory (absent for demo rooms). */
+  phase?: string;
 }
 
 export const DEMO_ROOMS: DemoRoom[] = [

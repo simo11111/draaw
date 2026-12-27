@@ -289,6 +289,45 @@ export class RoomEngine {
     return this.state();
   }
 
+  /**
+   * Permanent departure (the Leave button): the player is deleted from the
+   * room immediately in every phase — no reconnect grace, no ghost entry in
+   * the player list. A drawer leaving ends the round; a host leaving hands
+   * the crown to the next connected player right away.
+   */
+  leavePlayer(id: string, now = Date.now()): EngineEvent[] {
+    const player = this.players.get(id);
+    if (!player) return [];
+    const wasDrawer = id === this.drawerId;
+    const wasHost = id === this.hostId;
+    this.system(this.loc(`${player.name} left`, `${player.name} est parti`, `غادر ${player.name}`), 'leave');
+    const events: EngineEvent[] = [];
+    if (wasDrawer && (this.phase === 'drawing' || this.phase === 'choosing')) {
+      events.push(...this.endRound(now, 'drawer-left'));
+    }
+    this.players.delete(id);
+    const turnIdx = this.turnOrder.indexOf(id);
+    if (turnIdx !== -1) {
+      this.turnOrder.splice(turnIdx, 1);
+      if (turnIdx < this.turnIndex) this.turnIndex -= 1;
+      if (this.turnIndex >= this.turnOrder.length) this.turnIndex = this.turnOrder.length ? 0 : -1;
+    }
+    if (wasDrawer) this.drawerDisconnectedAt = null;
+    if (wasHost) {
+      this.hostId = '';
+      if (this.formerHostId === id) {
+        this.formerHostId = '';
+        this.hostGraceUntil = 0;
+      }
+    }
+    this.ensureHost(now);
+    if (this.phase !== 'lobby' && this.phase !== 'gameEnd' && this.drawPool().length < MIN_PLAYERS) {
+      this.system(this.loc('Not enough players left - ending the match', 'Pas assez de joueurs - fin de la partie', 'لا يوجد لاعبون كافون — انتهت المباراة'), 'system');
+      return [...events, ...this.endGame()];
+    }
+    return [...events, ...this.state()];
+  }
+
   reconnect(id: string): EngineEvent[] {
     const player = this.players.get(id);
     if (!player) return [];

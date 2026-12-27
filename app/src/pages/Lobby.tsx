@@ -20,6 +20,7 @@ interface LiveRoom {
   roundSeconds: number;
   tags: string[];
   hasPassword: boolean;
+  phase?: string;
 }
 
 const LANG_FILTERS = [
@@ -51,6 +52,7 @@ function toDemoRoom(room: LiveRoom): DemoRoom {
     roundSeconds: room.roundSeconds,
     tags: room.tags ?? [],
     private: room.hasPassword,
+    phase: room.phase,
   };
 }
 
@@ -67,7 +69,7 @@ export function Lobby() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickLang, setQuickLang] = useState<string>(lang || 'en');
   const applyRooms = (incoming: LiveRoom[]) => {
-    const filtered = incoming.filter((room) => room.players > 0);
+    const filtered = incoming.filter((room) => room.players > 0 && room.phase !== 'gameEnd');
     const signature = JSON.stringify(filtered);
     if (signature === roomsSignature.current) return;
     roomsSignature.current = signature;
@@ -164,8 +166,9 @@ export function Lobby() {
     [sourceRooms, langFilter, themeFilter, query],
   );
 
-  const openRoom = (room: DemoRoom) => {
+  const openRoom = (room: DemoRoom, quick = false) => {
     setPendingRoom({
+      quick,
       name: room.name,
       roundSeconds: room.roundSeconds,
       language: room.language,
@@ -186,10 +189,10 @@ export function Lobby() {
   };
   const confirmQuickPlay = () => {
     const chosen = (quickLang || lang || 'en') as 'en' | 'fr' | 'ar' | 'ary';
-    const open = sourceRooms.find((r) => !r.private && r.language === chosen && r.players < r.maxPlayers);
+    const open = sourceRooms.find((r) => !r.private && r.language === chosen && r.players < r.maxPlayers && (!r.phase || r.phase === 'lobby'));
     if (open) {
       setQuickOpen(false);
-      openRoom(open);
+      openRoom(open, true);
       return;
     }
     const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -203,6 +206,7 @@ export function Lobby() {
       pointsGoal: systemSettings.defaultPointsGoal,
       code,
       intent: 'create',
+      quick: true,
     });
     setQuickOpen(false);
     rememberRoom(code);

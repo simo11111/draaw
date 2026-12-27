@@ -481,3 +481,46 @@ describe('a room that empties ends its match', () => {
     expect(engine.phase).toBe('gameEnd');
   });
 });
+
+describe('permanent leave', () => {
+  it('removes the player for good and hands over host immediately', () => {
+    const engine = makeEngine();
+    engine.leavePlayer('a', Date.now());
+    expect(engine.players.has('a')).toBe(false);
+    expect(engine.hostId).toBe('b');
+    expect(engine.snapshot('b').players.map((player) => player.id)).not.toContain('a');
+  });
+
+  it('ends the round at once when the drawer leaves mid-turn', () => {
+    const engine = makeEngine();
+    const { drawer } = startTurn(engine);
+    expect(engine.phase).toBe('drawing');
+    engine.leavePlayer(drawer, Date.now());
+    expect(engine.players.has(drawer)).toBe(false);
+    expect(engine.phase).toBe('roundEnd');
+    expect(engine.lastRound?.reason).toBe('drawer-left');
+  });
+
+  it('ends the match when a departure drops the room below the minimum', () => {
+    const engine = new RoomEngine('TEST02', { ...DEFAULT_SETTINGS, language: 'en', categories: ['animals'] }, () => 0.42);
+    engine.addPlayer('a', 'Alice', 'fox', { isHost: true });
+    engine.addPlayer('b', 'Bob', 'owl');
+    const now = Date.now();
+    engine.startGame('a', now);
+    const drawer = engine.drawerId as string;
+    engine.chooseWord(drawer, engine.wordChoices[0], now + 1000);
+    const other = drawer === 'a' ? 'b' : 'a';
+    engine.leavePlayer(other, now + 2000);
+    expect(engine.players.has(other)).toBe(false);
+    expect(engine.phase).toBe('gameEnd');
+  });
+
+  it('keeps disconnect grace separate: removePlayer only marks disconnected mid-game', () => {
+    const engine = makeEngine();
+    startTurn(engine);
+    const drawer = engine.drawerId as string;
+    engine.removePlayer(drawer, Date.now());
+    expect(engine.players.has(drawer)).toBe(true);
+    expect(engine.players.get(drawer)?.connected).toBe(false);
+  });
+});

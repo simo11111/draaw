@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { useRoomSession, type SessionStatus } from '../game/useRoomSession';
 import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
@@ -563,6 +563,20 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
 
 // ------------------------------------------------------------------ game
 
+const FINISHED_ROOM_PREFIX = 'mimo-draw:finished:';
+
+function markRoomFinished(code: string): void {
+  try { sessionStorage.setItem(FINISHED_ROOM_PREFIX + code.toUpperCase(), '1'); } catch { /* storage unavailable */ }
+}
+
+function roomWasFinished(code: string): boolean {
+  try { return sessionStorage.getItem(FINISHED_ROOM_PREFIX + code.toUpperCase()) === '1'; } catch { return false; }
+}
+
+function clearRoomFinished(code: string): void {
+  try { sessionStorage.removeItem(FINISHED_ROOM_PREFIX + code.toUpperCase()); } catch { /* storage unavailable */ }
+}
+
 function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, onClear, onSkip }: {
   tool: DrawTool;
   setTool: (tool: DrawTool) => void;
@@ -654,17 +668,14 @@ function Podium({ room }: { room: RoomView }) {
   );
 }
 
-/** Center-screen celebrations for OTHER players' match achievements. */
-function OthersCelebration({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
+/** Center-screen celebrations for THIS player's own match achievements. */
+function MyCelebration({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
   const { settings, lang } = useApp();
   const shownFor = useRef('');
   const [index, setIndex] = useState(0);
-  const queue = room.matchAchievements ?? {};
-  const items: { playerName: string; id: string }[] = [];
-  for (const player of room.players) {
-    if (player.id === session.myId) continue;
-    for (const id of queue[player.id] ?? []) items.push({ playerName: player.name, id });
-  }
+  const mine = room.players.find((p) => p.id === session.myId);
+  const ids = (room.matchAchievements ?? {})[session.myId] ?? [];
+  const items = ids.map((id) => ({ playerName: mine?.name ?? '', id }));
   const matchKey = `${room.code}:${room.turnsPlayed}`;
   useEffect(() => {
     if (shownFor.current !== matchKey) {
@@ -685,7 +696,7 @@ function OthersCelebration({ room, session }: { room: RoomView; session: ReturnT
   const text = achievementText(def, lang);
   const data: AchievementCelebrationData = {
     id: def.id,
-    title: `${current.playerName}: ${text.title}`,
+    title: current.playerName ? `${current.playerName}: ${text.title}` : text.title,
     desc: text.desc,
     icon: def.icon as AchievementCelebrationData['icon'],
     color: def.color,
@@ -700,13 +711,17 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
   const me = room.players.find((p) => p.id === session.myId);
   const serverSaved = session.mode === 'online' && Boolean(cloudUser);
 
+  const leaveToLobby = useCallback(() => {
+    markRoomFinished(room.code);
+    session.leave();
+    forgetRoom();
+    replaceNavigate('/lobby');
+  }, [forgetRoom, room.code, session.leave]);
+
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      forgetRoom();
-      replaceNavigate('/lobby');
-    }, 15000);
+    const t = window.setTimeout(leaveToLobby, 15000);
     return () => window.clearTimeout(t);
-  }, [forgetRoom]);
+  }, [leaveToLobby]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8">
@@ -736,12 +751,12 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
           ) : (
             <Button variant="secondary" disabled icon="clock">{tr('Waiting for host', 'En attente de l’hôte', 'في انتظار المضيف')}</Button>
           )}
-          <Button variant="secondary" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
+          <Button variant="secondary" icon="door" onClick={leaveToLobby}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
           <Button variant="ghost" icon="user" onClick={() => go('/profile')}>{tr('View profile', 'Voir le profil', 'عرض الملف')}</Button>
         </div>
         <p className="mt-3 text-center text-[10px] text-muted">{cloudUser ? tr(`Signed in as ${profile.displayName} · results are verified by the server`, `Connecté en tant que ${profile.displayName} · résultats vérifiés par le serveur`, `مسجل باسم ${profile.displayName} · النتائج موثقة من الخادم`) : tr('Guest session · results stay in this browser', 'Session invité · résultats conservés dans ce navigateur', 'جلسة ضيف · النتائج محفوظة في هذا المتصفح')}</p>
       </Card>
-      <OthersCelebration room={room} session={session} />
+      <MyCelebration room={room} session={session} />
     </div>
   );
 }
@@ -749,7 +764,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
 // ------------------------------------------------------------------ page
 
 export function GameRoom({ code }: { code: string }) {
-  const { toast, go, settings, friends, sendFriendRequestToId, removeFriend, profile, cloudUser, tr, rememberRoom, setDmFriend, systemSettings } = useApp();
+  const { toast, go, settings, friends, sendFriendRequestToId, removeFriend, profile, cloudUser, tr, rememberRoom, setDmFriend, systemSettings, forgetRoom, pendingRoom } = useApp();
   const session = useRoomSession(code);
   const { room } = session;
   const [tool, setTool] = useState<DrawTool>('pen');
@@ -856,6 +871,32 @@ export function GameRoom({ code }: { code: string }) {
   useEffect(() => {
     if (room) rememberRoom(code);
   }, [room?.code, code, rememberRoom]);
+
+  /** Explicit Leave: permanently remove this player from the room, then go. */
+  const handleLeave = useCallback(() => {
+    if (room?.phase === 'gameEnd') markRoomFinished(code);
+    session.leave();
+    forgetRoom();
+    replaceNavigate('/lobby');
+  }, [code, room?.phase, session.leave, forgetRoom]);
+
+  // Match-end handling: quick-play matches never show the results screen
+  // (everyone leaves straight to the lobby), and a room whose results were
+  // already dismissed this session never resurrects them on re-entry.
+  const matchEndExitRef = useRef(false);
+  useEffect(() => {
+    if (!room) return;
+    if (room.phase !== 'gameEnd') {
+      clearRoomFinished(code);
+      matchEndExitRef.current = false;
+      return;
+    }
+    const isQuick = Boolean(pendingRoom?.quick && (pendingRoom.code ?? '').toUpperCase() === code.toUpperCase());
+    if ((isQuick || roomWasFinished(code)) && !matchEndExitRef.current) {
+      matchEndExitRef.current = true;
+      handleLeave();
+    }
+  }, [room, code, pendingRoom, handleLeave]);
 
   // A new turn always begins with the default pen and colour: a drawer must
   // never inherit the previous drawer's last tool.
@@ -1152,7 +1193,7 @@ export function GameRoom({ code }: { code: string }) {
   if (room.phase === 'lobby') {
     return (
       <div>
-        <RoomTopBar room={room} onShare={share} status={session.status} />
+        <RoomTopBar room={room} onShare={share} status={session.status} onLeave={handleLeave} />
         {vipBannerEl}
         <RoomLobby room={room} session={session} onOpenPlayer={setActionTarget} />
         {actionModal}
@@ -1166,7 +1207,7 @@ export function GameRoom({ code }: { code: string }) {
 
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
-      <RoomTopBar room={room} onShare={share} status={session.status} />
+      <RoomTopBar room={room} onShare={share} status={session.status} onLeave={handleLeave} />
         {vipBannerEl}
 
       <div className={gameContainerClass}>
@@ -1538,8 +1579,8 @@ export function GameRoom({ code }: { code: string }) {
   );
 }
 
-function RoomTopBar({ room, onShare, status }: { room: RoomView; onShare: () => void; status: SessionStatus }) {
-  const { tr, toast, setFriendsDrawerOpen, friends, forgetRoom } = useApp();
+function RoomTopBar({ room, onShare, status, onLeave }: { room: RoomView; onShare: () => void; status: SessionStatus; onLeave: () => void }) {
+  const { tr, toast, setFriendsDrawerOpen, friends } = useApp();
   const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const connection =
     status === 'open' ? 'live' : status === 'local' ? 'practice' : status === 'connecting' || status === 'reconnecting' ? 'reconnecting' : 'offline';
@@ -1578,10 +1619,10 @@ function RoomTopBar({ room, onShare, status }: { room: RoomView; onShare: () => 
           <VolumeButton />
           <IconButton name="link" label={tr('Copy invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة')} onClick={onShare} />
           <div className="hidden sm:block">
-            <Button variant="secondary" size="sm" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
+            <Button variant="secondary" size="sm" icon="door" onClick={onLeave}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
           </div>
           <div className="sm:hidden">
-            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }} />
+            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={onLeave} />
           </div>
         </div>
       </div>
