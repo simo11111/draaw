@@ -21,6 +21,7 @@ import { Blocked } from './pages/Blocked';
 import { ConfirmEmail } from './pages/ConfirmEmail';
 import { Auth } from './pages/Auth';
 import { Onboarding } from './pages/Onboarding';
+import { ProfileSetup } from './pages/ProfileSetup';
 import { isSupabaseConfigured, config } from './config';
 
 function CreateRoomRedirect() {
@@ -35,6 +36,7 @@ function Screens() {
   const {
     toasts,
     cloudUser,
+    needsProfileSetup,
     isGuest,
     onboarded,
     authReady,
@@ -106,6 +108,19 @@ function Screens() {
           <div className="h-12 w-12 mx-auto rounded-2xl bg-accent/15 animate-pulse-soft" />
           <p className="mt-4 text-xs uppercase tracking-[0.28em] text-muted">MIMO DRAW</p>
         </div>
+      </div>
+    );
+  }
+
+  // Brand-new social sign-in (Google/Facebook): choose your display name,
+  // username and picture before entering anything. The confirmation and
+  // blocked pages stay reachable without the gate.
+  if (needsProfileSetup && cloudUser && !openPage) {
+    return (
+      <div className="min-h-screen">
+        <ProfileSetup />
+        <AchievementCelebration achievement={achievementCelebration} onClose={dismissAchievementCelebration} />
+        <ToastViewport toasts={toasts} />
       </div>
     );
   }
