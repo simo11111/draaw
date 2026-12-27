@@ -90,7 +90,9 @@ function hashToColor(input: string): string {
 }
 
 function MessageLine({ message, players }: { message: ChatMessage; players: PlayerView[] }) {
-  if (message.kind === 'join' || message.kind === 'leave' || message.kind === 'reaction') return null;
+  if (message.kind === 'reaction') return null;
+  if (message.kind === 'join') return <div className="animate-message-in py-1 text-center text-[10px] font-medium text-success/90">{message.text}</div>;
+  if (message.kind === 'leave') return <div className="animate-message-in py-1 text-center text-[10px] text-muted/70">{message.text}</div>;
   if (message.kind === 'system') return <div className="animate-message-in py-1 text-center text-[10px] text-muted/80">{message.text}</div>;
   if (message.kind === 'correct') {
     return (
