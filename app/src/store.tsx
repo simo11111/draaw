@@ -174,6 +174,8 @@ export interface BlockedUser {
   displayName: string;
   avatar: string;
   avatarColor?: string | null;
+  isVip?: boolean;
+  vipBanner?: string;
   level: number;
   country: string;
 }

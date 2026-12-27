@@ -542,10 +542,11 @@ export function Friends() {
           </div>
           <div className="divide-y divide-line/40">
             {blocked.map((item) => (
-              <div key={item.userId} className="flex items-center gap-2.5 p-3">
-                <Avatar seed={item.avatar} bg={item.avatarColor} imageUrl={(item as any).avatarUrl} config={(item as any).avatarConfig} name={item.displayName} size={36} />
+              <div key={item.userId} className={`flex items-center gap-2.5 p-3 ${item.isVip && systemSettings.vipEnabled && systemSettings.vipBannerEnabled ? 'vip-row' : ''}`}>
+                <Avatar seed={item.avatar} bg={item.avatarColor} imageUrl={(item as any).avatarUrl} config={(item as any).avatarConfig} name={item.displayName} size={36} vip={Boolean(item.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold">{item.displayName}</div>
+                  <div className={`truncate text-xs font-semibold ${item.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : ''}`}>{item.displayName}</div>
+                  {item.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                   <div className="truncate text-[10px] text-muted">@{item.username}</div>
                 </div>
                 <Button size="sm" variant="secondary" icon="check" disabled={!socialReady} onClick={() => unblockUser(item.userId)}>
