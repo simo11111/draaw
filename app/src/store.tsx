@@ -1502,8 +1502,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (normalized.displayName !== undefined) cloud.display_name = normalized.displayName;
       if (normalized.avatar !== undefined) cloud.avatar_seed = normalized.avatar;
       if (normalized.avatarUrl !== undefined) cloud.avatar_url = normalized.avatarUrl;
-      if (normalized.vipBanner !== undefined) cloud.vip_banner = normalized.vipBanner;
-      if (normalized.vipRoomTheme !== undefined) cloud.vip_room_theme = normalized.vipRoomTheme;
       if (normalized.avatarColor !== undefined) cloud.avatar_color = normalized.avatarColor;
       if (normalized.avatarConfig !== undefined) cloud.avatar_config = normalized.avatarConfig as any;
       if (normalized.avatarFrame !== undefined) cloud.avatar_frame = normalized.avatarFrame;
@@ -1523,6 +1521,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
               : error,
             'error',
           );
+        });
+      }
+      // VIP style choices go through the server API (service role) so they work
+      // regardless of profiles-table column grants/RLS or schema-cache lag.
+      if (normalized.vipBanner !== undefined || normalized.vipRoomTheme !== undefined) {
+        const socialPatch: GuestProfilePatch = {};
+        if (normalized.vipBanner !== undefined) socialPatch.vipBanner = normalized.vipBanner;
+        if (normalized.vipRoomTheme !== undefined) socialPatch.vipRoomTheme = normalized.vipRoomTheme;
+        void updateSocialProfile(socialPatch).then(({ error }) => {
+          if (error) console.warn('VIP style save:', error.message);
         });
       }
       return;
