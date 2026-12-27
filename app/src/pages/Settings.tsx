@@ -385,10 +385,30 @@ export function Settings() {
             <Toggle checked={settings.sound} onChange={(sound) => updateSettings({ sound })} label={tr('Sound effects', 'Effets sonores', 'المؤثرات الصوتية')} description={tr('Guesses, countdown ticks, reactions and medal unlocks', 'Trouvailles, décomptes, réactions et médailles', 'التخمينات وعدّادات الوقت والتفاعلات والميداليات')} />
             <div className="my-2 border-t border-line/50" />
             <Toggle checked={settings.music} onChange={(music) => updateSettings({ music })} label={tr('Background music', 'Musique de fond', 'موسيقى الخلفية')} description={tr('A soft crimson lounge loop while you browse the lobby', 'Une boucle douce pendant que vous explorez le salon', 'موسيقى هادئة أثناء تصفح اللوبي')} />
+            <div className="mt-4 rounded-xl border border-line/60 bg-ink-2/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-semibold text-cream">{tr('Master volume', 'Volume général', 'الصوت الرئيسي')}</div>
+                  <div className="text-[10px] text-muted">{tr('Scales every sound and the music', 'Applique à tous les sons et à la musique', 'يضبط كل الأصوات والموسيقى')}</div>
+                </div>
+                <span className="text-[10px] tabular-nums text-muted">{settings.volume ?? 80}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={settings.volume ?? 80}
+                aria-label={tr('Master volume', 'Volume général', 'الصوت الرئيسي')}
+                onChange={(event) => updateSettings({ volume: Number(event.target.value) })}
+                onPointerUp={() => { if ((settings.volume ?? 80) > 0) playSound('correct', settings.sound, settings.soundVolumes); }}
+                className="mt-2 h-1.5 w-full cursor-pointer accent-[#E54858]"
+              />
+            </div>
             <div className="mt-4 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Effect volume by group</span>
-                {!settings.sound && <Badge tone="danger">muted</Badge>}
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{tr('Effect volume by group', 'Volume des effets par groupe', 'صوت المؤثرات حسب المجموعة')}</span>
+                {!settings.sound && <Badge tone="danger">{tr('Muted', 'Coupé', 'مكتوم')}</Badge>}
               </div>
               {SOUND_GROUPS.map((group) => {
                 const volume = settings.soundVolumes[group.id] ?? 0;
@@ -402,7 +422,7 @@ export function Settings() {
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] tabular-nums text-muted">{Math.round(volume * 100)}%</span>
-                        {testSound && <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => playSound(testSound, settings.sound, settings.soundVolumes)}>Test</Button>}
+                        {testSound && <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => playSound(testSound, settings.sound, settings.soundVolumes)}>{tr('Test', 'Tester', 'تجربة')}</Button>}
                       </div>
                     </div>
                     <input
@@ -418,7 +438,7 @@ export function Settings() {
                   </div>
                 );
               })}
-              <p className="text-[10px] text-muted">The mute toggle above silences every group. Audio starts after your first tap, as browsers require.</p>
+              <p className="text-[10px] text-muted">{tr('The mute toggle above silences every group. Audio starts after your first tap, as browsers require.', 'Le bouton ci-dessus coupe tous les groupes. Le son démarre après votre premier toucher.', 'زر الكتم أعلاه يكتم كل المجموعات. الصوت يبدأ بعد أول لمسة كما تفرض المتصفحات.')}</p>
             </div>
           </SectionCard>
 

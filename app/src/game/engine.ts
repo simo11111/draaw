@@ -181,6 +181,8 @@ export class RoomEngine {
   strokes: Stroke[] = [];
   messages: ChatMessage[] = [];
   lastRound: RoundResult | null = null;
+  /** Achievements earned in the just-finished match, by player id. */
+  matchAchievements: Record<string, string[]> = {};
   deadline = 0;
   timeLeft = 0;
   roundStartedAt = 0;
@@ -644,7 +646,19 @@ export class RoomEngine {
     this.phase = 'gameEnd';
     this.deadline = 0;
     this.timeLeft = 0;
-    const winner = this.ranking()[0];
+    const ranking = this.ranking();
+    const winner = ranking[0];
+    this.matchAchievements = {};
+    for (const p of this.players.values()) {
+      if (p.isBot) continue;
+      const list: string[] = [];
+      if (winner && p.id === winner.id) list.push('first-win');
+      if (p.correctGuesses >= 3) list.push('sharp-eye');
+      if (p.drawerPoints >= 60) list.push('team-artist');
+      const place = ranking.findIndex((r) => r.id === p.id);
+      if (place >= 0 && place < 3 && this.players.size >= 3) list.push('podium');
+      if (list.length) this.matchAchievements[p.id] = list;
+    }
     this.system(winner ? this.loc(`${winner.name} wins the match!`, `${winner.name} remporte la partie !`, `فاز ${winner.name} بالمباراة!`) : this.loc('The match is over', 'La partie est terminée', 'انتهت المباراة'), 'system');
     const events: EngineEvent[] = [{ type: 'gameEnd', winnerId: winner?.id ?? null }];
     return [...events, ...this.state()];
@@ -661,6 +675,7 @@ export class RoomEngine {
     this.word = '';
     this.strokes = [];
     this.lastRound = null;
+    this.matchAchievements = {};
     for (const p of this.players.values()) {
       p.score = 0;
       p.roundPoints = 0;
@@ -873,6 +888,7 @@ export class RoomEngine {
       roundSeconds: this.settings.roundSeconds,
       messages: this.messages.slice(-70),
       lastRound: this.lastRound,
+      matchAchievements: this.matchAchievements,
       word: viewerId && viewerId === this.drawerId ? this.word || undefined : undefined,
       wordChoices: viewerId && viewerId === this.drawerId && this.phase === 'choosing' ? this.wordChoices : undefined,
       strokes: this.strokes,

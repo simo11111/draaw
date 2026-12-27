@@ -172,19 +172,22 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
   clear: (ac, out) => tone(ac, out, { freq: 700, start: 0, duration: 0.2, type: 'sawtooth', gain: 0.014, endFreq: 180 }),
 };
 
+/** Master output level (0..1) applied to every sound and the music track. */
+let masterVolume = 1;
+
 /**
  * Plays a short effect unless the player muted sound. The group volume is
  * applied on top of each effect's own gain.
  */
 export function playSound(name: SoundName, enabled = true, volumes: SoundVolumes = DEFAULT_SOUND_VOLUMES): void {
-  if (!enabled) return;
+  if (!enabled || masterVolume <= 0) return;
   const groupVolume = volumeForSound(name, volumes);
   if (groupVolume <= 0) return;
   try {
     const ac = audioContext();
     if (!ac) return;
     const master = ac.createGain();
-    master.gain.value = Math.max(0.0001, groupVolume);
+    master.gain.value = Math.max(0.0001, groupVolume * masterVolume);
     master.connect(ac.destination);
     SOUNDS[name](ac, master);
   } catch {
@@ -299,14 +302,14 @@ function ensureAmbient(ac: AudioContext, volume: number): void {
  */
 export function setAmbient(enabled: boolean, volumes: SoundVolumes = DEFAULT_SOUND_VOLUMES): void {
   const volume = Math.max(0, Math.min(1, volumes.ambient ?? 0));
-  if (!enabled || volume <= 0) {
+  if (!enabled || volume <= 0 || masterVolume <= 0) {
     stopAmbient();
     return;
   }
   const ac = audioContext();
   if (!ac) return;
   ambientRequest = { volume };
-  if (ac.state === 'running') ensureAmbient(ac, volume);
+  if (ac.state === 'running') ensureAmbient(ac, volume * masterVolume);
 }
 
 /** Fades the ambient pad out and forgets it (called when leaving a page). */
@@ -349,6 +352,25 @@ let musicCurrent: { src: string; volume: number } | null = null;
 let musicKey: string | null = null;
 let musicFailed = false;
 let lastFailureNotice = 0;
+
+/** Sets the master output level (0..1) for effects, pad and music file. */
+export function setMasterVolume(value: number): void {
+  masterVolume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1));
+  if (musicAudio && musicCurrent) {
+    musicAudio.volume = Math.max(0, Math.min(1, musicCurrent.volume * masterVolume));
+  }
+  if (ambient && ambientRequest) {
+    try {
+      ambient.gain.gain.setTargetAtTime(
+        Math.max(0.0001, MUSIC_LEVEL * ambientRequest.volume * masterVolume),
+        ambient.gain.context.currentTime,
+        0.3,
+      );
+    } catch {
+      /* pad retunes on next setMusic */
+    }
+  }
+}
 const musicFailureListeners = new Set<(failed: boolean) => void>();
 
 /**
@@ -435,7 +457,7 @@ function startFileMusic(src: string, volume: number): void {
   const audio = new Audio();
   audio.loop = true;
   audio.preload = 'auto';
-  audio.volume = volume;
+  audio.volume = Math.max(0, Math.min(1, volume * masterVolume));
   audio.src = src;
   musicAudio = audio;
   audio.onerror = () => {
@@ -448,7 +470,7 @@ function startFileMusic(src: string, volume: number): void {
     musicPending = null;
     if (musicFailed) setMusicFailed(false, false);
   };
-  requestPlay(audio, src, volume);
+  requestPlay(audio, src, volume * masterVolume);
 }
 
 /**
@@ -458,8 +480,9 @@ function startFileMusic(src: string, volume: number): void {
  * configured at all, the quiet synthesized pad is the deliberate fallback.
  */
 export function setMusic(enabled: boolean, volumes: SoundVolumes = DEFAULT_SOUND_VOLUMES, src: string | null = null): void {
-  const volume = Math.max(0, Math.min(1, volumes.ambient ?? 0));
-  if (!enabled || volume <= 0) {
+  const rawVolume = Math.max(0, Math.min(1, volumes.ambient ?? 0));
+  const volume = rawVolume * masterVolume;
+  if (!enabled || rawVolume <= 0 || masterVolume <= 0) {
     stopMusic();
     return;
   }
@@ -470,9 +493,9 @@ export function setMusic(enabled: boolean, volumes: SoundVolumes = DEFAULT_SOUND
   // restart unchanged music - just retune the volume in place.
   if (key === musicKey && (musicCurrent || ambientRequest)) {
     if (musicCurrent) {
-      musicCurrent.volume = volume;
+      musicCurrent.volume = rawVolume;
       if (musicAudio) musicAudio.volume = volume;
-      if (musicPending) musicPending.volume = volume;
+      if (musicPending) musicPending.volume = rawVolume;
     }
     if (ambientRequest) setAmbient(true, volumes);
     return;
@@ -480,7 +503,7 @@ export function setMusic(enabled: boolean, volumes: SoundVolumes = DEFAULT_SOUND
   stopMusic();
   if (source) {
     musicKey = key;
-    startFileMusic(source.src, volume);
+    startFileMusic(source.src, rawVolume);
     return;
   }
   musicKey = 'pad';
@@ -513,5 +536,5 @@ export function retryBlockedMusic(): void {
     }
     musicPending = { src: current.src, volume: current.volume };
   }
-  if (musicPending) requestPlay(audio, musicPending.src, musicPending.volume);
+  if (musicPending) requestPlay(audio, musicPending.src, musicPending.volume * masterVolume);
 }

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { useRoomSession, type SessionStatus } from '../game/useRoomSession';
 import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
-import { Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select } from '../components/ui';
+import { AchievementCelebration, Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select, type AchievementCelebrationData } from '../components/ui';
+import { ACHIEVEMENTS } from '../data/demo';
 import { RoomDoodle, LoadingMark } from '../components/Art';
-import { navigate } from '../router';
+import { navigate, replaceNavigate } from '../router';
+import { VolumeButton } from '../components/Layout';
 import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomSettings, RoomView, WordCategory } from '../game/types';
@@ -298,7 +300,16 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
     const now = JSON.stringify([room.settings, room.hasPassword]);
     const changed = savedFrom.current !== null && now !== savedFrom.current;
     const acked = savedVersion.current !== null && room.version !== savedVersion.current;
-    if (!changed && !acked) return;
+    const patch = lastPatch.current;
+    const desiredMet =
+      patch !== null &&
+      room.settings.roundSeconds === (patch.roundSeconds ?? room.settings.roundSeconds) &&
+      room.settings.pointsGoal === (patch.pointsGoal ?? room.settings.pointsGoal) &&
+      room.settings.language === (patch.language ?? room.settings.language) &&
+      room.settings.maxPlayers === (patch.maxPlayers ?? room.settings.maxPlayers) &&
+      JSON.stringify(room.settings.categories) === JSON.stringify(patch.categories ?? room.settings.categories) &&
+      (patch.password === undefined ? true : patch.password === '' ? !room.hasPassword : room.hasPassword);
+    if (!changed && !acked && !desiredMet) return;
     savedFrom.current = null;
     savedVersion.current = null;
     saveRetried.current = false;
@@ -622,18 +633,57 @@ function Podium({ room }: { room: RoomView }) {
   );
 }
 
+/** Center-screen celebrations for OTHER players' match achievements. */
+function OthersCelebration({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
+  const { settings } = useApp();
+  const shownFor = useRef('');
+  const [index, setIndex] = useState(0);
+  const queue = room.matchAchievements ?? {};
+  const items: { playerName: string; id: string }[] = [];
+  for (const player of room.players) {
+    if (player.id === session.myId) continue;
+    for (const id of queue[player.id] ?? []) items.push({ playerName: player.name, id });
+  }
+  const matchKey = `${room.code}:${room.turnsPlayed}`;
+  useEffect(() => {
+    if (shownFor.current !== matchKey) {
+      shownFor.current = matchKey;
+      setIndex(0);
+    }
+  }, [matchKey]);
+  const current = items[index];
+  useEffect(() => {
+    if (!current) return;
+    playSound('achievement', settings.sound, settings.soundVolumes);
+    const timer = window.setTimeout(() => setIndex((i) => i + 1), 3200);
+    return () => window.clearTimeout(timer);
+  }, [current, settings.sound, settings.soundVolumes]);
+  if (!current) return null;
+  const def = ACHIEVEMENTS.find((a) => a.id === current.id);
+  if (!def) return null;
+  const data: AchievementCelebrationData = {
+    id: def.id,
+    title: `${current.playerName}: ${def.title}`,
+    desc: def.desc,
+    icon: def.icon as AchievementCelebrationData['icon'],
+    color: def.color,
+    xp: def.xp,
+  };
+  return <AchievementCelebration achievement={data} onClose={() => setIndex((i) => i + 1)} />;
+}
+
 function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
-  const { profile, go, cloudUser } = useApp();
+  const { profile, go, cloudUser, tr, forgetRoom } = useApp();
   const place = room.ranking.findIndex((p) => p.id === session.myId) + 1;
   const me = room.players.find((p) => p.id === session.myId);
   const serverSaved = session.mode === 'online' && Boolean(cloudUser);
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8">
       <div className="text-center">
-        <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-pill border border-gold/30 bg-gold/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold"><Icon name="trophy" size={12} /> match complete</div>
-        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{place === 1 ? 'You took the crown!' : `You placed #${place}`}</h1>
+        <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-pill border border-gold/30 bg-gold/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold"><Icon name="trophy" size={12} /> {tr('Match complete', 'Match terminé', 'انتهت المباراة')}</div>
+        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{place === 1 ? tr('You took the crown!', 'Vous avez gagné !', 'فزت بالتاج!') : tr(`You placed #${place}`, `Vous êtes #${place}`, `احتللت المرتبة #${place}`)}</h1>
         <p className="mt-1 text-sm text-muted">
-          {me?.score ?? 0} points · {serverSaved ? 'verified and saved by the game server' : 'saved in this browser'} · +{45 + Math.round((me?.score ?? 0) / 4)} XP
+          {me?.score ?? 0} {tr('points', 'points', 'نقطة')} · {serverSaved ? tr('verified and saved by the game server', 'vérifié et enregistré par le serveur', 'تم التحقق والحفظ من الخادم') : tr('saved in this browser', 'enregistré dans ce navigateur', 'محفوظ في هذا المتصفح')} · +{45 + Math.round((me?.score ?? 0) / 4)} XP
         </p>
       </div>
 
@@ -644,22 +694,23 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
             <div key={player.id} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${player.id === session.myId ? 'bg-accent/8' : ''}`}>
               <span className={`w-5 text-center font-display text-xs font-bold ${index === 0 ? 'text-gold' : 'text-muted'}`}>{index + 1}</span>
               <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} size={26} />
-              <span className="min-w-0 flex-1 truncate text-xs font-medium text-cream">{player.name} {player.id === session.myId && <span className="text-accent">(you)</span>} {player.isBot && <span className="text-[9px] text-muted">bot</span>}</span>
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-cream">{player.name} {player.id === session.myId && <span className="text-accent">({tr('you', 'vous', 'أنت')})</span>} {player.isBot && <span className="text-[9px] text-muted">{tr('bot', 'bot', 'بوت')}</span>}</span>
               <span className="font-display text-xs font-bold">{player.score}</span>
             </div>
           ))}
         </div>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {session.isHost ? (
-            <Button icon="refresh" onClick={session.playAgain}>Play again</Button>
+            <Button icon="refresh" onClick={session.playAgain}>{tr('Play again', 'Rejouer', 'العب مرة أخرى')}</Button>
           ) : (
-            <Button variant="secondary" disabled icon="clock">Waiting for host</Button>
+            <Button variant="secondary" disabled icon="clock">{tr('Waiting for host', 'En attente de l’hôte', 'في انتظار المضيف')}</Button>
           )}
-          <Button variant="secondary" icon="door" onClick={() => go('/lobby')}>Back to lobby</Button>
-          <Button variant="ghost" icon="user" onClick={() => go('/profile')}>View profile</Button>
+          <Button variant="secondary" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
+          <Button variant="ghost" icon="user" onClick={() => go('/profile')}>{tr('View profile', 'Voir le profil', 'عرض الملف')}</Button>
         </div>
-        <p className="mt-3 text-center text-[10px] text-muted">{cloudUser ? `Signed in as ${profile.displayName} · results are verified by the server` : 'Guest session · results stay in this browser'}</p>
+        <p className="mt-3 text-center text-[10px] text-muted">{cloudUser ? tr(`Signed in as ${profile.displayName} · results are verified by the server`, `Connecté en tant que ${profile.displayName} · résultats vérifiés par le serveur`, `مسجل باسم ${profile.displayName} · النتائج موثقة من الخادم`) : tr('Guest session · results stay in this browser', 'Session invité · résultats conservés dans ce navigateur', 'جلسة ضيف · النتائج محفوظة في هذا المتصفح')}</p>
       </Card>
+      <OthersCelebration room={room} session={session} />
     </div>
   );
 }
@@ -667,7 +718,7 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
 // ------------------------------------------------------------------ page
 
 export function GameRoom({ code }: { code: string }) {
-  const { toast, go, settings, updateSettings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend, profile, cloudUser, tr, rememberRoom } = useApp();
+  const { toast, go, settings, friends, sendFriendRequestToId, sendRoomInvite, removeFriend, profile, cloudUser, tr, rememberRoom } = useApp();
   const session = useRoomSession(code);
   const { room } = session;
   const [tool, setTool] = useState<DrawTool>('pen');
@@ -970,7 +1021,7 @@ export function GameRoom({ code }: { code: string }) {
   if (room.phase === 'lobby') {
     return (
       <div>
-        <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} status={session.status} />
+        <RoomTopBar room={room} onShare={share} status={session.status} />
         <RoomLobby room={room} session={session} onOpenPlayer={setActionTarget} />
         {actionModal}
       </div>
@@ -982,7 +1033,7 @@ export function GameRoom({ code }: { code: string }) {
 
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
-      <RoomTopBar room={room} onShare={share} soundOn={settings.sound} onToggleSound={() => updateSettings({ sound: !settings.sound })} status={session.status} />
+      <RoomTopBar room={room} onShare={share} status={session.status} />
 
       <div className="mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6">
         <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
@@ -1160,7 +1211,7 @@ export function GameRoom({ code }: { code: string }) {
   );
 }
 
-function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: RoomView; onShare: () => void; soundOn: boolean; onToggleSound: () => void; status: SessionStatus }) {
+function RoomTopBar({ room, onShare, status }: { room: RoomView; onShare: () => void; status: SessionStatus }) {
   const { tr, toast, setFriendsDrawerOpen, friends, forgetRoom } = useApp();
   const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const connection =
@@ -1197,13 +1248,13 @@ function RoomTopBar({ room, onShare, soundOn, onToggleSound, status }: { room: R
               <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-success px-1 text-[10px] font-bold text-ink">{onlineFriendCount}</span>
             )}
           </button>
-          <IconButton name={soundOn ? 'volume' : 'volumeOff'} label={soundOn ? tr('Mute game sounds', 'Couper le son', 'كتم الصوت') : tr('Unmute game sounds', 'Activer le son', 'تشغيل الصوت')} onClick={onToggleSound} />
+          <VolumeButton />
           <IconButton name="link" label={tr('Copy invite link', 'Copier le lien d’invitation', 'نسخ رابط الدعوة')} onClick={onShare} />
           <div className="hidden sm:block">
-            <Button variant="secondary" size="sm" icon="door" onClick={() => { forgetRoom(); navigate('/lobby'); }}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
+            <Button variant="secondary" size="sm" icon="door" onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }}>{tr('Leave room', 'Quitter', 'مغادرة')}</Button>
           </div>
           <div className="sm:hidden">
-            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={() => { forgetRoom(); navigate('/lobby'); }} />
+            <IconButton name="door" label={tr('Leave room', 'Quitter le salon', 'مغادرة الغرفة')} onClick={() => { forgetRoom(); replaceNavigate('/lobby'); }} />
           </div>
         </div>
       </div>

@@ -104,6 +104,7 @@ describe('cloud settings mapping', () => {
   const localSettings: UserSettings = {
     language: 'en',
     sound: true,
+    volume: 80,
     soundVolumes: { game: 0.8, social: 0.6, tools: 0.5, ambient: 0.35 },
     music: true,
     notifications: true,
@@ -125,6 +126,7 @@ describe('cloud settings mapping', () => {
     expect(mergeCloudSettings(localSettings, cloudSettings)).toEqual({
       language: 'ar',
       sound: false,
+      volume: 80,
       soundVolumes: { game: 0.8, social: 0.6, tools: 0.5, ambient: 0.35 },
       music: false,
       notifications: false,

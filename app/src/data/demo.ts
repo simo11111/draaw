@@ -23,6 +23,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'polyglot', title: 'Polyglot', desc: 'Play in English, French and Arabic rooms.', icon: 'globe', rarity: 'rare', xp: 140, color: '#8FC9FF' },
   { id: 'host-most', title: 'Host With The Most', desc: 'Host ten rooms of your own.', icon: 'door', rarity: 'rare', xp: 110, color: '#7FE3D2' },
   { id: 'night-owl', title: 'Night Owl', desc: 'Draw past midnight and still guess right.', icon: 'moon', rarity: 'common', xp: 70, color: '#F0A6FF' },
+  { id: 'sharp-eye', title: 'Sharp Eye', desc: 'Guess at least 3 words in one match.', icon: 'star', rarity: 'rare', xp: 120, color: '#8FC9FF' },
+  { id: 'team-artist', title: 'Team Artist', desc: 'Help at least 4 players guess your drawings in a match.', icon: 'palette', rarity: 'rare', xp: 150, color: '#E54858' },
+  { id: 'podium', title: 'Podium Finish', desc: 'Finish in the top 3 of a match.', icon: 'medal', rarity: 'common', xp: 80, color: '#F5C66B' },
 ] as AchievementDef[];
 
 export interface LadderPlayer {

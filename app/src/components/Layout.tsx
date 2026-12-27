@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../store';
 import { goBack, openCreatePanel, useRoute } from '../router';
-import { Avatar, Button, Icon, IconButton, LevelBadge, Logo } from './ui';
+import { Avatar, Button, Icon, LevelBadge, Logo } from './ui';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
+import { playSound } from '../lib/audio';
 
 const NAV: { path: string; labelKey: 'home' | 'play' | 'rankings' | 'achievements' | 'friends' }[] = [
   { path: '/home', labelKey: 'home' },
@@ -133,8 +134,62 @@ function ProfileMenu() {
   );
 }
 
+/** Volume button: opens a small popover with the master slider and toggles. */
+export function VolumeButton() {
+  const { settings, updateSettings, tr } = useApp();
+  const [open, setOpen] = useState(false);
+  const volume = settings.volume ?? 80;
+  const muted = !settings.sound || volume <= 0;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={tr('Volume', 'Volume', 'الصوت')}
+        aria-expanded={open}
+        className="focus-ring grid h-10 w-10 place-items-center rounded-xl border border-line/80 bg-ink-2/50 text-muted transition hover:border-accent/40 hover:text-cream"
+      >
+        <Icon name={muted ? 'volumeOff' : 'volume'} size={17} />
+      </button>
+      {open && (
+        <>
+          <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label={tr('Close', 'Fermer', 'إغلاق')} onClick={() => setOpen(false)} />
+          <div className="absolute end-0 top-12 z-50 w-64 animate-pop rounded-2xl border border-line bg-ink-2 p-4 shadow-card">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-cream">{tr('Volume', 'Volume', 'الصوت')}</span>
+              <span className="text-xs tabular-nums text-muted">{volume}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={volume}
+              aria-label={tr('Volume level', 'Niveau de volume', 'مستوى الصوت')}
+              onChange={(event) => updateSettings({ volume: Number(event.target.value) })}
+              onPointerUp={() => { if (volume > 0) playSound('correct', settings.sound, settings.soundVolumes); }}
+              className="mt-2 h-1.5 w-full cursor-pointer accent-[#E54858]"
+            />
+            <div className="mt-1 flex justify-between text-[9px] text-muted"><span>0%</span><span>50%</span><span>100%</span></div>
+            <div className="mt-3 space-y-1 border-t border-line/60 pt-3">
+              <button type="button" onClick={() => updateSettings({ sound: !settings.sound })} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-cream transition hover:bg-white/5">
+                <span className="inline-flex items-center gap-2"><Icon name={settings.sound ? 'volume' : 'volumeOff'} size={14} className="text-muted" />{tr('Sound effects', 'Effets sonores', 'المؤثرات الصوتية')}</span>
+                <span className={settings.sound ? 'font-semibold text-success' : 'text-muted'}>{settings.sound ? tr('On', 'Activé', 'يعمل') : tr('Off', 'Coupé', 'متوقف')}</span>
+              </button>
+              <button type="button" onClick={() => updateSettings({ music: !settings.music })} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-cream transition hover:bg-white/5">
+                <span className="inline-flex items-center gap-2"><Icon name="play" size={14} className="text-muted" />{tr('Background music', 'Musique de fond', 'موسيقى الخلفية')}</span>
+                <span className={settings.music ? 'font-semibold text-success' : 'text-muted'}>{settings.music ? tr('On', 'Activé', 'يعمل') : tr('Off', 'Coupé', 'متوقف')}</span>
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Header() {
-  const { t, tr, go, settings, updateSettings, friends, setFriendsDrawerOpen } = useApp();
+  const { t, tr, go, friends, setFriendsDrawerOpen } = useApp();
   const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const route = useRoute();
   const active = (path: string) => route === path || route.startsWith(path + '/');
@@ -174,13 +229,7 @@ export function Header() {
             )}
           </button>
           <LangMenu />
-          <div className="hidden sm:block">
-            <IconButton
-              name={settings.sound ? 'volume' : 'volumeOff'}
-              label="Toggle sound"
-              onClick={() => updateSettings({ sound: !settings.sound })}
-            />
-          </div>
+          <VolumeButton />
           <ProfileMenu />
         </div>
       </div>

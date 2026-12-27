@@ -15,13 +15,25 @@ export function navigate(to: string): void {
   window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 }
 
-/** Go back to the previous in-app page, or to /lobby if there is none. */
+/** Go back to the previous in-app page, or to /lobby if there is none.
+ *  A room you explicitly left is never re-entered from Back: the floating
+ *  "Back to room" pill is the deliberate way back in. */
 export function goBack(fallback = '/lobby'): void {
-  if (previousPath && previousPath !== currentPath()) {
+  if (previousPath && previousPath !== currentPath() && !previousPath.startsWith('/room/')) {
     navigate(previousPath);
     return;
   }
   navigate(fallback);
+}
+
+/** Navigate by REPLACING the current history entry (no Back trap). Used when
+ *  leaving a room so browser/in-app Back cannot bounce the player back in. */
+export function replaceNavigate(to: string): void {
+  previousPath = null;
+  const url = `${window.location.pathname}${window.location.search}#${to}`;
+  window.history.replaceState(null, '', url);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 }
 
 /** Open the Lobby with the create-room panel already shown. */

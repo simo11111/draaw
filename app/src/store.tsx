@@ -95,6 +95,8 @@ export interface PlayerProfile {
 export interface UserSettings {
   language: UiLanguage;
   sound: boolean;
+  /** Master volume 0..100, applied to every sound and the music. */
+  volume: number;
   /** Per-group effect volumes (game feedback, social, drawing tools). */
   soundVolumes: SoundVolumes;
   music: boolean;
@@ -580,6 +582,7 @@ const PROFILE_SEED: PlayerProfile = {
 const SETTINGS_SEED: UserSettings = {
   language: 'en',
   sound: true,
+  volume: 80,
   soundVolumes: DEFAULT_SOUND_VOLUMES,
   music: true,
   notifications: true,

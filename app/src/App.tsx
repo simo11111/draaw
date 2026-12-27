@@ -5,7 +5,7 @@ import { Footer, Header, MobileNav } from './components/Layout';
 import { FriendsDrawer } from './components/FriendsDrawer';
 import { DmPanel } from './components/DmPanel';
 import { AchievementCelebration, Button, Icon, ToastViewport } from './components/ui';
-import { getMusicStatus, onMusicFailure, playSound, setMusic } from './lib/audio';
+import { getMusicStatus, onMusicFailure, playSound, setMasterVolume, setMusic } from './lib/audio';
 import { Landing } from './pages/Landing';
 import { Lobby } from './pages/Lobby';
 import { GameRoom } from './pages/GameRoom';
@@ -56,8 +56,9 @@ function Screens() {
 
   // Background music on every page, including inside a game.
   useEffect(() => {
+    setMasterVolume((settings.volume ?? 80) / 100);
     setMusic(settings.sound && settings.music, settings.soundVolumes, config.musicUrl);
-  }, [settings.sound, settings.music, settings.soundVolumes, config.musicUrl]);
+  }, [settings.sound, settings.music, settings.soundVolumes, settings.volume, config.musicUrl]);
 
   // A failed track load is the only time music shows an actionable toast.
   useEffect(() => {

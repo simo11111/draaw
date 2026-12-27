@@ -141,6 +141,7 @@ export interface RoomView {
   roundSeconds: number;
   messages: ChatMessage[];
   lastRound: RoundResult | null;
+  matchAchievements?: Record<string, string[]>;
   word?: string;
   wordChoices?: string[];
   strokes: Stroke[];
