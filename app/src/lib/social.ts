@@ -236,6 +236,7 @@ export interface GuestProfilePatch {
   vipBanner?: string;
   vipRoomTheme?: string;
   vipFrame?: string;
+  vipEntrySound?: string;
   bio?: string;
   country?: string | null;
   privacy?: string;
@@ -290,15 +291,26 @@ export interface SystemSettings {
   vipRoomThemesAllowed: string[];
   vipFrame?: string;
   vipFrameStyles: string[];
+  friendRequestNotifications: boolean;
+  profileLikesEnabled: boolean;
+  savedDrawingsMax: number;
+  vipSavedDrawingsMax: number;
+  achievementsEnabled: boolean;
+  roomInvitesEnabled: boolean;
+  guestPlayEnabled: boolean;
+  supportContact: string;
+  vipEntrySoundsAllowed: string[];
 }
 
-export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy'] as const;
+export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
 
 export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
 
 export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow'] as const;
+export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle'] as const;
+export type VipEntrySound = (typeof VIP_ENTRY_SOUNDS)[number];
 export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
@@ -343,6 +355,15 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   vipRoomThemesAllowed: [...VIP_ROOM_THEMES],
   vipFrame: 'ring',
   vipFrameStyles: [...VIP_FRAME_STYLES],
+  friendRequestNotifications: true,
+  profileLikesEnabled: true,
+  savedDrawingsMax: 3,
+  vipSavedDrawingsMax: 10,
+  achievementsEnabled: true,
+  roomInvitesEnabled: true,
+  guestPlayEnabled: true,
+  supportContact: '',
+  vipEntrySoundsAllowed: [...VIP_ENTRY_SOUNDS],
 };
 
 export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings; error?: SocialError }> {

@@ -207,6 +207,7 @@ export function useRoomSession(code: string): RoomSession {
               categories: initialPending.categories as WordCategory[],
               password: initialPending.password,
               customWords: initialPending.customWords,
+              roomTheme: initialPending.roomTheme,
             }
           : undefined,
         reconnectToken: saved?.token,

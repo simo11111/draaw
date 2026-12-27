@@ -135,7 +135,8 @@ export function Legal() {
 }
 
 export function Support() {
-  const { tr } = useApp();
+  const { tr, systemSettings } = useApp();
+  const supportEmail: string = systemSettings.supportContact?.trim() || config.supportEmail;
   return (
     <PageShell className="max-w-3xl">
       <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-accent">{tr('We read these', 'Nous les lisons', 'نقرأها')}</p>
@@ -143,10 +144,10 @@ export function Support() {
       <p className="mt-2 text-sm text-muted">{tr('Something broken? A word that should not be in the pack? A player ruining the vibe? Tell us.', 'Quelque chose est cassé ? Un mot indésirable ? Un joueur qui gâche l’ambiance ? Dites-nous.', 'شيء معطل؟ كلمة لا يجب أن تكون؟ لاعب يفسد الجو؟ أخبرنا.')}</p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         {[
-          { icon: 'mail' as const, title: tr('Email support', 'Email support', 'بريد الدعم'), text: config.supportEmail, action: `mailto:${config.supportEmail}` },
-          { icon: 'flag' as const, title: tr('Report a player', 'Signaler un joueur', 'الإبلاغ عن لاعب'), text: tr('From the room player list, open a report.', 'Depuis la liste des joueurs en salon.', 'من قائمة اللاعبين في الغرفة.'), action: `mailto:${config.supportEmail}?subject=Player%20report` },
-          { icon: 'alert' as const, title: tr('Report a bug', 'Signaler un bug', 'الإبلاغ عن خطأ'), text: tr('Include the room code and what you saw.', 'Incluez le code du salon et ce que vous avez vu.', 'أرفق رمز الغرفة وما رأيته.'), action: `mailto:${config.supportEmail}?subject=Bug%20report` },
-          { icon: 'shield' as const, title: tr('Safety request', 'Demande de sécurité', 'طلب أمان'), text: tr('Harassment or account issues get priority.', 'Harcèlement ou problème de compte : priorité.', 'المضايقة أو مشاكل الحساب لها أولوية.'), action: `mailto:${config.supportEmail}?subject=Safety` },
+          { icon: 'mail' as const, title: tr('Email support', 'Email support', 'بريد الدعم'), text: supportEmail, action: `mailto:${supportEmail}` },
+          { icon: 'flag' as const, title: tr('Report a player', 'Signaler un joueur', 'الإبلاغ عن لاعب'), text: tr('From the room player list, open a report.', 'Depuis la liste des joueurs en salon.', 'من قائمة اللاعبين في الغرفة.'), action: `mailto:${supportEmail}?subject=Player%20report` },
+          { icon: 'alert' as const, title: tr('Report a bug', 'Signaler un bug', 'الإبلاغ عن خطأ'), text: tr('Include the room code and what you saw.', 'Incluez le code du salon et ce que vous avez vu.', 'أرفق رمز الغرفة وما رأيته.'), action: `mailto:${supportEmail}?subject=Bug%20report` },
+          { icon: 'shield' as const, title: tr('Safety request', 'Demande de sécurité', 'طلب أمان'), text: tr('Harassment or account issues get priority.', 'Harcèlement ou problème de compte : priorité.', 'المضايقة أو مشاكل الحساب لها أولوية.'), action: `mailto:${supportEmail}?subject=Safety` },
         ].map((item) => (
           <Card key={item.title} className="flex flex-col p-4">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent/10 text-accent"><Icon name={item.icon} size={17} /></span>

@@ -312,8 +312,8 @@ export function Profile({ username }: { username?: string }) {
           </div>
           <div className="absolute end-4 top-4 flex gap-2">
             {isMe && <Button size="sm" variant="secondary" icon="edit" onClick={() => { setDraft(profile); setEditOpen(true); }}>{tr('Edit', 'Modifier', 'تعديل')}</Button>}
-            {isMe && <Button size="sm" variant="ghost" icon="settings" onClick={() => go('/settings')}>{tr('Settings', 'Parametres', 'Settings')}</Button>}
-            {!isMe && subjectId && (
+            {isMe && <Button size="sm" variant="secondary" icon="settings" onClick={() => go('/settings')}>{tr('Settings', 'Paramètres', 'الإعدادات')}</Button>}
+            {!isMe && subjectId && systemSettings.profileLikesEnabled && (
               <Button size="sm" variant={likedByMe ? 'primary' : 'secondary'} icon="heart" disabled={likeBusy} onClick={() => void toggleLike()}>
                 {likedByMe ? tr('Liked', 'Aimé', 'أعجبني') : tr('Like', "J'aime", 'إعجاب')} {likeCount > 0 ? likeCount : ''}
               </Button>
@@ -340,7 +340,7 @@ export function Profile({ username }: { username?: string }) {
                   <LevelBadge level={subject.level} />
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                  <span>@{subject.username}</span>
+                  <bdi dir="ltr">@{subject.username}</bdi>
                   <span className="text-line">•</span>
                   <span>{flagEmoji(subject.country)} {subject.country}</span>
                   <span className="text-line">•</span>
@@ -400,12 +400,13 @@ export function Profile({ username }: { username?: string }) {
           { label: tr('Points', 'Points', 'النقاط'), value: subject.points.toLocaleString(), icon: 'sparkles' as const },
           { label: tr('Best score', 'Meilleur score', 'أفضل نتيجة'), value: subject.bestScore, icon: 'medal' as const },
           { label: tr('Streak', 'Série', 'السلسلة'), value: `${subject.streak} / ${subject.bestStreak}`, icon: 'crown' as const },
-          { label: tr('Likes', "J'aime", '\u0627\u0644\u0625\u0639\u062c\u0627\u0628\u0627\u062a'), value: likeCount, icon: 'heart' as const },
         ].map((stat) => (
           <Card key={stat.label} className="p-3.5">
-            <Icon name={stat.icon} size={15} className="text-accent" />
-            <div className="mt-2 font-display text-lg font-bold leading-none text-cream">{stat.value}</div>
-            <div className="mt-1 text-[10px] uppercase tracking-wider text-muted">{stat.label}</div>
+            <div className="flex items-center gap-1.5">
+              <Icon name={stat.icon} size={13} className="shrink-0 text-accent" />
+              <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted">{stat.label}</span>
+            </div>
+            <div className="mt-1.5 font-display text-lg font-bold leading-none text-cream">{stat.value}</div>
           </Card>
         ))}
       </div>
@@ -415,10 +416,10 @@ export function Profile({ username }: { username?: string }) {
         <Card className="mt-4 p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-bold">{tr('Saved drawings', 'Dessins enregistr\u00e9s', '\u0627\u0644\u0631\u0633\u0648\u0645\u0627\u062a \u0627\u0644\u0645\u062d\u0641\u0648\u0638\u0629')}</h2>
-            <Badge>{drawings.length}/3</Badge>
+            <Badge>{drawings.length}/{(subject.isVip && systemSettings.vipEnabled ? systemSettings.vipSavedDrawingsMax : systemSettings.savedDrawingsMax)}</Badge>
           </div>
           {drawings.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">{isMe ? tr('No saved drawings yet. While drawing, press "Save drawing" to keep up to 3 here.', 'Aucun dessin enregistr\u00e9. En dessinant, appuie sur \u00ab Enregistrer le dessin \u00bb pour en garder jusqu\u2019\u00e0 3 ici.', '\u0644\u0627 \u062a\u0648\u062c\u062f \u0631\u0633\u0648\u0645\u0627\u062a \u0645\u062d\u0641\u0648\u0638\u0629 \u0628\u0639\u062f. \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0631\u0633\u0645 \u0627\u0636\u063a\u0637 "\u062d\u0641\u0638 \u0627\u0644\u0631\u0633\u0645\u0629" \u0644\u0644\u0627\u062d\u062a\u0641\u0627\u0638 \u062d\u062a\u0649 3 \u0647\u0646\u0627.') : tr('No saved drawings yet.', 'Aucun dessin enregistr\u00e9.', '\u0644\u0627 \u062a\u0648\u062c\u062f \u0631\u0633\u0648\u0645\u0627\u062a \u0645\u062d\u0641\u0648\u0638\u0629 \u0628\u0639\u062f.')}</p>
+            <p className="mt-3 text-sm text-muted">{isMe ? tr(`No saved drawings yet. While drawing, press "Save drawing" to keep up to ${subject.isVip && systemSettings.vipEnabled ? systemSettings.vipSavedDrawingsMax : systemSettings.savedDrawingsMax} here.`, 'Aucun dessin enregistr\u00e9. En dessinant, appuie sur \u00ab Enregistrer le dessin \u00bb pour en garder jusqu\u2019\u00e0 3 ici.', '\u0644\u0627 \u062a\u0648\u062c\u062f \u0631\u0633\u0648\u0645\u0627\u062a \u0645\u062d\u0641\u0648\u0638\u0629 \u0628\u0639\u062f. \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u0631\u0633\u0645 \u0627\u0636\u063a\u0637 "\u062d\u0641\u0638 \u0627\u0644\u0631\u0633\u0645\u0629" \u0644\u0644\u0627\u062d\u062a\u0641\u0627\u0638 \u062d\u062a\u0649 3 \u0647\u0646\u0627.') : tr('No saved drawings yet.', 'Aucun dessin enregistr\u00e9.', '\u0644\u0627 \u062a\u0648\u062c\u062f \u0631\u0633\u0648\u0645\u0627\u062a \u0645\u062d\u0641\u0648\u0638\u0629 \u0628\u0639\u062f.')}</p>
           ) : (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {drawings.map((drawing) => (
@@ -553,14 +554,6 @@ export function Profile({ username }: { username?: string }) {
             </Card>
           )}
 
-          <Card className="p-5">
-            <h2 className="font-display text-sm font-bold">{tr('Privacy', 'Confidentialité', 'الخصوصية')}</h2>
-            <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-              <Icon name={subject.privacy === 'public' ? 'globe' : subject.privacy === 'friends' ? 'users' : 'lock'} size={14} />
-              {subject.privacy === 'public' ? 'Public profile' : subject.privacy === 'friends' ? 'Friends can see this profile' : 'Private profile'}
-            </div>
-            <Button size="sm" variant="secondary" className="mt-3 w-full" icon="settings" onClick={() => go('/settings')}>{tr('Privacy settings', 'Réglages de confidentialité', 'إعدادات الخصوصية')}</Button>
-          </Card>
         </aside>
       </div>
 

@@ -134,6 +134,7 @@ interface JoinOptions {
   isVip?: boolean;
   vipBanner?: string;
   vipFrame?: string;
+  vipEntrySound?: string;
 }
 
 interface EngineSerialized {
@@ -232,6 +233,7 @@ export class RoomEngine {
       if (opts.isVip !== undefined) existing.isVip = opts.isVip;
       if (opts.vipBanner !== undefined) existing.vipBanner = opts.vipBanner;
       if (opts.vipFrame !== undefined) existing.vipFrame = opts.vipFrame;
+      if (opts.vipEntrySound !== undefined) existing.vipEntrySound = opts.vipEntrySound;
       if (opts.isHost) existing.isHost = true;
       this.drawerDisconnectedAt = existing.id === this.drawerId ? null : this.drawerDisconnectedAt;
       return this.state();
@@ -246,6 +248,7 @@ export class RoomEngine {
       isVip: opts.isVip ?? false,
       vipBanner: opts.vipBanner,
       vipFrame: opts.vipFrame,
+      vipEntrySound: opts.vipEntrySound,
       score: 0,
       roundPoints: 0,
       isHost: opts.isHost ?? this.players.size === 0,
@@ -264,7 +267,7 @@ export class RoomEngine {
     } else if (!this.hostId || !this.players.get(this.hostId)?.connected) {
       if (!(this.formerHostId && Date.now() < this.hostGraceUntil)) this.hostId = id;
     }
-    this.pushMessage({ kind: 'join', playerId: id, vip: player.isVip || undefined, vipBanner: player.vipBanner, text: this.loc(`${clean} joined the room`, `${clean} a rejoint le salon`, `انضم ${clean} إلى الغرفة`) });
+    this.pushMessage({ kind: 'join', playerId: id, vip: player.isVip || undefined, vipBanner: player.vipBanner, vipEntrySound: player.vipEntrySound, text: this.loc(`${clean} joined the room`, `${clean} a rejoint le salon`, `انضم ${clean} إلى الغرفة`) });
     return this.state();
   }
 
@@ -865,6 +868,7 @@ export class RoomEngine {
       avatarConfig: p.avatarConfig,
       isVip: p.isVip,
       vipBanner: p.vipBanner,
+      vipEntrySound: p.vipEntrySound,
       vipFrame: p.vipFrame,
       score: p.score,
       roundPoints: p.roundPoints,

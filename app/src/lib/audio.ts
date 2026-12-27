@@ -23,6 +23,8 @@ export type SoundName =
   | 'undo'
   | 'achievement'
   | 'vipJoin'
+  | 'vipJoinFanfare'
+  | 'vipJoinSparkle'
   | 'vipInvite'
   | 'clear';
 
@@ -51,6 +53,8 @@ export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
   undo: 'tools',
   achievement: 'game',
   vipJoin: 'social',
+  vipJoinFanfare: 'social',
+  vipJoinSparkle: 'social',
   vipInvite: 'social',
   clear: 'tools',
 };
@@ -172,6 +176,8 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
   gameLose: (ac, out) => notes(ac, out, [392, 349, 294], 0.12, 0.24, 'sine', 0.03),
   achievement: (ac, out) => notes(ac, out, [523.25, 659.25, 783.99, 1046.5], 0.09, 0.3, 'triangle', 0.045),
   vipJoin: (ac, out) => notes(ac, out, [880, 1174.66, 1567.98, 2093], 0.07, 0.34, 'sine', 0.04),
+  vipJoinFanfare: (ac, out) => notes(ac, out, [392, 523.25, 659.25, 783.99, 1046.5], 0.09, 0.42, 'square', 0.028),
+  vipJoinSparkle: (ac, out) => notes(ac, out, [1567.98, 2093, 2637, 3135.96, 2637, 2093], 0.05, 0.22, 'triangle', 0.036),
   vipInvite: (ac, out) => notes(ac, out, [1046.5, 1318.5, 1567.98, 2093, 2637], 0.08, 0.4, 'triangle', 0.04),
   fill: (ac, out) => tone(ac, out, { freq: 300, start: 0, duration: 0.16, type: 'sine', gain: 0.028, endFreq: 620 }),
   undo: (ac, out) => tone(ac, out, { freq: 520, start: 0, duration: 0.12, type: 'triangle', gain: 0.022, endFreq: 300 }),
@@ -185,6 +191,21 @@ let masterVolume = 1;
  * Plays a short effect unless the player muted sound. The group volume is
  * applied on top of each effect's own gain.
  */
+/** VIP room-entry sound choices (stored on the profile as `vip_entry_sound`). */
+export type VipJoinSoundId = 'chime' | 'fanfare' | 'sparkle';
+
+export const VIP_JOIN_SOUNDS: Record<VipJoinSoundId, SoundName> = {
+  chime: 'vipJoin',
+  fanfare: 'vipJoinFanfare',
+  sparkle: 'vipJoinSparkle',
+};
+
+/** Plays the entry sound a VIP player picked for their room arrivals. */
+export function playVipJoinSound(id: string | undefined | null, enabled = true, volumes: SoundVolumes = DEFAULT_SOUND_VOLUMES): void {
+  const sound = VIP_JOIN_SOUNDS[id as VipJoinSoundId] ?? 'vipJoin';
+  playSound(sound, enabled, volumes);
+}
+
 export function playSound(name: SoundName, enabled = true, volumes: SoundVolumes = DEFAULT_SOUND_VOLUMES): void {
   if (!enabled || masterVolume <= 0) return;
   const groupVolume = volumeForSound(name, volumes);

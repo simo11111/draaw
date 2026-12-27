@@ -42,6 +42,7 @@ function sanitizeSettings(input: unknown): Partial<RoomSettings> | undefined {
   const raw = input as Record<string, unknown>;
   const out: Partial<RoomSettings> = {};
   if (typeof raw.name === 'string') out.name = cleanText(raw.name, 40).trim() || 'MIMO Room';
+  if (typeof raw.roomTheme === 'string') out.roomTheme = cleanText(raw.roomTheme, 24).trim();
   if (typeof raw.isPublic === 'boolean') out.isPublic = raw.isPublic;
   if (typeof raw.maxPlayers === 'number') out.maxPlayers = clamp(Math.floor(raw.maxPlayers), 2, MAX_PLAYERS);
   if (typeof raw.roundSeconds === 'number') out.roundSeconds = clamp(Math.floor(raw.roundSeconds), 30, 180);
@@ -195,6 +196,8 @@ export class RoomDO {
     await this.webSocketClose(ws);
   }
 
+  private alarmTick = 0;
+
   async alarm(): Promise<void> {
     const sockets = this.ctx.getWebSockets();
     if (sockets.length === 0) {
@@ -210,7 +213,11 @@ export class RoomDO {
     this.dispatch(events);
     if (gameEnded) await this.persistMatch(engine);
     if (events.length && engine.phase !== phaseBefore) await this.syncLobby();
-    await this.persist();
+    // Persisting the whole engine every second is the hot path: deadlines
+    // are absolute, so a few seconds of lag is recovered by tick() on wake.
+    // Persist on any event, otherwise every 5th tick.
+    this.alarmTick += 1;
+    if (events.length || this.alarmTick % 5 === 0) await this.persist();
     await this.scheduleAlarm();
   }
 
@@ -631,29 +638,39 @@ export class RoomDO {
     let requesterIsVip = false;
     let requesterVipBanner = 'royal';
     let requesterVipFrame = 'ring';
+    let requesterVipEntrySound = 'chime';
     let requesterRoomTheme = 'royal';
     const statusId =
       authId ??
       (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId) ? playerId : null);
     if (statusId && this.env.SUPABASE_URL && this.env.SUPABASE_SERVICE_ROLE_KEY) {
       try {
-        const res = await fetch(
-          `${this.env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until,vip_banner,vip_frame,vip_room_theme&limit=1`,
-          {
-            headers: {
-              apikey: this.env.SUPABASE_SERVICE_ROLE_KEY,
-              authorization: `Bearer ${this.env.SUPABASE_SERVICE_ROLE_KEY}`,
-              accept: 'application/json',
-            },
-          },
+        const profBase = this.env.SUPABASE_URL.replace(/\/+$/, '');
+        const profHeaders = {
+          apikey: this.env.SUPABASE_SERVICE_ROLE_KEY,
+          authorization: `Bearer ${this.env.SUPABASE_SERVICE_ROLE_KEY}`,
+          accept: 'application/json',
+        };
+        let res = await fetch(
+          `${profBase}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until,vip_banner,vip_frame,vip_room_theme,vip_entry_sound&limit=1`,
+          { headers: profHeaders },
         );
+        if (!res.ok) {
+          // Migration 0024 not applied yet: retry without the new column so
+          // moderation/VIP lookup keeps working.
+          res = await fetch(
+            `${profBase}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until,vip_banner,vip_frame,vip_room_theme&limit=1`,
+            { headers: profHeaders },
+          );
+        }
         if (res.ok) {
-          const rows = (await res.json()) as { status: string; role?: string; is_vip?: boolean; vip_until?: string | null; vip_banner?: string | null; vip_frame?: string | null; vip_room_theme?: string | null }[];
+          const rows = (await res.json()) as { status: string; role?: string; is_vip?: boolean; vip_until?: string | null; vip_banner?: string | null; vip_frame?: string | null; vip_room_theme?: string | null; vip_entry_sound?: string | null }[];
           const status = rows?.[0]?.status;
           requesterIsAdmin = rows?.[0]?.role === 'admin';
           requesterIsVip = Boolean(rows?.[0]?.is_vip && (!rows[0].vip_until || Date.parse(rows[0].vip_until) > Date.now()));
           requesterVipBanner = rows?.[0]?.vip_banner || 'royal';
           requesterVipFrame = rows?.[0]?.vip_frame || 'ring';
+          requesterVipEntrySound = rows?.[0]?.vip_entry_sound || 'chime';
           requesterRoomTheme = rows?.[0]?.vip_room_theme || 'royal';
           if (status === 'banned' || status === 'suspended' || status === 'deleted') {
             this.send(ws, {
@@ -714,9 +731,11 @@ export class RoomDO {
         hostGraceSeconds: sys.hostGraceSeconds,
         chatEnabled: sys.chatEnabled === false ? false : settings.chatEnabled,
         roomTheme:
-          requesterIsVip && sys.vipEnabled && sys.vipRoomThemeEnabled && sys.vipRoomThemesAllowed.includes(requesterRoomTheme)
-            ? requesterRoomTheme
-            : 'crimson',
+          requesterIsVip && sys.vipEnabled && sys.vipRoomThemeEnabled && settings.roomTheme && sys.vipRoomThemesAllowed.includes(settings.roomTheme)
+            ? settings.roomTheme
+            : requesterIsVip && sys.vipEnabled && sys.vipRoomThemeEnabled && sys.vipRoomThemesAllowed.includes(requesterRoomTheme)
+              ? requesterRoomTheme
+              : 'crimson',
       });
       this.engine = engine;
     }
@@ -753,9 +772,9 @@ export class RoomDO {
           try { other.close(4001, 'reconnected elsewhere'); } catch { /* ignore */ }
         }
       }
-      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame });
+      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame, vipEntrySound: requesterVipEntrySound });
     } else {
-      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame });
+      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame, vipEntrySound: requesterVipEntrySound });
     }
 
     const freshToken = crypto.randomUUID();

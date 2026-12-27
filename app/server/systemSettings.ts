@@ -46,13 +46,24 @@ export interface SystemSettings {
   vipRoomThemesAllowed: string[];
   vipFrame?: string;
   vipFrameStyles: string[];
+  friendRequestNotifications: boolean;
+  profileLikesEnabled: boolean;
+  savedDrawingsMax: number;
+  vipSavedDrawingsMax: number;
+  achievementsEnabled: boolean;
+  roomInvitesEnabled: boolean;
+  guestPlayEnabled: boolean;
+  supportContact: string;
+  vipEntrySoundsAllowed: string[];
 }
 
 export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
-export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy'] as const;
+export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
 export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow'] as const;
+export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle'] as const;
+export type VipEntrySound = (typeof VIP_ENTRY_SOUNDS)[number];
 export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 
 export const SYSTEM_DEFAULTS: SystemSettings = {
@@ -97,6 +108,15 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   vipRoomThemesAllowed: [...VIP_ROOM_THEMES],
   vipFrame: 'ring',
   vipFrameStyles: [...VIP_FRAME_STYLES],
+  friendRequestNotifications: true,
+  profileLikesEnabled: true,
+  savedDrawingsMax: 3,
+  vipSavedDrawingsMax: 10,
+  achievementsEnabled: true,
+  roomInvitesEnabled: true,
+  guestPlayEnabled: true,
+  supportContact: '',
+  vipEntrySoundsAllowed: [...VIP_ENTRY_SOUNDS],
 };
 
 /** camelCase setting -> snake_case storage key */
@@ -142,6 +162,15 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   vipRoomThemesAllowed: 'vip_room_themes_allowed',
   vipFrame: 'vip_frame',
   vipFrameStyles: 'vip_frame_styles',
+  friendRequestNotifications: 'friend_request_notifications',
+  profileLikesEnabled: 'profile_likes_enabled',
+  savedDrawingsMax: 'saved_drawings_max',
+  vipSavedDrawingsMax: 'vip_saved_drawings_max',
+  achievementsEnabled: 'achievements_enabled',
+  roomInvitesEnabled: 'room_invites_enabled',
+  guestPlayEnabled: 'guest_play_enabled',
+  supportContact: 'support_contact',
+  vipEntrySoundsAllowed: 'vip_entry_sounds_allowed',
 };
 
 const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
@@ -161,6 +190,8 @@ const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
   presenceStaleSeconds: [10, 600],
   inviteTtlMinutes: [1, 120],
   reportCooldownSeconds: [0, 3600],
+  savedDrawingsMax: [1, 10],
+  vipSavedDrawingsMax: [1, 30],
 };
 
 const BOOL_KEYS: (keyof SystemSettings)[] = [
@@ -178,9 +209,14 @@ const BOOL_KEYS: (keyof SystemSettings)[] = [
   'vipBannerEnabled',
   'vipInviteSpecialEnabled',
   'vipRoomThemeEnabled',
+  'friendRequestNotifications',
+  'profileLikesEnabled',
+  'achievementsEnabled',
+  'roomInvitesEnabled',
+  'guestPlayEnabled',
 ];
 
-const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice'];
+const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice', 'supportContact'];
 
 /** Validate an admin-supplied partial settings object (camelCase keys). */
 export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> {
@@ -202,6 +238,10 @@ export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> 
       if (!Array.isArray(value)) continue;
       const allowed = value.filter((v): v is string => typeof v === 'string' && (VIP_FRAME_STYLES as readonly string[]).includes(v));
       out.vipFrameStyles = allowed.length ? allowed : [...VIP_FRAME_STYLES];
+    } else if (key === 'vipEntrySoundsAllowed') {
+      if (!Array.isArray(value)) continue;
+      const allowed = value.filter((v): v is string => typeof v === 'string' && (VIP_ENTRY_SOUNDS as readonly string[]).includes(v));
+      out.vipEntrySoundsAllowed = allowed.length ? allowed : [...VIP_ENTRY_SOUNDS];
     } else if (key === 'vipFrame') {
       if (typeof value !== 'string') continue;
       if (!(VIP_FRAME_STYLES as readonly string[]).includes(value)) continue;

@@ -10,7 +10,7 @@ import type { AvatarConfig } from '../store';
 type Availability = 'idle' | 'checking' | 'free' | 'taken' | 'unknown';
 
 export function Onboarding() {
-  const { completeOnboarding, setAuthScreen, tr, lang, updateSettings, profile } = useApp();
+  const { completeOnboarding, setAuthScreen, tr, lang, updateSettings, profile, systemSettings } = useApp();
   const [step, setStep] = useState<'welcome' | 'setup'>('welcome');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -118,9 +118,11 @@ export function Onboarding() {
                   )}
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-3">
-                  <Button size="lg" icon="play" iconRight="arrowRight" onClick={() => setStep('setup')}>
-                    {tr('Play as Guest', 'Jouer en invité', 'العب كضيف')}
-                  </Button>
+                  {systemSettings.guestPlayEnabled && (
+                    <Button size="lg" icon="play" iconRight="arrowRight" onClick={() => setStep('setup')}>
+                      {tr('Play as Guest', 'Jouer en invité', 'العب كضيف')}
+                    </Button>
+                  )}
                   <Button size="lg" variant="secondary" icon="user" onClick={() => setAuthScreen(true)}>
                     {tr('Sign in / Create account', 'Se connecter / Créer un compte', 'تسجيل الدخول / إنشاء حساب')}
                   </Button>

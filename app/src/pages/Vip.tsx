@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Button, Card, Icon, Modal, VipBadge } from '../components/ui';
-import { VIP_BANNER_STYLES, VIP_FRAME_STYLES, VIP_ROOM_THEMES } from '../lib/social';
+import { VIP_BANNER_STYLES, VIP_ENTRY_SOUNDS, VIP_FRAME_STYLES, VIP_ROOM_THEMES } from '../lib/social';
+import { playVipJoinSound } from '../lib/audio';
 
 const STYLE_NAMES: Record<string, [string, string, string]> = {
   royal: ['Royal', 'Royal', 'ملكي'],
@@ -11,6 +12,8 @@ const STYLE_NAMES: Record<string, [string, string, string]> = {
   ocean: ['Ocean', 'Océan', 'محيطي'],
   galaxy: ['Galaxy', 'Galaxie', 'مجري'],
   candy: ['Candy', 'Bonbon', 'حلوى'],
+  forest: ['Forest', 'Forêt', 'غابة'],
+  ice: ['Ice', 'Glace', 'ثلج'],
 };
 
 const THEME_BG: Record<string, string> = {
@@ -20,6 +23,8 @@ const THEME_BG: Record<string, string> = {
   ocean: 'linear-gradient(135deg,#082f49,#0369a1 55%,#134e4a)',
   galaxy: 'linear-gradient(135deg,#2e1065,#6d28d9 55%,#831843)',
   candy: 'linear-gradient(135deg,#831843,#db2777 55%,#d97706)',
+  forest: 'linear-gradient(135deg,#052e16,#166534 55%,#134e4a)',
+  ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
 };
 
 export function Vip() {
@@ -207,6 +212,45 @@ export function Vip() {
                         {selected ? <Icon name="check" size={12} className="text-gold" /> : !allowed ? <Icon name="lock" size={11} className="text-muted" /> : null}
                       </span>
                     </button>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
+          {systemSettings.vipJoinSoundEnabled && (
+            <Card className="mb-6 p-5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your room-entry sound', 'Votre son d’entrée au salon', 'صوت دخولك للغرفة')}</h2>
+              <p className="mt-1 text-[11px] text-muted">{tr('The sound friends hear when you join a room. Tap a style to save it, tap ▶ to preview.', 'Le son que vos amis entendent quand vous rejoignez un salon. Touchez un style pour l’enregistrer, ▶ pour écouter.', 'الصوت الذي يسمعه الأصدقاء عند دخولك للغرفة. اضغط على أسلوب لحفظه، واضغط ▶ للاستماع.')}</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                {VIP_ENTRY_SOUNDS.map((style) => {
+                  const allowed = systemSettings.vipEntrySoundsAllowed.includes(style);
+                  const selected = ((profile as any).vipEntrySound ?? 'chime') === style;
+                  const names: Record<string, [string, string, string]> = {
+                    chime: ['Chime', 'Carillon', 'رنين'],
+                    fanfare: ['Fanfare', 'Fanfare', 'احتفالي'],
+                    sparkle: ['Sparkle', 'Étincelle', 'بريق'],
+                  };
+                  return (
+                    <div key={style} className={`rounded-2xl border p-3 transition ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/50' : 'border-line bg-white/[0.03]'} ${allowed ? '' : 'opacity-40'}`}>
+                      <button
+                        type="button"
+                        disabled={!allowed}
+                        onClick={() => { updateProfile({ vipEntrySound: style }); toast(tr('Entry sound saved', 'Son enregistré', 'تم حفظ الصوت'), 'success'); }}
+                        className="flex w-full items-center justify-between text-start"
+                      >
+                        <span className="text-[12px] font-semibold text-cream">{tr(...(names[style] || [style, style, style]))}</span>
+                        {selected ? <Icon name="check" size={13} className="text-gold" /> : !allowed ? <Icon name="lock" size={12} className="text-muted" /> : null}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => playVipJoinSound(style, true)}
+                        className="mt-2 inline-flex items-center gap-1 rounded-lg border border-line bg-ink-2 px-2 py-1 text-[10px] font-semibold text-muted transition hover:border-accent/50 hover:text-cream"
+                        aria-label={tr('Preview sound', 'Écouter', 'اسمع الصوت')}
+                      >
+                        <Icon name="play" size={11} /> {tr('Preview', 'Écouter', 'اسمع')}
+                      </button>
+                    </div>
                   );
                 })}
               </div>

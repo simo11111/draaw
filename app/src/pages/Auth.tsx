@@ -286,6 +286,7 @@ export function Auth() {
               </div>
             </div>
 
+            {systemSettings.guestPlayEnabled && (
             <div className="border-t border-line/60 px-5 py-4">
               <button
                 type="button"
@@ -301,6 +302,7 @@ export function Auth() {
                 <Icon name="arrowRight" size={15} className="shrink-0 text-muted transition group-hover:text-accent rtl:rotate-180" />
               </button>
             </div>
+            )}
           </Card>
 
           <div className="mt-5 flex items-center justify-center gap-1.5">

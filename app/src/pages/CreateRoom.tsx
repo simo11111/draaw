@@ -6,10 +6,22 @@ import { RoomDoodle } from '../components/Art';
 import { makeRoomCode } from '../game/engine';
 import { CATEGORY_META, LANGUAGE_LABELS, ALL_CATEGORIES } from '../game/words';
 import { isRealtimeConfigured } from '../config';
+import { VIP_ROOM_THEMES } from '../lib/social';
 import type { Language, WordCategory } from '../game/types';
 
+const CREATE_THEME_BG: Record<string, string> = {
+  royal: 'linear-gradient(135deg,#2a1a05,#7c4a12 60%,#5c0a17)',
+  neon: 'linear-gradient(135deg,#062a30,#0e7490 60%,#a21caf)',
+  fire: 'linear-gradient(135deg,#431407,#9a3412 55%,#7f1d1d)',
+  ocean: 'linear-gradient(135deg,#082f49,#0369a1 55%,#134e4a)',
+  galaxy: 'linear-gradient(135deg,#2e1065,#6d28d9 55%,#831843)',
+  candy: 'linear-gradient(135deg,#831843,#db2777 55%,#d97706)',
+  forest: 'linear-gradient(135deg,#052e16,#166534 55%,#134e4a)',
+  ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
+};
+
 export function CreateRoom() {
-  const { profile, t, tr, go, setPendingRoom, rememberRoom, toast, systemSettings, lang } = useApp();
+  const { profile, t, tr, go, setPendingRoom, rememberRoom, toast, systemSettings, lang, updateProfile } = useApp();
   const [name, setName] = useState(`${profile.displayName.split(' ')[0]}'s canvas`);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [maxPlayers, setMaxPlayers] = useState(systemSettings.defaultMaxPlayers);
@@ -18,6 +30,11 @@ export function CreateRoom() {
   const [language, setLanguage] = useState<Language>(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr' : 'en');
   const [categories, setCategories] = useState<WordCategory[]>(['animals', 'food']);
   const [customWords, setCustomWords] = useState('');
+  const showRoomThemes = Boolean(profile.isVip && systemSettings.vipEnabled && systemSettings.vipRoomThemeEnabled);
+  const [roomTheme, setRoomTheme] = useState<string>(() => {
+    const saved = profile.vipRoomTheme ?? 'royal';
+    return systemSettings.vipRoomThemesAllowed.includes(saved) ? saved : (systemSettings.vipRoomThemesAllowed[0] ?? 'royal');
+  });
   const [password, setPassword] = useState('');
   const [code] = useState(() => makeRoomCode());
 
@@ -35,7 +52,9 @@ export function CreateRoom() {
       toast(tr('Give your room a name.', 'Donnez un nom à votre salon.', 'أعطِ غرفتك اسمًا.'), 'error');
       return;
     }
+    if (showRoomThemes) updateProfile({ vipRoomTheme: roomTheme });
     setPendingRoom({
+      roomTheme: showRoomThemes ? roomTheme : undefined,
       name: name.trim(),
       roundSeconds,
       language,
@@ -122,6 +141,44 @@ export function CreateRoom() {
               {tr('Turns rotate automatically. The server picks the drawer, validates guesses and calculates all scores. The match ends when a player reaches the points target.', 'Les tours s’enchaînent. Le serveur choisit le dessinateur, valide les réponses et calcule les scores. La partie se termine quand un joueur atteint l’objectif de points.', 'تتناوب الأدوار تلقائيًا. الخادم يختار الرسام، يتحقق من التخمينات، ويحسب النقاط. تنتهي المباراة عندما يصل لاعب إلى هدف النقاط.')}
             </div>
           </Card>
+
+          {showRoomThemes && (
+            <Card className="p-5">
+              <div className="mb-4 flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-gold/12 text-gold"><Icon name="crown" size={16} /></span>
+                <h2 className="font-display text-sm font-bold uppercase tracking-wider">{tr('Room design (VIP)', 'Design du salon (VIP)', 'تصميم الغرفة (VIP)')}</h2>
+              </div>
+              <p className="mb-3 text-[11px] leading-relaxed text-muted">{tr('Pick the full look of this room: header gradient and canvas tint. It is saved to your profile and applied to every room you host.', 'Choisissez le look complet de ce salon : dégradé d’en-tête et teinte de toile. Il est enregistré sur votre profil.', 'اختر الشكل الكامل لهذه الغرفة: تدرج الترويسة ولون اللوحة. يُحفظ في ملفك ويُطبق على غرفك.')}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {VIP_ROOM_THEMES.map((style) => {
+                  const allowed = systemSettings.vipRoomThemesAllowed.includes(style);
+                  const selected = roomTheme === style;
+                  const names: Record<string, [string, string, string]> = {
+                    royal: ['Royal', 'Royal', 'ملكي'], neon: ['Neon', 'Néon', 'نيون'], fire: ['Fire', 'Feu', 'ناري'],
+                    ocean: ['Ocean', 'Océan', 'محيطي'], galaxy: ['Galaxy', 'Galaxie', 'مجري'], candy: ['Candy', 'Bonbon', 'حلوى'],
+                    forest: ['Forest', 'Forêt', 'غابة'], ice: ['Ice', 'Glace', 'ثلج'],
+                  };
+                  return (
+                    <button
+                      key={style}
+                      type="button"
+                      disabled={!allowed}
+                      onClick={() => setRoomTheme(style)}
+                      className={`overflow-hidden rounded-xl text-start transition ${selected ? 'ring-2 ring-gold' : 'ring-1 ring-line hover:ring-accent/50'} ${allowed ? '' : 'cursor-not-allowed opacity-40'}`}
+                    >
+                      <span className="flex h-10 items-center justify-center" style={{ background: CREATE_THEME_BG[style] }}>
+                        <Icon name="crown" size={13} className="text-white/90" />
+                      </span>
+                      <span className="flex items-center justify-between px-2 py-1 text-[10px] font-semibold text-cream">
+                        {tr(...(names[style] || [style, style, style]))}
+                        {selected ? <Icon name="check" size={11} className="text-gold" /> : !allowed ? <Icon name="lock" size={10} className="text-muted" /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
 
           <Card className="p-5">
             <div className="mb-4 flex items-center gap-2">

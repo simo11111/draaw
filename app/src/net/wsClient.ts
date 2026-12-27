@@ -160,17 +160,34 @@ export class RoomSocket {
   private startPing(): void {
     this.stopPing();
     this.pingTimer = window.setInterval(() => {
-      if (Date.now() - this.lastPong > 70_000) {
+      if (Date.now() - this.lastPong > 90_000) {
         this.ws?.close();
         return;
       }
       this.raw({ t: 'ping', ts: Date.now() });
-    }, 25_000);
+    }, 20_000);
+    // Mobile browsers throttle/suspend timers in background tabs: on return
+    // the pong clock looks ancient and the socket used to close itself.
+    // Viewing the tab again proves the player is back — reset the clock.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        this.lastPong = Date.now();
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) this.raw({ t: 'ping', ts: Date.now() });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    this.pingVisibilityHandler = onVisible;
   }
+
+  private pingVisibilityHandler: (() => void) | null = null;
 
   private stopPing(): void {
     if (this.pingTimer) window.clearInterval(this.pingTimer);
     this.pingTimer = null;
+    if (this.pingVisibilityHandler) {
+      document.removeEventListener('visibilitychange', this.pingVisibilityHandler);
+      this.pingVisibilityHandler = null;
+    }
   }
 
   private msgId(): string {

@@ -108,7 +108,7 @@ export function Admin() {
   const [configValues, setConfigValues] = useState<SystemSettings>(SYSTEM_DEFAULTS);
   const [savingConfig, setSavingConfig] = useState(false);
   const [confirmUser, setConfirmUser] = useState<AdminUser | null>(null);
-  const [action, setAction] = useState<'ban' | 'suspend' | 'delete' | 'purge'>('ban');
+  const [action, setAction] = useState<'ban' | 'suspend' | 'delete' | 'purge' | 'revokeVip'>('ban');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveWords, setLiveWords] = useState<AdminWordRow[] | null>(null);
@@ -230,7 +230,12 @@ export function Admin() {
     setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isVip, vipUntil } : u)));
     void adminApi
       .updateUser(user.id, { is_vip: isVip, vip_until: vipUntil })
-      .then(() => Promise.all([adminApi.users(), adminApi.audit()]))
+      .then(() => {
+        toast(isVip
+          ? tr(`VIP activated for ${user.displayName}`, `VIP activé pour ${user.displayName}`, `تم تفعيل VIP لـ ${user.displayName}`)
+          : tr(`VIP revoked for ${user.displayName}`, `VIP révoqué pour ${user.displayName}`, `تم إلغاء VIP عن ${user.displayName}`), 'success');
+        return Promise.all([adminApi.users(), adminApi.audit()]);
+      })
       .then(([usersResult, auditResult]) => {
         if (usersResult) setUsers(usersResult.users.map(toAdminUser));
         if (auditResult) setAudit(auditResult.logs.map(toAuditEntry));
@@ -549,7 +554,7 @@ export function Admin() {
                         <span className="inline-flex flex-col gap-0.5">
                           <span className="inline-flex items-center gap-1 font-semibold text-gold"><Icon name="crown" size={12} /> VIP</span>
                           <span className="text-[9px] text-muted">{user.vipUntil ? `until ${user.vipUntil.slice(0, 10)}` : 'lifetime'}</span>
-                          <Button size="sm" variant="ghost" className="!h-6 !px-1.5 !text-[9px]" onClick={() => setVip(user, null)}>{tr('Revoke', 'Révoquer', 'إلغاء')}</Button>
+                          <Button size="sm" variant="danger" className="!mt-1 !h-6 !px-2 !text-[9px] font-bold" icon="x" onClick={() => { setConfirmUser(user); setAction('revokeVip'); }}>{tr('Revoke VIP', 'Révoquer le VIP', 'إلغاء VIP')}</Button>
                         </span>
                       ) : (
                         <span className="flex gap-1">
@@ -777,6 +782,8 @@ export function Admin() {
                 <Input label={tr('Join attempts / min', 'Tentatives de connexion/min', 'محاولات الانضمام/دقيقة')} type="number" min={1} max={60} value={configValues.joinRatePerMin} onChange={(e) => setConfigValues({ ...configValues, joinRatePerMin: Number(e.target.value) })} />
                 <Input label={tr('Chat msgs / 10s', 'Messages chat/10s', 'رسائل الشات/10ث')} type="number" min={1} max={60} value={configValues.chatRatePer10s} onChange={(e) => setConfigValues({ ...configValues, chatRatePer10s: Number(e.target.value) })} />
                 <Input label={tr('Draw events / 10s', 'Événements dessin/10s', 'أحداث الرسم/10ث')} type="number" min={30} max={1000} value={configValues.strokeRatePer10s} onChange={(e) => setConfigValues({ ...configValues, strokeRatePer10s: Number(e.target.value) })} />
+                <Input label={tr('Saved drawings per player', 'Dessins enregistrés par joueur', 'الرسومات المحفوظة لكل لاعب')} type="number" min={1} max={10} value={configValues.savedDrawingsMax} onChange={(e) => setConfigValues({ ...configValues, savedDrawingsMax: Number(e.target.value) })} />
+                <Input label={tr('Saved drawings for VIP', 'Dessins enregistrés VIP', 'الرسومات المحفوظة لـ VIP')} type="number" min={1} max={30} value={configValues.vipSavedDrawingsMax} onChange={(e) => setConfigValues({ ...configValues, vipSavedDrawingsMax: Number(e.target.value) })} />
               </div>
             </Card>
           </div>
@@ -790,6 +797,11 @@ export function Admin() {
                   ['chatEnabled', tr('Room chat enabled', 'Chat des salons activé', 'شات الغرف مفعّل'), tr('Free chat in rooms (guessing still works)', 'Chat libre dans les salons (deviner marche toujours)', 'دردشة حرة في الغرف (التخمين يبقى يعمل)')],
                   ['dmEnabled', tr('Private messages enabled', 'Messages privés activés', 'الرسائل الخاصة مفعّلة'), tr('Friend DMs', 'Messages entre amis', 'رسائل الأصدقاء')],
                   ['reportsEnabled', tr('Reports enabled', 'Signalements activés', 'البلاغات مفعّلة'), tr('Players can file reports', 'Les joueurs peuvent signaler', 'يمكن للاعبين الإبلاغ')],
+                  ['friendRequestNotifications', tr('Friend-request notifications', 'Notifications de demandes d’ami', 'إشعارات طلبات الصداقة'), tr('Toast + sound (+ browser notification) on new requests', 'Toast + son (+ notification navigateur) aux nouvelles demandes', 'تنبيه + صوت (+ إشعار المتصفح) عند طلبات جديدة')],
+                  ['profileLikesEnabled', tr('Profile likes enabled', 'J’aime de profil activés', 'إعجابات الملف مفعّلة'), tr('Players can like other profiles', 'Les joueurs peuvent aimer les profils', 'يمكن للاعبين الإعجاب بالملفات')],
+                  ['achievementsEnabled', tr('Achievements enabled', 'Succès activés', 'الإنجازات مفعّلة'), tr('Achievement unlocks and celebrations', 'Déblocages et célébrations de succès', 'فتح الاحتفالات بالإنجازات')],
+                  ['roomInvitesEnabled', tr('Room invitations enabled', 'Invitations de salon activées', 'دعوات الغرف مفعّلة'), tr('Friends can invite each other to rooms', 'Les amis peuvent s’inviter en salon', 'يمكن للأصدقاء دعوة بعضهم للغرف')],
+                  ['guestPlayEnabled', tr('Guest play enabled', 'Jeu invité activé', 'اللعب كضيف مفعّل'), tr('New guests can play without an account', 'Les nouveaux invités peuvent jouer sans compte', 'يمكن للضيوف الجدد اللعب بدون حساب')],
                   ['vipEnabled', tr('VIP features enabled', 'Fonctions VIP activées', 'ميزات VIP مفعّلة'), tr('Master switch for all VIP perks', 'Interrupteur général des avantages VIP', 'المفتاح الرئيسي لكل مزايا VIP')],
                   ['vipFrameEnabled', tr('VIP animated frame', 'Cadre VIP animé', 'إطار VIP المتحرك'), tr('Spinning golden ring around VIP avatars', 'Anneau doré tournant autour des avatars VIP', 'حلقة ذهبية دوّارة حول صور VIP')],
                   ['vipBadgeEnabled', tr('VIP crown badge', 'Badge couronne VIP', 'شارة تاج VIP'), tr('Crown badge next to VIP names', 'Badge couronne près des noms VIP', 'شارة تاج بجانب أسماء VIP')],
@@ -807,6 +819,9 @@ export function Admin() {
               </div>
               <div className="mt-3">
                 <Input label={tr('Maintenance message (optional)', 'Message de maintenance (optionnel)', 'رسالة الصيانة (اختيارية)')} value={configValues.maintenanceText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, maintenanceText: e.target.value })} placeholder={tr('Shown instead of the default maintenance text', 'Affiché à la place du texte par défaut', 'يظهر بدل نص الصيانة الافتراضي')} />
+              </div>
+              <div className="mt-3">
+                <Input label={tr('Support contact (optional)', 'Contact support (optionnel)', 'جهة اتصال الدعم (اختياري)')} value={configValues.supportContact} maxLength={120} onChange={(e) => setConfigValues({ ...configValues, supportContact: e.target.value })} placeholder="support@example.com" />
               </div>
               <div className="mt-4 border-t border-line/60 pt-4">
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">{tr('VIP prices (displayed)', 'Prix VIP (affichés)', 'أسعار VIP (المعروضة)')}</h3>
@@ -838,12 +853,26 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room themes', 'Thèmes de salon', 'ثيمات الغرف')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['royal','neon','fire','ocean','galaxy','candy'] as const).map((style) => {
+                      {(['royal','neon','fire','ocean','galaxy','candy','forest','ice'] as const).map((style) => {
                         const on = configValues.vipRoomThemesAllowed.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {
                             const next = on ? configValues.vipRoomThemesAllowed.filter((s) => s !== style) : [...configValues.vipRoomThemesAllowed, style];
                             setConfigValues({ ...configValues, vipRoomThemesAllowed: next.length ? next : [style] });
+                          }} className={`rounded-full px-3 py-1 text-[10px] font-bold capitalize transition ${on ? 'bg-gold/20 text-gold ring-1 ring-gold/50' : 'bg-white/5 text-muted ring-1 ring-line'}`}>{style}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room-entry sounds', 'Sons d’entrée au salon', 'أصوات دخول الغرفة')}</div>
+                    <div className="flex flex-wrap gap-2">
+                      {(['chime','fanfare','sparkle'] as const).map((style) => {
+                        const on = configValues.vipEntrySoundsAllowed.includes(style);
+                        return (
+                          <button key={style} type="button" onClick={() => {
+                            const next = on ? configValues.vipEntrySoundsAllowed.filter((s) => s !== style) : [...configValues.vipEntrySoundsAllowed, style];
+                            setConfigValues({ ...configValues, vipEntrySoundsAllowed: next.length ? next : [style] });
                           }} className={`rounded-full px-3 py-1 text-[10px] font-bold capitalize transition ${on ? 'bg-gold/20 text-gold ring-1 ring-gold/50' : 'bg-white/5 text-muted ring-1 ring-line'}`}>{style}</button>
                         );
                       })}
@@ -904,13 +933,13 @@ export function Admin() {
       <Modal
         open={Boolean(confirmUser)}
         onClose={() => setConfirmUser(null)}
-        title={tr(action === 'ban' ? 'Ban this user?' : action === 'suspend' ? 'Suspend this user?' : action === 'delete' ? 'Delete this account?' : 'Purge this account permanently?', action === 'ban' ? 'Bannir cet utilisateur ?' : action === 'suspend' ? 'Suspendre cet utilisateur ?' : action === 'delete' ? 'Supprimer ce compte ?' : 'Pur­ger ce compte définitivement ?', action === 'ban' ? 'حظر هذا المستخدم؟' : action === 'suspend' ? 'إيقاف هذا المستخدم؟' : action === 'delete' ? 'حذف هذا الحساب؟' : 'حذف هذا الحساب نهائياً؟')}
-        footer={<><Button variant="ghost" onClick={() => setConfirmUser(null)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button><Button variant="danger" icon={action === 'ban' ? 'ban' : action === 'suspend' ? 'alert' : 'trash'} onClick={() => { if (!confirmUser) return; if (action === 'purge') void purgeUser(confirmUser); else moderate(confirmUser, action === 'ban' ? 'banned' : action === 'delete' ? 'deleted' : 'suspended'); }}>{tr(action === 'ban' ? 'Ban user' : action === 'suspend' ? 'Suspend 3 days' : action === 'delete' ? 'Delete account' : 'Purge permanently', action === 'ban' ? 'Bannir' : action === 'suspend' ? 'Suspendre 3 jours' : action === 'delete' ? 'Supprimer le compte' : 'Pur­ger définitivement', action === 'ban' ? 'حظر المستخدم' : action === 'suspend' ? 'إيقاف 3 أيام' : action === 'delete' ? 'حذف الحساب' : 'حذف نهائي')}</Button></>}
+        title={tr(action === 'ban' ? 'Ban this user?' : action === 'suspend' ? 'Suspend this user?' : action === 'delete' ? 'Delete this account?' : action === 'revokeVip' ? 'Revoke VIP?' : 'Purge this account permanently?', action === 'ban' ? 'Bannir cet utilisateur ?' : action === 'suspend' ? 'Suspendre cet utilisateur ?' : action === 'delete' ? 'Supprimer ce compte ?' : action === 'revokeVip' ? 'Révoquer le VIP ?' : 'Pur­ger ce compte définitivement ?', action === 'ban' ? 'حظر هذا المستخدم؟' : action === 'suspend' ? 'إيقاف هذا المستخدم؟' : action === 'delete' ? 'حذف هذا الحساب؟' : action === 'revokeVip' ? 'إلغاء VIP؟' : 'حذف هذا الحساب نهائياً؟')}
+        footer={<><Button variant="ghost" onClick={() => setConfirmUser(null)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button><Button variant="danger" icon={action === 'ban' ? 'ban' : action === 'suspend' ? 'alert' : action === 'revokeVip' ? 'crown' : 'trash'} onClick={() => { if (!confirmUser) return; if (action === 'purge') void purgeUser(confirmUser); else if (action === 'revokeVip') { setVip(confirmUser, null); setConfirmUser(null); } else moderate(confirmUser, action === 'ban' ? 'banned' : action === 'delete' ? 'deleted' : 'suspended'); }}>{tr(action === 'ban' ? 'Ban user' : action === 'suspend' ? 'Suspend 3 days' : action === 'delete' ? 'Delete account' : action === 'revokeVip' ? 'Revoke VIP' : 'Purge permanently', action === 'ban' ? 'Bannir' : action === 'suspend' ? 'Suspendre 3 jours' : action === 'delete' ? 'Supprimer le compte' : action === 'revokeVip' ? 'Révoquer le VIP' : 'Pur­ger définitivement', action === 'ban' ? 'حظر المستخدم' : action === 'suspend' ? 'إيقاف 3 أيام' : action === 'delete' ? 'حذف الحساب' : action === 'revokeVip' ? 'إلغاء VIP' : 'حذف نهائي')}</Button></>}
       >
         <p className="text-sm text-muted">{confirmUser?.displayName} (@{confirmUser?.username}) {tr(
-          action === 'ban' ? 'will be permanently banned' : action === 'suspend' ? 'will be suspended' : action === 'delete' ? 'will be deleted (hidden and locked out — restorable)' : 'will be permanently purged — this cannot be undone',
-          action === 'ban' ? 'sera banni définitivement' : action === 'suspend' ? 'sera suspendu' : action === 'delete' ? 'sera supprimé (masqué et verrouillé — restaurable)' : 'sera purgé définitivement — irréversible',
-          action === 'ban' ? 'سيتم حظره نهائياً' : action === 'suspend' ? 'سيتم إيقافه' : action === 'delete' ? 'سيتم حذفه (مخفي ومقفل — قابل للاستعادة)' : 'سيتم حذفه نهائياً — لا يمكن التراجع',
+          action === 'ban' ? 'will be permanently banned' : action === 'suspend' ? 'will be suspended' : action === 'delete' ? 'will be deleted (hidden and locked out — restorable)' : action === 'revokeVip' ? 'will lose VIP immediately (frame, banner, sounds and themes off)' : 'will be permanently purged — this cannot be undone',
+          action === 'ban' ? 'sera banni définitivement' : action === 'suspend' ? 'sera suspendu' : action === 'delete' ? 'sera supprimé (masqué et verrouillé — restaurable)' : action === 'revokeVip' ? 'perdra le VIP immédiatement (cadre, bannière, sons et thèmes désactivés)' : 'sera purgé définitivement — irréversible',
+          action === 'ban' ? 'سيتم حظره نهائياً' : action === 'suspend' ? 'سيتم إيقافه' : action === 'delete' ? 'سيتم حذفه (مخفي ومقفل — قابل للاستعادة)' : action === 'revokeVip' ? 'سيفقد VIP فوراً (الإطار والبانر والأصوات والثيمات ستتوقف)' : 'سيتم حذفه نهائياً — لا يمكن التراجع',
         )} — {overview ? tr('This applies immediately and is written to the audit log.', 'Appliqué immédiatement et inscrit au journal d’audit.', 'يُطبق فوراً ويُسجل في سجل التدقيق.') : tr('demo session only (live API unavailable).', 'session démo uniquement (API indisponible).', 'جلسة تجريبية فقط (الواجهة غير متاحة).')}</p>
       </Modal>
     </PageShell>

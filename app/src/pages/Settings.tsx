@@ -252,7 +252,23 @@ function AccountConnection() {
 }
 
 export function Settings() {
-  const { profile, settings, updateSettings, updateProfile, tr, systemSettings, go } = useApp();
+  const { profile, settings, updateSettings, updateProfile, tr, systemSettings, go, toast } = useApp();
+  const [browserNotif, setBrowserNotif] = useState<string>(() => ('Notification' in window ? Notification.permission : 'unsupported'));
+  const enableBrowserNotifications = async () => {
+    if (!('Notification' in window)) {
+      toast(tr('Browser notifications are not supported here.', 'Les notifications du navigateur ne sont pas prises en charge ici.', 'إشعارات المتصفح غير مدعومة هنا.'), 'error');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    setBrowserNotif(perm);
+    if (perm === 'granted') {
+      updateSettings({ notifications: true });
+      try { new Notification('MIMO DRAW', { body: tr('Friend-request notifications are on.', 'Les notifications de demandes d’ami sont activées.', 'إشعارات طلبات الصداقة مفعّلة.'), tag: 'mimo-test' }); } catch { /* best effort */ }
+      toast(tr('Browser notifications enabled.', 'Notifications du navigateur activées.', 'تم تفعيل إشعارات المتصفح.'), 'success');
+    } else {
+      toast(tr('Browser notifications were not granted.', 'Notifications du navigateur refusées.', 'لم يتم منح إشعارات المتصفح.'), 'error');
+    }
+  };
   const rank = rankForLevel(profile.level);
   const xpProgress = levelProgress(profile.xp, systemSettings.xpBase, systemSettings.xpExponent);
 
@@ -408,6 +424,22 @@ export function Settings() {
 
           <SectionCard id="notifications" title={tr('Notifications', 'Notifications', 'الإشعارات')} subtitle={tr('What MIMO DRAW tells you about', 'Ce que MIMO DRAW vous signale', 'ما يُعلمك به MIMO DRAW')} icon="bell">
             <Toggle checked={settings.notifications} onChange={(notifications) => updateSettings({ notifications })} label={tr('Game and friend notifications', 'Notifications de jeu et d’amis', 'إشعارات اللعبة والأصدقاء')} description={tr('Friend requests, invites and when it is your turn to draw', 'Demandes d’ami, invitations et votre tour de dessiner', 'طلبات الصداقة والدعوات ودورك في الرسم')} />
+            <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line/60 bg-ink-2/40 p-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-cream">{tr('Browser notifications', 'Notifications du navigateur', 'إشعارات المتصفح')}</div>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                  {browserNotif === 'granted'
+                    ? tr('Enabled — new friend requests also pop up outside the tab.', 'Activées — les nouvelles demandes s’affichent aussi hors de l’onglet.', 'مفعّلة — طلبات الصداقة الجديدة تظهر حتى خارج التبويب.')
+                    : browserNotif === 'denied'
+                      ? tr('Blocked by the browser. Re-enable them in the site settings.', 'Bloquées par le navigateur. Réactivez-les dans les réglages du site.', 'محظورة من المتصفح. فعّلها من إعدادات الموقع.')
+                      : tr('Also notify me about new friend requests even when this tab is in the background.', 'M’avertir aussi des nouvelles demandes même en arrière-plan.', 'نبّهني أيضاً بطلبات الصداقة الجديدة حتى عندما يكون التبويب في الخلفية.')}
+                </p>
+              </div>
+              {browserNotif !== 'granted' && (
+                <Button size="sm" variant="secondary" icon="bell" onClick={() => void enableBrowserNotifications()}>{tr('Enable', 'Activer', 'تفعيل')}</Button>
+              )}
+              {browserNotif === 'granted' && <Badge tone="gold"><Icon name="check" size={10} /> {tr('On', 'Activé', 'مفعّل')}</Badge>}
+            </div>
           </SectionCard>
 
           <SectionCard id="privacy" title={tr('Privacy', 'Confidentialité', 'الخصوصية')} subtitle={tr('Who sees your profile and stats', 'Qui voit votre profil et vos stats', 'من يرى ملفك وإحصائياتك')} icon="lock">

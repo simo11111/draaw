@@ -29,7 +29,7 @@
  *   DELETE /social/drawing/:id       - delete one of the current profile's drawings
  */
 import { verifySupabaseJwt, type AuthEnv } from './auth';
-import { fetchSystemSettings, VIP_BANNER_STYLES, VIP_ROOM_THEMES } from './systemSettings';
+import { fetchSystemSettings, VIP_BANNER_STYLES, VIP_ENTRY_SOUNDS, VIP_ROOM_THEMES } from './systemSettings';
 
 export interface SocialEnv extends AuthEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -215,6 +215,7 @@ interface ProfileRow {
   vip_until?: string | null;
   vip_banner?: string | null;
   vip_frame?: string | null;
+  vip_entry_sound?: string | null;
   vip_room_theme?: string | null;
   level: number;
   country: string | null;
@@ -232,11 +233,12 @@ interface PublicProfile {
   vipBanner: string;
   vipRoomTheme: string;
   vipFrame: string;
+  vipEntrySound: string;
   level: number;
   country: string | null;
 }
 
-const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until,vip_banner,vip_room_theme,vip_frame';
+const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until,vip_banner,vip_room_theme,vip_frame,vip_entry_sound';
 
 function toPublicProfile(row: ProfileRow): PublicProfile {
   return {
@@ -250,6 +252,7 @@ function toPublicProfile(row: ProfileRow): PublicProfile {
     isVip: Boolean(row.is_vip && (!row.vip_until || Date.parse(row.vip_until) > Date.now())),
     vipBanner: row.vip_banner || 'royal',
     vipFrame: row.vip_frame || 'ring',
+    vipEntrySound: row.vip_entry_sound || 'chime',
     vipRoomTheme: row.vip_room_theme || 'royal',
     level: row.level ?? 1,
     country: row.country ?? null,
@@ -261,7 +264,7 @@ async function selectProfiles(env: SocialEnv, query: string): Promise<ProfileRow
   if (withColor.ok) return (withColor.data ?? []) as ProfileRow[];
   if (!isColumnError(withColor)) throw dbError(withColor, 'profiles');
   // 0008 may not be applied yet: keep the social system working without colours.
-  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config|is_vip|vip_until|vip_banner|vip_frame|vip_room_theme|vip_frame),?/g, '').replace(/^,|,$/g, '')}`);
+  const plain = await sb(env, `profiles?select=${query.replace(/\b(avatar_color|avatar_url|avatar_config|is_vip|vip_until|vip_banner|vip_frame|vip_room_theme|vip_entry_sound),?/g, '').replace(/^,|,$/g, '')}`);
   if (!plain.ok) throw dbError(plain, 'profiles');
   return (plain.data ?? []) as ProfileRow[];
 }
@@ -374,7 +377,8 @@ async function handleRegisterGuest(request: Request, env: SocialEnv): Promise<Re
       created: false,
     });
   }
-  if (!(await fetchSystemSettings(env)).registrationsOpen) {
+  const regSys = await fetchSystemSettings(env);
+  if (!regSys.registrationsOpen || !regSys.guestPlayEnabled) {
     throw new HttpError(403, 'registrations_closed', 'New guest accounts are temporarily closed by the administrator.');
   }
   const requested = readString(body.username, 40).toLowerCase();
@@ -509,6 +513,14 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
     if (!allowed.includes(frame)) throw new HttpError(400, 'invalid_vip_frame', 'That frame style is not available.');
     patch.vip_frame = frame;
   }
+  if (body.vipEntrySound !== undefined) {
+    const sound = readString(body.vipEntrySound, 32);
+    const sys = await fetchSystemSettings(env);
+    if (!(VIP_ENTRY_SOUNDS as readonly string[]).includes(sound) || !sys.vipEntrySoundsAllowed.includes(sound)) {
+      throw new HttpError(400, 'invalid_vip_entry_sound', 'That entry sound is not available.');
+    }
+    patch.vip_entry_sound = sound;
+  }
   if (body.vipRoomTheme !== undefined) {
     const theme = readString(body.vipRoomTheme, 32);
     const sys = await fetchSystemSettings(env);
@@ -543,10 +555,11 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
   });
   if (!updated.ok) {
     if (updated.code === '23505') throw new HttpError(409, 'username_taken', 'That username is already taken. Try another one.');
-    if ((patch.avatar_color !== undefined || patch.avatar_url !== undefined || patch.avatar_config !== undefined) && isColumnError(updated)) {
+    if ((patch.avatar_color !== undefined || patch.avatar_url !== undefined || patch.avatar_config !== undefined || patch.vip_entry_sound !== undefined) && isColumnError(updated)) {
       delete patch.avatar_color;
       delete patch.avatar_url;
       delete patch.avatar_config;
+      delete patch.vip_entry_sound;
       if (!Object.keys(patch).length) return json({ ok: true });
       const retry = await sb(env, `profiles?id=eq.${identity.profileId}`, { method: 'PATCH', body: patch, prefer: 'return=minimal' });
       if (!retry.ok) throw dbError(retry, 'profiles');
@@ -1008,6 +1021,9 @@ async function handleUnblock(request: Request, env: SocialEnv): Promise<Response
 }
 
 async function handleInviteSend(request: Request, env: SocialEnv): Promise<Response> {
+  if (!(await fetchSystemSettings(env)).roomInvitesEnabled) {
+    throw new HttpError(403, 'invites_disabled', 'Room invitations are temporarily disabled by the administrator.');
+  }
   const identity = await resolveIdentity(request, env);
   const me = identity.profileId;
   const body = await readBody(request);
@@ -1127,8 +1143,6 @@ interface ProfileDrawingRow {
   saved_at: string;
 }
 
-const MAX_PROFILE_DRAWINGS = 3;
-
 async function handleSaveDrawing(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
   const me = identity.profileId;
@@ -1140,7 +1154,12 @@ async function handleSaveDrawing(request: Request, env: SocialEnv): Promise<Resp
   const countQuery = await sb(env, `profile_drawings?select=id&profile_id=eq.${me}`);
   if (!countQuery.ok) throw dbError(countQuery, 'profile_drawings');
   const count = Array.isArray(countQuery.data) ? countQuery.data.length : 0;
-  if (count >= MAX_PROFILE_DRAWINGS) throw new HttpError(400, 'max_drawings', 'You can save at most 3 drawings.');
+  const sys = await fetchSystemSettings(env);
+  let maxDrawings = sys.savedDrawingsMax;
+  const meRow = await sb(env, `profiles?select=is_vip,vip_until&id=eq.${me}&limit=1`);
+  const meProfile = meRow.ok && Array.isArray(meRow.data) ? (meRow.data[0] as { is_vip?: boolean | null; vip_until?: string | null } | undefined) : undefined;
+  if (meProfile?.is_vip && (!meProfile.vip_until || Date.parse(meProfile.vip_until) > Date.now())) maxDrawings = sys.vipSavedDrawingsMax;
+  if (count >= maxDrawings) throw new HttpError(400, 'max_drawings', `You can save at most ${maxDrawings} drawings.`);
   const insert = await sb(env, 'profile_drawings', {
     method: 'POST',
     body: { profile_id: me, data_url: dataUrl },
@@ -1158,7 +1177,7 @@ async function handleListDrawings(env: SocialEnv, request: Request, url: URL): P
   const me = identity.profileId;
   const requested = (url.searchParams.get('profileId') ?? '').trim();
   const target = UUID_RE.test(requested) ? requested : me;
-  const result = await sb(env, `profile_drawings?select=id,data_url,saved_at&profile_id=eq.${filterValue(target)}&order=saved_at.desc&limit=3`);
+  const result = await sb(env, `profile_drawings?select=id,data_url,saved_at&profile_id=eq.${filterValue(target)}&order=saved_at.desc&limit=${(await fetchSystemSettings(env)).vipSavedDrawingsMax}`);
   if (!result.ok) throw dbError(result, 'profile_drawings');
   const rows = (result.data ?? []) as ProfileDrawingRow[];
   return json({ drawings: rows.map((r) => ({ id: r.id, dataUrl: r.data_url, savedAt: r.saved_at })) });
@@ -1214,6 +1233,9 @@ async function handleProfileLikeStatus(request: Request, env: SocialEnv, url: UR
 
 /** POST /social/profile/like - toggle a like on another player's profile. */
 async function handleProfileLike(request: Request, env: SocialEnv): Promise<Response> {
+  if (!(await fetchSystemSettings(env)).profileLikesEnabled) {
+    throw new HttpError(403, 'likes_disabled', 'Profile likes are temporarily disabled by the administrator.');
+  }
   const identity = await resolveIdentity(request, env);
   const me = identity.profileId;
   const body = await readBody(request);

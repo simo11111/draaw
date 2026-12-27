@@ -12,7 +12,7 @@ import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomSettings, RoomView, WordCategory } from '../game/types';
 import { submitReport } from '../lib/supabase';
 import { listDrawings, saveDrawing } from '../lib/social';
-import { playSound } from '../lib/audio';
+import { playSound, playVipJoinSound } from '../lib/audio';
 
 const COLORS = [
   '#000000', '#211219', '#404040', '#808080', '#C0C0C0', '#FFFFFF',
@@ -28,9 +28,11 @@ const ROOM_THEME_BG: Record<string, string> = {
   ocean: 'linear-gradient(135deg,#082f49,#0369a1 55%,#134e4a)',
   galaxy: 'linear-gradient(135deg,#2e1065,#6d28d9 55%,#831843)',
   candy: 'linear-gradient(135deg,#831843,#db2777 55%,#d97706)',
+  forest: 'linear-gradient(135deg,#052e16,#166534 55%,#134e4a)',
+  ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
 };
 const ROOM_THEME_TINT: Record<string, string> = {
-  royal: '#f7ead2', neon: '#dff6fb', fire: '#fde8e0', ocean: '#e0f2fe', galaxy: '#ede9fe', candy: '#fce7f3',
+  royal: '#f7ead2', neon: '#dff6fb', fire: '#fde8e0', ocean: '#e0f2fe', galaxy: '#ede9fe', candy: '#fce7f3', forest: '#dcfce7', ice: '#ecfeff',
 };
 const BRUSHES = [4, 10, 20, 34];
 const DEFAULT_COLOR = COLORS[1];
@@ -884,7 +886,11 @@ export function GameRoom({ code }: { code: string }) {
       if (message.kind === 'join') {
         const joiner = room?.players.find((p) => p.id === message.playerId);
         const vipJoiner = Boolean(message.vip && systemSettings.vipEnabled);
-        playSound(vipJoiner && systemSettings.vipJoinSoundEnabled ? 'vipJoin' : 'join', settings.sound, volumes);
+        if (vipJoiner && systemSettings.vipJoinSoundEnabled) {
+          playVipJoinSound((message as any).vipEntrySound ?? joiner?.vipEntrySound, settings.sound, volumes);
+        } else {
+          playSound('join', settings.sound, volumes);
+        }
         if (!message.text.startsWith(profile.displayName)) toast(message.text, 'info');
         if (vipJoiner && systemSettings.vipBannerEnabled && message.playerId !== session.myId) {
           setVipBannerShow({ name: joiner?.name ?? message.name ?? '', style: message.vipBanner ?? joiner?.vipBanner ?? 'royal' });
@@ -1180,7 +1186,7 @@ export function GameRoom({ code }: { code: string }) {
                   size="sm"
                   variant="ghost"
                   icon="download"
-                  disabled={savedDrawingCount >= 3}
+                  disabled={savedDrawingCount >= (profile.isVip && systemSettings.vipEnabled ? systemSettings.vipSavedDrawingsMax : systemSettings.savedDrawingsMax)}
                   onClick={() => void saveCanvasDrawing()}
                 >
                   {tr('Save drawing', 'Enregistrer le dessin', 'حفظ الرسم')}

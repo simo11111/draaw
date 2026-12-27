@@ -4,7 +4,7 @@ import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
 import { FriendsDrawer } from './components/FriendsDrawer';
 import { DmPanel } from './components/DmPanel';
-import { AchievementCelebration, Button, Icon, ToastViewport } from './components/ui';
+import { AchievementCelebration, Avatar, Button, Icon, ToastViewport, VipBadge } from './components/ui';
 import { getMusicStatus, onMusicFailure, playSound, setMasterVolume, setMusic } from './lib/audio';
 import { Landing } from './pages/Landing';
 import { Lobby } from './pages/Lobby';
@@ -218,14 +218,29 @@ function Screens() {
               : { className: 'rounded-2xl border border-accent/40 bg-ink-2/95 p-3 shadow-card backdrop-blur-xl' })}
           >
             <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/12 text-accent"><Icon name="play" size={16} /></span>
+              <span className="relative shrink-0">
+                <Avatar
+                  seed={latestInvite.senderAvatar}
+                  imageUrl={latestInvite.senderAvatarUrl}
+                  bg={latestInvite.senderAvatarColor}
+                  config={latestInvite.senderAvatarConfig}
+                  name={latestInvite.senderName}
+                  size={44}
+                  vip={Boolean(latestInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)}
+                  vipFrame={(latestInvite as any).senderVipFrame}
+                />
+                <span className="absolute -bottom-1 -end-1 grid h-5 w-5 place-items-center rounded-full bg-accent text-white ring-2 ring-ink"><Icon name="play" size={10} /></span>
+              </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[11px] font-semibold text-cream">
-                  {tr(
-                    `${latestInvite.senderName} invited you`,
-                    `${latestInvite.senderName} vous a invité`,
-                    `${latestInvite.senderName} دعاك`,
-                  )}
+                <div className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-cream">
+                  <span className={latestInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name truncate' : 'truncate'}>
+                    {tr(
+                      `${latestInvite.senderName} invited you`,
+                      `${latestInvite.senderName} vous a invité`,
+                      `${latestInvite.senderName} دعاك`,
+                    )}
+                  </span>
+                  {latestInvite.senderVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                 </div>
                 <div className="truncate text-[10px] text-muted">{latestInvite.roomName} · <span className="font-mono">{latestInvite.roomCode}</span></div>
               </div>

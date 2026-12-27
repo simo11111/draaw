@@ -60,6 +60,7 @@ export interface PlayerState {
   isVip?: boolean;
   vipFrame?: string;
   vipBanner?: string;
+  vipEntrySound?: string;
   score: number;
   roundPoints: number;
   isHost: boolean;
@@ -100,6 +101,7 @@ export interface ChatMessage {
   avatarConfig?: AvatarConfig;
   vip?: boolean;
   vipBanner?: string;
+  vipEntrySound?: string;
   color?: string;
   text: string;
   ts: number;
@@ -130,6 +132,7 @@ export interface PlayerView {
   isVip?: boolean;
   vipFrame?: string;
   vipBanner?: string;
+  vipEntrySound?: string;
   score: number;
   roundPoints: number;
   isHost: boolean;
