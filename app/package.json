@@ -15,12 +15,19 @@
     "server": "tsx server/dev-server.ts",
     "worker:dev": "wrangler dev --config server/wrangler.jsonc",
     "worker:deploy": "wrangler deploy --config server/wrangler.jsonc",
-    "worker:bundle": "vite build --ssr server/worker.ts --outDir dist-worker --emptyOutDir"
+    "worker:bundle": "vite build --ssr server/worker.ts --outDir dist-worker --emptyOutDir",
+    "cap:sync": "npm run build && cap sync",
+    "cap:android": "cap open android",
+    "cap:run:android": "cap run android",
+    "cap:doctor": "cap doctor"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.50.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/ios": "^8.0.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250620.0",
@@ -35,7 +42,8 @@
     "typescript": "~5.8.3",
     "vite": "^6.3.5",
     "vitest": "^3.2.0",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "@capacitor/cli": "^8.0.0"
   },
   "optionalDependencies": {
     "wrangler": "^4.20.0"
