@@ -660,14 +660,14 @@ export class RoomDO {
         };
         let res = await fetch(
           `${profBase}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until,vip_banner,vip_frame,vip_room_theme,vip_entry_sound&limit=1`,
-          { headers: profHeaders },
+          { headers: profHeaders, signal: AbortSignal.timeout(4000) },
         );
         if (!res.ok) {
           // Migration 0024 not applied yet: retry without the new column so
           // moderation/VIP lookup keeps working.
           res = await fetch(
             `${profBase}/rest/v1/profiles?id=eq.${statusId}&select=status,role,is_vip,vip_until,vip_banner,vip_frame,vip_room_theme&limit=1`,
-            { headers: profHeaders },
+            { headers: profHeaders, signal: AbortSignal.timeout(4000) },
           );
         }
         if (res.ok) {

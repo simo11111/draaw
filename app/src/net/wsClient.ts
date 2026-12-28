@@ -13,8 +13,8 @@ interface JoinInfo {
   intent?: 'create' | 'join';
   settings?: Partial<RoomSettings>;
   reconnectToken?: string;
-  /** A Supabase access token, or an async provider that fetches the current one. */
-  accessToken?: string | (() => Promise<string | undefined>);
+  /** A Supabase access token, or a provider returning the current one. */
+  accessToken?: string | (() => string | undefined | Promise<string | undefined>);
 }
 
 interface Handlers {
@@ -121,8 +121,19 @@ export class RoomSocket {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     let accessToken: string | undefined;
     try {
-      accessToken =
-        typeof this.join.accessToken === 'function' ? await this.join.accessToken() : this.join.accessToken;
+      const provider = this.join.accessToken;
+      if (typeof provider === 'function') {
+        // Loading the session can stall (cross-tab token locks, a refresh in
+        // flight). The join must go out immediately regardless — messages
+        // sent in the meantime sit in the client queue until 'welcome', so a
+        // hung token fetch used to swallow lobby chat until a refresh.
+        accessToken = await Promise.race([
+          Promise.resolve(provider()),
+          new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), 2000)),
+        ]);
+      } else {
+        accessToken = provider;
+      }
     } catch {
       accessToken = undefined;
     }

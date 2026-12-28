@@ -88,6 +88,21 @@ export function useRoomSession(code: string): RoomSession {
   const [joinError, setJoinError] = useState<JoinError | null>(null);
   const practiceRef = useRef<PracticeRoom | null>(null);
   const socketRef = useRef<RoomSocket | null>(null);
+  const accessTokenRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled) accessTokenRef.current = data.session?.access_token;
+    }).catch(() => {});
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      accessTokenRef.current = session?.access_token;
+    });
+    return () => {
+      cancelled = true;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
   const recordedRef = useRef(false);
 
   const commitRoom = useCallback((next: RoomView) => { roomRef.current = next; setRoomState(next); }, []);
@@ -162,11 +177,15 @@ export function useRoomSession(code: string): RoomSession {
       case 'stroke':
         setStrokes((prev) => applyStroke(prev, message.event));
         break;
-      case 'chat':
-        setRoomState((prev) =>
-          prev ? { ...prev, messages: mergeMessages(prev.messages, [message.message]) } : prev,
-        );
+      case 'chat': {
+        const previous = roomRef.current;
+        if (previous) {
+          const next = { ...previous, messages: mergeMessages(previous.messages, [message.message]) };
+          roomRef.current = next;
+          setRoomState(next);
+        }
         break;
+      }
       case 'error':
         // A kicked player gets a full explanation on the room screen.
         if (message.code !== 'kicked') toast(message.message, 'error');
@@ -212,11 +231,7 @@ export function useRoomSession(code: string): RoomSession {
             }
           : undefined,
         reconnectToken: saved?.token,
-        accessToken: async () => {
-          if (!supabase) return undefined;
-          const { data } = await supabase.auth.getSession();
-          return data.session?.access_token;
-        },
+        accessToken: () => accessTokenRef.current ?? undefined,
       },
       {
         onMessage: handleServerMessage,

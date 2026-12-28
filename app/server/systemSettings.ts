@@ -286,6 +286,7 @@ export async function fetchSystemSettings(env: SystemEnv): Promise<SystemSetting
   try {
     const response = await fetch(`${url}/rest/v1/system_settings?select=key,value`, {
       headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return { ...SYSTEM_DEFAULTS };
     const rows = (await response.json()) as { key: string; value: unknown }[];
