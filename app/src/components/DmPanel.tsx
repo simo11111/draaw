@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { socialErrorText, useApp } from '../store';
 import { fetchDmConversation, sendDirectMessage, type DmMessage } from '../lib/social';
-import { Avatar, Button, Icon } from './ui';
+import { Avatar, Button, Icon, VipBadge } from './ui';
 
 /** Private conversation with one friend: poll while open, send inline. */
 export function DmPanel() {
-  const { dmFriend, setDmFriend, dmUnread, setDmUnread, profile, tr, lang, toast } = useApp();
+  const { dmFriend, setDmFriend, dmUnread, setDmUnread, profile, tr, lang, toast, systemSettings } = useApp();
   const [messages, setMessages] = useState<DmMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,9 +71,12 @@ export function DmPanel() {
         className="absolute bottom-3 end-3 flex h-[min(72vh,560px)] w-[min(92vw,380px)] flex-col overflow-hidden rounded-2xl border border-line bg-ink-2 shadow-[0_24px_80px_rgba(0,0,0,0.65)] animate-slide-up"
       >
         <header className="flex items-center gap-3 border-b border-line/60 px-4 py-3">
-          <Avatar seed={dmFriend.avatar} bg={dmFriend.avatarColor} imageUrl={dmFriend.avatarUrl} config={(dmFriend as any).avatarConfig} name={dmFriend.displayName} size={36} />
+          <Avatar seed={dmFriend.avatar} bg={dmFriend.avatarColor} imageUrl={dmFriend.avatarUrl} config={(dmFriend as any).avatarConfig} name={dmFriend.displayName} size={36} vip={Boolean(dmFriend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(dmFriend as any).vipFrame} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-bold text-cream"><bdi>{dmFriend.displayName}</bdi></div>
+            <div className="flex items-center gap-1.5 truncate text-sm font-bold text-cream">
+              <bdi className={dmFriend.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name truncate' : 'truncate'}>{dmFriend.displayName}</bdi>
+              {dmFriend.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
+            </div>
             <div className="truncate text-[11px] text-muted">@{dmFriend.username}</div>
           </div>
           <button

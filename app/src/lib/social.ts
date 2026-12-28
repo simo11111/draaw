@@ -303,14 +303,14 @@ export interface SystemSettings {
   vipEntryFxEnabled: boolean;
 }
 
-export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice', 'aurora', 'midnight'] as const;
+export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice', 'aurora', 'midnight', 'sakura'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
 
 export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
 
-export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow', 'aurora', 'inferno', 'prism'] as const;
-export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle', 'drums', 'magic'] as const;
+export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow', 'aurora', 'inferno', 'prism', 'sakura'] as const;
+export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle', 'drums', 'magic', 'anime', 'hero'] as const;
 export type VipEntrySound = (typeof VIP_ENTRY_SOUNDS)[number];
 export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 

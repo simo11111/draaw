@@ -16,6 +16,7 @@ const STYLE_NAMES: Record<string, [string, string, string]> = {
   ice: ['Ice', 'Glace', 'ثلج'],
   aurora: ['Aurora', 'Aurore', 'شفق'],
   midnight: ['Midnight', 'Minuit', 'منتصف الليل'],
+  sakura: ['Sakura', 'Sakura', 'ساكورا'],
 };
 
 const THEME_BG: Record<string, string> = {
@@ -29,6 +30,7 @@ const THEME_BG: Record<string, string> = {
   ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
   aurora: 'linear-gradient(135deg,#052e2b,#0f766e 45%,#6d28d9 80%,#db2777)',
   midnight: 'linear-gradient(135deg,#020617,#1e3a8a 55%,#312e81)',
+  sakura: 'linear-gradient(135deg,#831843,#ec4899 45%,#f9a8d4 80%,#fbcfe8)',
 };
 
 export function Vip() {
@@ -144,6 +146,7 @@ export function Vip() {
                     aurora: ['Aurora', 'Aurore', 'شفق'],
                     inferno: ['Inferno', 'Enfer', 'جحيم'],
                     prism: ['Prism', 'Prisme', 'منشور'],
+                    sakura: ['Sakura', 'Sakura', 'ساكورا'],
                   };
                   return (
                     <button
@@ -239,6 +242,8 @@ export function Vip() {
                     sparkle: ['Sparkle', 'Étincelle', 'بريق'],
                     drums: ['Drums', 'Tambours', 'طبول'],
                     magic: ['Magic', 'Magie', 'سحر'],
+                    anime: ['Anime OP', 'Anime OP', 'أنيمي'],
+                    hero: ['Hero', 'Héros', 'بطل'],
                   };
                   return (
                     <div key={style} className={`rounded-2xl border p-3 transition ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/50' : 'border-line bg-white/[0.03]'} ${allowed ? '' : 'opacity-40'}`}>

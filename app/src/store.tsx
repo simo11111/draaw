@@ -150,6 +150,8 @@ export interface FriendRequest {
   avatarConfig?: AvatarConfig | null;
   isVip?: boolean;
   vipBanner?: string;
+  vipFrame?: string;
+  vipEntrySound?: string;
   level: number;
   direction: 'in' | 'out';
   sentAt: string;
@@ -569,6 +571,8 @@ export function stateToStore(
       avatarConfig: profile.avatarConfig,
       isVip: profile.isVip,
       vipBanner: profile.vipBanner,
+      vipFrame: (profile as any).vipFrame,
+      vipEntrySound: (profile as any).vipEntrySound,
       level: profile.level,
       direction,
       sentAt: new Date(request.createdAt).toLocaleDateString(),

@@ -277,13 +277,28 @@
   background-size: 340px 340px, 280px 280px, 420px 420px, 220% 220%;
   animation: room-drift 16s ease-in-out infinite alternate;
 }
+.vip-frame-sakura {
+  position:absolute; inset:-5px; border-radius:9999px;
+  border:2px solid rgba(249,168,212,0.92);
+  box-shadow:0 0 10px rgba(249,168,212,0.55), inset 0 0 8px rgba(249,168,212,0.25);
+  animation: vip-orbit 9s linear infinite;
+  pointer-events:none;
+}
+.vip-frame-sakura::before, .vip-frame-sakura::after {
+  content:'✿'; position:absolute; font-size:11px; line-height:1; color:#f9a8d4;
+  text-shadow:0 0 6px rgba(244,114,182,0.9);
+  animation: vip-twinkle 1.8s ease-in-out infinite;
+}
+.vip-frame-sakura::before { top:-4px; left:22%; }
+.vip-frame-sakura::after { bottom:-3px; right:18%; animation-delay:0.9s; color:#fbcfe8; }
+.room-theme-drift-fixed { position: fixed; inset: 0; z-index: 0; }
 .vip-frame-selector {
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;
 }
 @media (max-width: 640px){ .vip-frame-selector{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .vip-ring, .vip-name, .vip-frame-glow, .vip-frame-orbit, .vip-frame-sparkles, .vip-frame-rainbow, .vip-frame-aurora, .vip-frame-inferno, .vip-frame-prism, .vip-entry-spark, .vip-entry-sweep, .vip-entry-ring, .room-theme-drift { animation: none; }
+  .vip-ring, .vip-name, .vip-frame-glow, .vip-frame-orbit, .vip-frame-sparkles, .vip-frame-rainbow, .vip-frame-aurora, .vip-frame-inferno, .vip-frame-prism, .vip-frame-sakura, .vip-entry-spark, .vip-entry-sweep, .vip-entry-ring, .room-theme-drift { animation: none; }
 }
 
 /* VIP join banner: big animated entrance bar, one gradient per style. */

@@ -32,9 +32,10 @@ const ROOM_THEME_BG: Record<string, string> = {
   ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
   aurora: 'linear-gradient(135deg,#052e2b,#0f766e 45%,#6d28d9 80%,#db2777)',
   midnight: 'linear-gradient(135deg,#020617,#1e3a8a 55%,#312e81)',
+  sakura: 'linear-gradient(135deg,#831843,#ec4899 45%,#f9a8d4 80%,#fbcfe8)',
 };
 const ROOM_THEME_TINT: Record<string, string> = {
-  royal: '#f7ead2', neon: '#dff6fb', fire: '#fde8e0', ocean: '#e0f2fe', galaxy: '#ede9fe', candy: '#fce7f3', forest: '#dcfce7', ice: '#ecfeff', aurora: '#ccfbf1', midnight: '#e0e7ff',
+  royal: '#f7ead2', neon: '#dff6fb', fire: '#fde8e0', ocean: '#e0f2fe', galaxy: '#ede9fe', candy: '#fce7f3', forest: '#dcfce7', ice: '#ecfeff', aurora: '#ccfbf1', midnight: '#e0e7ff', sakura: '#ffe4e6',
 };
 const BRUSHES = [4, 10, 20, 34];
 const DEFAULT_COLOR = COLORS[1];
@@ -135,7 +136,7 @@ function MessageLine({ message, players }: { message: ChatMessage; players: Play
   return (
     <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
       {avatarSeed && (
-        <Avatar seed={avatarSeed} imageUrl={avatarUrl} config={avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" vip={vip} />
+        <Avatar seed={avatarSeed} imageUrl={avatarUrl} config={avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" vip={vip} vipFrame={source?.vipFrame} />
       )}
       {vip && <Icon name="crown" size={11} className="mt-0.5 shrink-0 text-gold" />}
       <bdi className={`shrink-0 font-semibold ${vip ? 'vip-name' : ''}`} style={vip ? undefined : { color: nameColor }}>{message.name}</bdi>
@@ -428,7 +429,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       <div className="grid gap-4 md:grid-cols-[1.25fr_1fr]">
         <Card className="overflow-hidden">
           <div className="relative flex h-36 items-center justify-between overflow-hidden border-b border-line bg-[radial-gradient(130%_130%_at_0%_0%,rgba(163,22,45,0.45),rgba(25,13,18,0.3))] px-6" style={ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] ? { backgroundImage: ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] } : undefined}>
-            {(room.settings.roomTheme === 'aurora' || room.settings.roomTheme === 'midnight' || room.settings.roomTheme === 'galaxy') && <div className="room-theme-drift" aria-hidden="true" />}
+            {(room.settings.roomTheme === 'aurora' || room.settings.roomTheme === 'midnight' || room.settings.roomTheme === 'galaxy' || room.settings.roomTheme === 'sakura') && <div className="room-theme-drift" aria-hidden="true" />}
             <div className="relative z-10">
               <div className="text-[10px] uppercase tracking-[0.24em] text-muted">{tr('Room code', 'Code du salon', 'رمز الغرفة')}</div>
               <div className="mt-1 flex items-center gap-2"><span className="font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</span><button type="button" onClick={() => void copyRoomCode()} className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-ink-2 text-muted hover:border-accent/50 hover:text-cream" aria-label={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')} title={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')}><Icon name="copy" size={15} /></button></div>
@@ -847,7 +848,7 @@ export function GameRoom({ code }: { code: string }) {
     }
   }, [focusMode, isDrawer, room?.phase]);
   const roomTheme = room?.settings.roomTheme ?? 'crimson';
-  const [vipBannerShow, setVipBannerShow] = useState<{ name: string; style: string } | null>(null);
+  const [vipBannerShow, setVipBannerShow] = useState<{ name: string; style: string; avatar?: string; avatarUrl?: string; avatarConfig?: PlayerView['avatarConfig']; vipFrame?: string } | null>(null);
   useEffect(() => {
     if (!vipBannerShow) return;
     const timer = window.setTimeout(() => setVipBannerShow(null), 3500);
@@ -887,6 +888,9 @@ export function GameRoom({ code }: { code: string }) {
         data-style={vipBannerShow.style}
         aria-label={tr('VIP joined', 'VIP entré', 'انضم VIP')}
       >
+        {vipBannerShow.avatar && (
+          <Avatar seed={vipBannerShow.avatar} imageUrl={vipBannerShow.avatarUrl} config={vipBannerShow.avatarConfig} name={vipBannerShow.name} size={34} vip vipFrame={vipBannerShow.vipFrame} />
+        )}
         <Icon name="crown" size={18} />
         <span className="text-sm font-bold"><bdi>{vipBannerShow.name}</bdi> {tr('joined the room', 'a rejoint le salon', 'انضم إلى الغرفة')}</span>
         <VipBadge />
@@ -962,7 +966,7 @@ export function GameRoom({ code }: { code: string }) {
         }
         if (!message.text.startsWith(profile.displayName)) toast(message.text, 'info');
         if (vipJoiner && systemSettings.vipBannerEnabled && message.playerId !== session.myId) {
-          setVipBannerShow({ name: joiner?.name ?? message.name ?? '', style: message.vipBanner ?? joiner?.vipBanner ?? 'royal' });
+          setVipBannerShow({ name: joiner?.name ?? message.name ?? '', style: message.vipBanner ?? joiner?.vipBanner ?? 'royal', avatar: joiner?.avatar, avatarUrl: joiner?.avatarUrl, avatarConfig: joiner?.avatarConfig, vipFrame: joiner?.vipFrame });
         }
       } else if (message.kind === 'leave') {
         playSound('leave', settings.sound, volumes);
@@ -1220,7 +1224,13 @@ export function GameRoom({ code }: { code: string }) {
 
   if (room.phase === 'lobby') {
     return (
-      <div>
+      <div
+        className="relative min-h-screen"
+        style={ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] ? { backgroundImage: ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] } : undefined}
+      >
+        {(['aurora', 'midnight', 'galaxy', 'sakura'] as const).includes(room.settings.roomTheme as never) && (
+          <div className="room-theme-drift room-theme-drift-fixed opacity-70" aria-hidden="true" />
+        )}
         <RoomTopBar room={room} onShare={share} status={session.status} onLeave={handleLeave} />
         {vipEntryFxEl}
         {vipBannerEl}
@@ -1235,7 +1245,13 @@ export function GameRoom({ code }: { code: string }) {
   const gameContainerClass = 'mx-auto grid w-full max-w-[1280px] flex-1 gap-3 px-2.5 pb-20 pt-3 sm:px-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-6';
 
   return (
-    <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
+    <div
+      className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"
+      style={ROOM_THEME_BG[roomTheme] ? { backgroundImage: ROOM_THEME_BG[roomTheme] } : undefined}
+    >
+      {(['aurora', 'midnight', 'galaxy', 'sakura'] as const).includes(roomTheme as never) && (
+        <div className="room-theme-drift room-theme-drift-fixed opacity-70" aria-hidden="true" />
+      )}
       <RoomTopBar room={room} onShare={share} status={session.status} onLeave={handleLeave} />
         {vipEntryFxEl}
         {vipBannerEl}
@@ -1619,7 +1635,10 @@ function RoomTopBar({ room, onShare, status, onLeave }: { room: RoomView; onShar
     else toast(tr('Could not copy the code', 'Impossible de copier le code', 'تعذر نسخ الرمز'), 'error');
   };
   return (
-    <header className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl">
+    <header
+      className="sticky top-0 z-20 border-b border-line/60 bg-ink/80 backdrop-blur-xl"
+      style={ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] ? { backgroundImage: ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] } : undefined}
+    >
       <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-3 px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <button onClick={() => navigate('/home')} aria-label="MIMO DRAW home" className="shrink-0"><Logo compact size={30} /></button>

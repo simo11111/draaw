@@ -854,7 +854,7 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room themes', 'Thèmes de salon', 'ثيمات الغرف')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['royal','neon','fire','ocean','galaxy','candy','forest','ice','aurora','midnight'] as const).map((style) => {
+                      {(['royal','neon','fire','ocean','galaxy','candy','forest','ice','aurora','midnight','sakura'] as const).map((style) => {
                         const on = configValues.vipRoomThemesAllowed.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {
@@ -868,7 +868,7 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room-entry sounds', 'Sons d’entrée au salon', 'أصوات دخول الغرفة')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['chime','fanfare','sparkle','drums','magic'] as const).map((style) => {
+                      {(['chime','fanfare','sparkle','drums','magic','anime','hero'] as const).map((style) => {
                         const on = configValues.vipEntrySoundsAllowed.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {
@@ -882,7 +882,7 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Avatar frames', "Cadres d'avatar", 'إطارات الصورة')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism'] as const).map((style) => {
+                      {(['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura'] as const).map((style) => {
                         const on = configValues.vipFrameStyles.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {

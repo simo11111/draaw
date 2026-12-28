@@ -27,6 +27,8 @@ export type SoundName =
   | 'vipJoinSparkle'
   | 'vipJoinDrums'
   | 'vipJoinMagic'
+  | 'vipJoinAnime'
+  | 'vipJoinHero'
   | 'vipInvite'
   | 'clear';
 
@@ -59,6 +61,8 @@ export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
   vipJoinSparkle: 'social',
   vipJoinDrums: 'social',
   vipJoinMagic: 'social',
+  vipJoinAnime: 'social',
+  vipJoinHero: 'social',
   vipInvite: 'social',
   clear: 'tools',
 };
@@ -202,6 +206,20 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
     [1046.5, 1318.5, 1567.98, 2093].forEach((freq, i) => tone(ac, out, { freq, start: 0.42 + i * 0.09, duration: 1.25, type: 'sine', gain: 0.018 }));
     tone(ac, out, { freq: 523.25, start: 0.5, duration: 1.4, type: 'sine', gain: 0.014 });
   },
+  vipJoinAnime: (ac, out) => {
+    // Heroic anime-OP entrance: rising pentatonic run, lead melody, sustained chord, sparkle tail.
+    notes(ac, out, [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98], 0.07, 0.42, 'triangle', 0.034);
+    [1046.5, 1174.66, 1318.5, 1567.98, 2093].forEach((freq, i) => tone(ac, out, { freq, start: 0.4 + i * 0.11, duration: 0.55, type: 'square', gain: 0.016 }));
+    [261.63, 329.63, 392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.42, duration: 1.5, type: 'triangle', gain: 0.018 }));
+    [3135.96, 3520, 4186].forEach((freq, i) => tone(ac, out, { freq, start: 0.85 + i * 0.12, duration: 0.5, type: 'sine', gain: 0.02 }));
+  },
+  vipJoinHero: (ac, out) => {
+    // Power-up riser into an impact chord with a shimmer tail.
+    tone(ac, out, { freq: 180, start: 0, duration: 0.55, type: 'sawtooth', gain: 0.02, endFreq: 920 });
+    tone(ac, out, { freq: 65, start: 0.52, duration: 0.55, type: 'sine', gain: 0.09, endFreq: 38 });
+    [130.81, 196, 261.63, 392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.52, duration: 1.35, type: 'triangle', gain: 0.024 }));
+    [1567.98, 2093, 2637].forEach((freq, i) => tone(ac, out, { freq, start: 0.72 + i * 0.13, duration: 0.6, type: 'sine', gain: 0.022 }));
+  },
   vipInvite: (ac, out) => notes(ac, out, [1046.5, 1318.5, 1567.98, 2093, 2637], 0.08, 0.4, 'triangle', 0.04),
   fill: (ac, out) => tone(ac, out, { freq: 300, start: 0, duration: 0.16, type: 'sine', gain: 0.028, endFreq: 620 }),
   undo: (ac, out) => tone(ac, out, { freq: 520, start: 0, duration: 0.12, type: 'triangle', gain: 0.022, endFreq: 300 }),
@@ -216,7 +234,7 @@ let masterVolume = 1;
  * applied on top of each effect's own gain.
  */
 /** VIP room-entry sound choices (stored on the profile as `vip_entry_sound`). */
-export type VipJoinSoundId = 'chime' | 'fanfare' | 'sparkle' | 'drums' | 'magic';
+export type VipJoinSoundId = 'chime' | 'fanfare' | 'sparkle' | 'drums' | 'magic' | 'anime' | 'hero';
 
 export const VIP_JOIN_SOUNDS: Record<VipJoinSoundId, SoundName> = {
   chime: 'vipJoin',
@@ -224,6 +242,8 @@ export const VIP_JOIN_SOUNDS: Record<VipJoinSoundId, SoundName> = {
   sparkle: 'vipJoinSparkle',
   drums: 'vipJoinDrums',
   magic: 'vipJoinMagic',
+  anime: 'vipJoinAnime',
+  hero: 'vipJoinHero',
 };
 
 /** Plays the entry sound a VIP player picked for their room arrivals. */
