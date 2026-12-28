@@ -164,7 +164,7 @@ export function Vip() {
                       className={`rounded-2xl border p-3 text-center transition ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/50' : 'border-line bg-white/[0.03] hover:border-accent/40'} ${allowed ? '' : 'cursor-not-allowed opacity-40'}`}
                     >
                       <div className="mx-auto mb-2 grid h-14 w-14 place-items-center">
-                        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={48} vip vipFrame={style} />
+                        <Avatar seed={profile.avatar} imageUrl={profile.avatarUrl} bg={profile.avatarColor} config={profile.avatarConfig} name={profile.displayName} size={58} vip vipFrame={style} />
                       </div>
                       <div className="text-[11px] font-semibold text-cream">{tr(...(names[style] || [style,style,style]))}</div>
                       <div className="mt-1 text-[10px] text-muted">{selected ? tr('Selected', 'Choisi', 'مختار') : !allowed ? tr('Locked', 'Verrouillé', 'مقفل') : tr('Select', 'Choisir', 'اختر')}</div>

@@ -384,6 +384,13 @@ async function handleRegisterGuest(request: Request, env: SocialEnv): Promise<Re
   if (!regSys.registrationsOpen || !regSys.guestPlayEnabled) {
     throw new HttpError(403, 'registrations_closed', 'New guest accounts are temporarily closed by the administrator.');
   }
+  // Flood cap: at most ~300 brand-new guest profiles per hour across the
+  // whole service (registration spam / bot farming guard).
+  const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+  const recentGuests = await sb(env, `profiles?select=id&created_at=gte.${hourAgo}&limit=301`);
+  if (recentGuests.ok && Array.isArray(recentGuests.data) && recentGuests.data.length >= 300) {
+    throw new HttpError(429, 'guest_rate_limited', 'Too many new guest accounts right now. Try again later.');
+  }
   const requested = readString(body.username, 40).toLowerCase();
   if (!USERNAME_RE.test(requested)) {
     throw new HttpError(400, 'invalid_username', 'Usernames are 3-16 characters: lowercase letters, numbers and underscores.');
@@ -644,6 +651,11 @@ async function handleDmSend(request: Request, env: SocialEnv): Promise<Response>
   const text = readString(body.body ?? body.text, 500);
   if (!UUID_RE.test(receiverId)) throw new HttpError(400, 'invalid_receiver', 'Choose a player to message.');
   if (!text) throw new HttpError(400, 'empty_message', 'Write a message first.');
+  const dmMinuteAgo = new Date(Date.now() - 60_000).toISOString();
+  const dmRecent = await sb(env, `dm_messages?select=id&sender_id=eq.${identity.profileId}&created_at=gte.${dmMinuteAgo}&limit=16`);
+  if (dmRecent.ok && Array.isArray(dmRecent.data) && dmRecent.data.length >= 15) {
+    throw new HttpError(429, 'dm_rate_limited', 'Slow down a little.');
+  }
   if (receiverId === identity.profileId) throw new HttpError(400, 'dm_self', 'You cannot message yourself.');
   if (await isBlockedEitherWay(env, identity.profileId, receiverId)) {
     throw new HttpError(403, 'blocked', 'You cannot message this player.');
@@ -894,6 +906,11 @@ async function handleRequestSend(request: Request, env: SocialEnv): Promise<Resp
   if (!target) throw new HttpError(404, 'not_found', 'No player with that username.');
   if (target.id === me) throw new HttpError(400, 'invalid_target', 'That is your own profile.');
 
+  const reqMinuteAgo = new Date(Date.now() - 60_000).toISOString();
+  const reqRecent = await sb(env, `friend_requests?select=id&sender_id=eq.${me}&created_at=gte.${reqMinuteAgo}&limit=11`);
+  if (reqRecent.ok && Array.isArray(reqRecent.data) && reqRecent.data.length >= 10) {
+    throw new HttpError(429, 'request_rate_limited', 'Slow down a little.');
+  }
   if (await areFriends(env, me, target.id)) throw new HttpError(409, 'already_friends', 'You are already friends.');
   if (await isBlockedEitherWay(env, me, target.id)) {
     throw new HttpError(403, 'blocked', 'That player is blocked or has blocked you.');
