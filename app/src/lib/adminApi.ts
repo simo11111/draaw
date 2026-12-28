@@ -30,6 +30,9 @@ export interface AdminUserRow {
   xp: number;
   points: number;
   created_at: string;
+  email?: string | null;
+  authProvider?: string | null;
+  lastSignInAt?: string | null;
   reportCount?: number;
   openReports?: number;
   is_vip?: boolean;

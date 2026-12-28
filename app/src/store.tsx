@@ -245,6 +245,8 @@ export interface PendingRoom {
   roomTheme?: string;
   /** True when this room came from Quick Play (no match-end screen). */
   quick?: boolean;
+  /** True when opening from Recent rooms just to view the final standings. */
+  viewResults?: boolean;
   customWords?: string[];
 }
 
@@ -1112,9 +1114,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const client = supabase;
     if (!client || !cloudUser) return;
     let cancelled = false;
+    let consecutiveFailures = 0;
     const check = async () => {
       const { data } = await client.auth.getSession();
       if (cancelled) return;
+      if (data.session && !sessionIsExpired(data.session)) consecutiveFailures = 0;
       if (!data.session || sessionIsExpired(data.session)) {
         const { data: refreshed, error } = await client.auth.refreshSession();
         if (cancelled) return;
@@ -1125,7 +1129,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // people out repeatedly on flaky connections.
           const msg = `${(error as any)?.code ?? ''} ${(error as any)?.message ?? ''}`.toLowerCase();
           const definitive = /refresh_token_not_found|session_not_found|invalid.*refresh|refresh.*invalid|401/.test(msg);
-          if (!definitive) return;
+          consecutiveFailures += 1;
+          // One transient failure is tolerated; a session that stays expired
+          // through three checks (~90s) is dead — end it and show sign-in.
+          if (!definitive && consecutiveFailures < 3) return;
           setSessionNotice(SESSION_EXPIRED_MESSAGE);
           setSocialReady(false);
           lastSocialSignatureRef.current = '';
@@ -1282,7 +1289,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const currentLang = dataRef.current.settings.language;
           toast(
             tri(currentLang, senderName ? `New message from ${senderName}` : 'You have a new message', senderName ? `Nouveau message de ${senderName}` : 'Nouveau message', senderName ? `رسالة جديدة من ${senderName}` : 'لديك رسالة جديدة'),
-            'info',
+            'error',
           );
           playSound('invite', dataRef.current.settings.sound, dataRef.current.settings.soundVolumes);
         }
@@ -1300,7 +1307,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               const currentLang = dataRef.current.settings.language;
               toast(
                 tri(currentLang, `New friend request from ${req.displayName}`, `Nouvelle demande d’ami de ${req.displayName}`, `طلب صداقة جديد من ${req.displayName}`),
-                'info',
+                'error',
               );
               playSound('invite', dataRef.current.settings.sound, dataRef.current.settings.soundVolumes);
               try {
@@ -1463,7 +1470,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { title, desc } = achievementText(def, dataRef.current.settings.language);
     const payload: AchievementCelebrationData = {
       id: def.id,
-      title: profileRef.current.displayName ? `${profileRef.current.displayName}: ${title}` : title,
+      title,
       desc,
       icon: def.icon as AchievementCelebrationData['icon'],
       color: def.color,
@@ -1536,6 +1543,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (record.points >= 1000) unlocked.add('big-score');
       if ((extras?.correctGuesses ?? 0) >= 8) unlocked.add('sharpshooter');
       if ((extras?.correctGuesses ?? 0) >= 3) unlocked.add('sharp-eye');
+      if (profile.matches >= 10) unlocked.add('regular-player');
+      if (profile.wins >= 10) unlocked.add('champion-10');
+      if (profile.bestScore >= 500) unlocked.add('high-scorer');
+      if (profile.points >= 5000) unlocked.add('point-collector');
+      if (profile.bestStreak >= 5) unlocked.add('streak-master');
+      if ((extras?.drawerPoints ?? 0) > 0) unlocked.add('first-drawing');
+      if (record.place <= 3 && record.players >= 3) unlocked.add('podium');
       profile.achievements = [...unlocked];
       return {
         ...prev,

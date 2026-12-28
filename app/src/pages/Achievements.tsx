@@ -30,6 +30,14 @@ export function Achievements() {
       case 'tournament-champion': return Math.min(profile.wins, 25);
       case 'daily-player': return Math.min(new Set(history.map((match) => match.date)).size, 3);
       case 'host-most': return Math.min(new Set(history.map((match) => match.room)).size, 10);
+      case 'regular-player': return Math.min(profile.matches, 10);
+      case 'champion-10': return Math.min(profile.wins, 10);
+      case 'high-scorer': return Math.min(profile.bestScore, 500);
+      case 'point-collector': return Math.min(profile.points, 5000);
+      case 'streak-master': return Math.min(profile.bestStreak, 5);
+      case 'hot-streak': return Math.min(profile.streak, 5);
+      case 'marathon': return Math.min(profile.matches, 25);
+      case 'big-score': return Math.min(profile.bestScore, 1000);
       case 'perfect-round': return profile.achievements.includes(id) ? 1 : 0;
       case 'fast-guesser': return profile.achievements.includes(id) ? 1 : 0;
       case 'master-artist': return profile.achievements.includes(id) ? 1 : 0;

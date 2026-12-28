@@ -235,9 +235,41 @@ async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Res
         if (rep.status === 'open' || rep.status === 'reviewing') entry.open += 1;
       }
     }
+    // Sign-in method + last login come from the Auth admin API (the profiles
+    // table stores neither). Best-effort per user: guests have no auth user.
+    const authInfo: Record<string, { provider: string; lastSignInAt: string | null; email: string | null }> = {};
+    const authBase = env.SUPABASE_URL?.replace(/\/+$/, '');
+    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+    if (authBase && serviceKey && ids.length) {
+      await Promise.all(ids.map(async (id) => {
+        try {
+          const res = await fetch(`${authBase}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+            headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
+            signal: AbortSignal.timeout(4000),
+          });
+          if (!res.ok) return;
+          const u = (await res.json()) as {
+            email?: string | null;
+            last_sign_in_at?: string | null;
+            app_metadata?: { provider?: unknown };
+            identities?: Array<{ provider?: unknown }>;
+          };
+          const provider =
+            (typeof u.app_metadata?.provider === 'string' && u.app_metadata.provider) ||
+            (typeof u.identities?.[0]?.provider === 'string' && u.identities[0].provider) ||
+            (u.email ? 'email' : 'guest');
+          authInfo[id] = { provider: String(provider), lastSignInAt: u.last_sign_in_at ?? null, email: u.email ?? null };
+        } catch {
+          /* guest profile or auth service hiccup: leave defaults */
+        }
+      }));
+    }
     return json({
       users: userRows.map((u) => ({
         ...u,
+        email: authInfo[String(u.id)]?.email ?? null,
+        authProvider: authInfo[String(u.id)]?.provider ?? 'guest',
+        lastSignInAt: authInfo[String(u.id)]?.lastSignInAt ?? null,
         reportCount: reportCounts[String(u.id)]?.total ?? 0,
         openReports: reportCounts[String(u.id)]?.open ?? 0,
       })),

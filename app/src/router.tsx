@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
-let previousPath: string | null = null;
+const pathStack: string[] = [];
+let suppressPush = false;
 
 export function currentPath(): string {
   const hash = window.location.hash.replace(/^#/, '');
@@ -10,17 +11,27 @@ export function currentPath(): string {
 export function navigate(to: string): void {
   const from = currentPath();
   if (from === to) return;
-  previousPath = from;
+  pathStack.push(from);
+  if (pathStack.length > 30) pathStack.shift();
   window.location.hash = to;
   window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 }
 
-/** Go back to the previous in-app page, or to /lobby if there is none.
- *  A room you explicitly left is never re-entered from Back: the floating
- *  "Back to room" pill is the deliberate way back in. */
+/** Go back through the in-app history stack (never into a room you left),
+ *  falling back to /lobby. Repeated presses keep walking back instead of
+ *  toggling between the last two pages. */
 export function goBack(fallback = '/lobby'): void {
-  if (previousPath && previousPath !== currentPath() && !previousPath.startsWith('/room/')) {
-    navigate(previousPath);
+  const here = currentPath();
+  while (pathStack.length) {
+    const target = pathStack[pathStack.length - 1];
+    if (target === here || target.startsWith('/room/')) {
+      pathStack.pop();
+      continue;
+    }
+    pathStack.pop();
+    suppressPush = true;
+    window.location.hash = target;
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     return;
   }
   navigate(fallback);
@@ -29,7 +40,8 @@ export function goBack(fallback = '/lobby'): void {
 /** Navigate by REPLACING the current history entry (no Back trap). Used when
  *  leaving a room so browser/in-app Back cannot bounce the player back in. */
 export function replaceNavigate(to: string): void {
-  previousPath = null;
+  pathStack.length = 0;
+  suppressPush = true;
   const url = `${window.location.pathname}${window.location.search}#${to}`;
   window.history.replaceState(null, '', url);
   window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -45,10 +57,20 @@ export function useRoute(): string {
   const [path, setPath] = useState(currentPath);
   useEffect(() => {
     const onChange = () => {
-      // track previous on browser back/forward too
       setPath((prev) => {
-        previousPath = prev;
-        return currentPath();
+        const cur = currentPath();
+        if (cur !== prev) {
+          if (suppressPush) {
+            suppressPush = false;
+          } else if (pathStack[pathStack.length - 1] === prev) {
+            // navigate() already recorded where we came from.
+          } else if (pathStack[pathStack.length - 1] === cur) {
+            pathStack.pop(); // browser Back/Forward
+          } else {
+            pathStack.push(prev);
+          }
+        }
+        return cur;
       });
     };
     window.addEventListener('hashchange', onChange);

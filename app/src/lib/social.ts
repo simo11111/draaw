@@ -299,6 +299,7 @@ export interface SystemSettings {
   roomInvitesEnabled: boolean;
   guestPlayEnabled: boolean;
   supportContact: string;
+  adminContactUsername: string;
   vipEntrySoundsAllowed: string[];
   vipEntryFxEnabled: boolean;
 }
@@ -364,6 +365,7 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   roomInvitesEnabled: true,
   guestPlayEnabled: true,
   supportContact: '',
+  adminContactUsername: '',
   vipEntrySoundsAllowed: [...VIP_ENTRY_SOUNDS],
   vipEntryFxEnabled: true,
 };

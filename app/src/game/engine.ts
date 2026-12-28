@@ -710,6 +710,7 @@ export class RoomEngine {
       if (p.correctGuesses >= 3) list.push('sharp-eye');
       if (p.correctGuesses >= 8) list.push('sharpshooter');
       if (p.drawerPoints >= 150) list.push('master-artist');
+      if (p.drawerPoints > 0) list.push('first-drawing');
       if (p.score >= 1000) list.push('big-score');
       if (p.drawerPoints >= 60) list.push('team-artist');
       const place = ranking.findIndex((r) => r.id === p.id);

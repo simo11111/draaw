@@ -129,7 +129,7 @@ export function Vip() {
             </Card>
           )}
 
-          {systemSettings.vipFrameEnabled && (
+          {profile.isVip && systemSettings.vipFrameEnabled && (
             <Card className="mb-6 p-5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your VIP frame', 'Votre cadre VIP', 'إطار VIP الخاص بك')}</h2>
               <p className="mt-1 text-[11px] text-muted">{tr('Choose your animated avatar frame. It shows everywhere when VIP is active.', 'Choisissez votre cadre animé. Il s’affiche partout quand le VIP est actif.', 'اختر إطار صورتك المتحرك. يظهر في كل مكان عندما يكون VIP مفعّلاً.')}</p>
@@ -168,7 +168,7 @@ export function Vip() {
             </Card>
           )}
 
-          {systemSettings.vipBannerEnabled && (
+          {profile.isVip && systemSettings.vipBannerEnabled && (
             <Card className="mb-6 p-5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your entrance banner', 'Votre bannière d’entrée', 'بانر دخولك')}</h2>
               <p className="mt-1 text-[11px] text-muted">{tr('Shown big and animated when you join a room. Pick your style — applied as soon as VIP is active on your account.', 'Affichée en grand et animée quand vous entrez dans un salon. Choisissez votre style — appliqué dès que le VIP est actif.', 'يظهر كبيراً ومتحركاً عند دخولك غرفة. اختر أسلوبك — سيُطبق فور تفعيل VIP على حسابك.')}</p>
@@ -198,7 +198,7 @@ export function Vip() {
             </Card>
           )}
 
-          {systemSettings.vipRoomThemeEnabled && (
+          {profile.isVip && systemSettings.vipRoomThemeEnabled && (
             <Card className="mb-6 p-5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your room theme', 'Votre thème de salon', 'ثيم غرفتك')}</h2>
               <p className="mt-1 text-[11px] text-muted">{tr('Rooms you host get this look. Pick your style — applied as soon as VIP is active on your account.', 'Les salons que vous créez auront ce look. Choisissez votre style — appliqué dès que le VIP est actif.', 'الغرف التي تستضيفها ستحصل على هذا الشكل. اختر أسلوبك — سيُطبق فور تفعيل VIP على حسابك.')}</p>
@@ -228,7 +228,7 @@ export function Vip() {
             </Card>
           )}
 
-          {systemSettings.vipJoinSoundEnabled && (
+          {profile.isVip && systemSettings.vipJoinSoundEnabled && (
             <Card className="mb-6 p-5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your room-entry sound', 'Votre son d’entrée au salon', 'صوت دخولك للغرفة')}</h2>
               <p className="mt-1 text-[11px] text-muted">{tr('The sound friends hear when you join a room. Tap a style to save it, tap ▶ to preview.', 'Le son que vos amis entendent quand vous rejoignez un salon. Touchez un style pour l’enregistrer, ▶ pour écouter.', 'الصوت الذي يسمعه الأصدقاء عند دخولك للغرفة. اضغط على أسلوب لحفظه، واضغط ▶ للاستماع.')}</p>
@@ -331,6 +331,30 @@ export function Vip() {
             <p className="rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-gold">
               {tr('You are playing as a guest on this device. Sign in with an account first so your VIP stays linked to you.', 'Vous jouez en invité sur cet appareil. Connectez-vous d’abord pour lier le VIP à votre compte.', 'أنت تلعب كضيف على هذا الجهاز. سجّل الدخول أولاً بحساب ليرتبط VIP بك.')}
             </p>
+          )}
+          {systemSettings.adminContactUsername && (
+            <div className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-xs leading-relaxed text-cream">
+              <div className="font-bold text-gold">{tr('Contact the admin to subscribe', 'Contactez l’admin pour vous abonner', 'تواصل مع الأدمن للاشتراك')}</div>
+              <p className="mt-1 text-muted">
+                {tr(
+                  `Send a friend request to the admin account @${systemSettings.adminContactUsername}, then message them your plan (${selected?.name ?? ''}) and your username @${profile.username}. They will activate VIP on your account.`,
+                  `Envoyez une demande d’ami au compte admin @${systemSettings.adminContactUsername}, puis écrivez-lui votre plan (${selected?.name ?? ''}) et votre pseudo @${profile.username}. Il activera le VIP sur votre compte.`,
+                  `أرسل طلب صداقة إلى حساب الأدمن @${systemSettings.adminContactUsername}، ثم راسله بالخطة (${selected?.name ?? ''}) واسم مستخدمك @${profile.username}. سيقوم بتفعيل VIP على حسابك.`,
+                )}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" icon="users" onClick={() => { setPlan(null); go('/friends'); }}>{tr('Find the admin', 'Trouver l’admin', 'ابحث عن الأدمن')}</Button>
+                <Button size="sm" variant="secondary" icon="copy" onClick={async () => { try { await navigator.clipboard.writeText(systemSettings.adminContactUsername); toast(tr('Admin username copied', 'Pseudo admin copié', 'تم نسخ اسم الأدمن'), 'success'); } catch { /* clipboard unavailable */ } }}>{tr('Copy username', 'Copier le pseudo', 'انسخ الاسم')}</Button>
+              </div>
+            </div>
+          )}
+          {systemSettings.supportContact && (
+            <a
+              href={`mailto:${systemSettings.supportContact}?subject=${encodeURIComponent(`VIP ${selected?.name ?? ''} — @${profile.username}`)}`}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-ink-2 px-3 py-2.5 text-xs font-semibold text-cream transition hover:border-accent/50"
+            >
+              <Icon name="mail" size={14} /> {tr('Email the admin', 'Écrire à l’admin', 'راسل الأدمن بالبريد')}
+            </a>
           )}
           <Button variant="secondary" className="w-full" icon="user" onClick={() => { setPlan(null); go('/settings'); }}>
             {tr('Open account settings', 'Ouvrir les réglages du compte', 'فتح إعدادات الحساب')}

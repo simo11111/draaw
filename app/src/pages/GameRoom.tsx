@@ -10,7 +10,7 @@ import { VolumeButton } from '../components/Layout';
 import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
 import type { ChatMessage, Language, PlayerView, RoomSettings, RoomView, WordCategory } from '../game/types';
-import { submitReport } from '../lib/supabase';
+import { submitReport, supabase } from '../lib/supabase';
 import { listDrawings, saveDrawing } from '../lib/social';
 import { playSound, playVipJoinSound } from '../lib/audio';
 
@@ -134,7 +134,7 @@ function MessageLine({ message, players }: { message: ChatMessage; players: Play
   const avatarConfig = (message as any).avatarConfig ?? (source as any)?.avatarConfig;
   const vip = Boolean(source?.isVip && systemSettings.vipEnabled);
   return (
-    <div className="animate-message-in flex items-start gap-1.5 py-0.5 text-[11px] leading-relaxed">
+    <div className="animate-message-in flex items-start gap-2 py-1 text-[11px] leading-relaxed">
       {avatarSeed && (
         <Avatar seed={avatarSeed} imageUrl={avatarUrl} config={avatarConfig} name={message.name ?? 'Player'} size={18} className="shrink-0" vip={vip} vipFrame={source?.vipFrame} />
       )}
@@ -191,7 +191,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
           const list = listRef.current;
           if (list) stickToBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
         }}
-        className="min-h-0 flex-1 space-y-0.5 overscroll-contain overflow-y-auto px-3 py-2"
+        className="min-h-0 flex-1 space-y-1.5 overscroll-contain overflow-y-auto px-3 py-2" aria-label="Chat messages"
       >
         {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? tr('Chat with your guessers while you draw.', 'Discutez avec les joueurs pendant que vous dessinez.', 'تحدث مع اللاعبين أثناء الرسم.') : tr('Be the first to guess!', 'Soyez le premier à deviner !', 'كن أول من يخمن!')) : tr('Say hi to the room.', 'Dites bonjour au salon.', 'قل مرحباً للغرفة.')}</p>}
         {room.messages.slice(-60).map((message) => (
@@ -691,8 +691,6 @@ function MyCelebration({ room, session }: { room: RoomView; session: ReturnType<
   useEffect(() => {
     if (!current) return;
     playSound('achievement', settings.sound, settings.soundVolumes);
-    const timer = window.setTimeout(() => setIndex((i) => i + 1), 3200);
-    return () => window.clearTimeout(timer);
   }, [current, settings.sound, settings.soundVolumes]);
   if (!current) return null;
   const def = ACHIEVEMENTS.find((a) => a.id === current.id);
@@ -700,7 +698,7 @@ function MyCelebration({ room, session }: { room: RoomView; session: ReturnType<
   const text = achievementText(def, lang);
   const data: AchievementCelebrationData = {
     id: def.id,
-    title: current.playerName ? `${current.playerName}: ${text.title}` : text.title,
+    title: text.title,
     desc: text.desc,
     icon: def.icon as AchievementCelebrationData['icon'],
     color: def.color,
@@ -709,8 +707,91 @@ function MyCelebration({ room, session }: { room: RoomView; session: ReturnType<
   return <AchievementCelebration achievement={data} onClose={() => setIndex((i) => i + 1)} />;
 }
 
+/** Final standings of the last finished match for a room code, read from
+ *  the database — shown when the live room is already gone (Recent rooms). */
+function PastResults({ code }: { code: string }) {
+  const { tr, lang } = useApp();
+  const [rows, setRows] = useState<Array<{
+    place: number;
+    score: number;
+    username: string;
+    displayName: string;
+    avatar: string;
+    avatarUrl?: string | null;
+    avatarConfig?: PlayerView['avatarConfig'];
+    isVip: boolean;
+    vipFrame?: string;
+  }> | null>(null);
+  const [meta, setMeta] = useState<{ name?: string; at?: string } | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('matches')
+        .select('settings,finished_at,match_players(score,place,profiles(username,display_name,avatar_seed,avatar_url,avatar_config,is_vip,vip_frame))')
+        .eq('room_code', code.toUpperCase())
+        .eq('status', 'finished')
+        .order('finished_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (cancelled || !data) return;
+      const raw = ((data as { match_players?: unknown[] }).match_players ?? []) as Array<{
+        score: number; place: number;
+        profiles?: { username?: string; display_name?: string; avatar_seed?: string; avatar_url?: string | null; avatar_config?: PlayerView['avatarConfig']; is_vip?: boolean | null; vip_frame?: string | null } | null;
+      }>;
+      const sorted = raw
+        .slice()
+        .sort((a, b) => a.place - b.place)
+        .map((row) => ({
+          place: row.place,
+          score: row.score,
+          username: row.profiles?.username ?? 'player',
+          displayName: row.profiles?.display_name ?? row.profiles?.username ?? 'Player',
+          avatar: row.profiles?.avatar_seed || 'fox',
+          avatarUrl: row.profiles?.avatar_url ?? undefined,
+          avatarConfig: row.profiles?.avatar_config ?? undefined,
+          isVip: Boolean(row.profiles?.is_vip),
+          vipFrame: row.profiles?.vip_frame || 'ring',
+        }));
+      if (sorted.length) {
+        setRows(sorted);
+        const settings = (data as { settings?: { name?: string } }).settings;
+        setMeta({ name: settings?.name, at: (data as { finished_at?: string }).finished_at });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [code]);
+
+  if (!rows) return null;
+  const medal = (place: number) => (place === 1 ? '#F5C66B' : place === 2 ? '#C7C9D1' : place === 3 ? '#b87b52' : '#40202B');
+  return (
+    <Card className="mt-4 p-4 text-start">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
+          <Icon name="trophy" size={13} className="text-gold" />
+          {tr('Final results', 'Résultats finaux', 'النتائج النهائية')}
+        </h2>
+        {meta?.at && <span className="text-[10px] text-muted">{new Date(meta.at).toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US')}</span>}
+      </div>
+      {meta?.name && <div className="mt-1 truncate text-sm font-semibold text-cream">{meta.name} <span className="font-mono text-[10px] text-muted" dir="ltr">{code.toUpperCase()}</span></div>}
+      <div className="mt-3 space-y-1.5">
+        {rows.map((row) => (
+          <div key={`${row.place}-${row.username}`} className="flex items-center gap-2.5 rounded-lg bg-white/[0.03] px-2.5 py-1.5">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-black" style={{ background: medal(row.place), color: '#1a0d12' }}>{row.place}</span>
+            <Avatar seed={row.avatar} imageUrl={row.avatarUrl} config={row.avatarConfig} name={row.displayName} size={30} vip={row.isVip} vipFrame={row.vipFrame} />
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-cream"><bdi>{row.displayName}</bdi> <span className="font-normal text-muted" dir="ltr">@{row.username}</span></span>
+            <span className="font-display text-xs font-bold text-cream">{row.score} pts</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof useRoomSession> }) {
-  const { profile, go, cloudUser, tr, forgetRoom } = useApp();
+  const { profile, go, cloudUser, tr, forgetRoom, pendingRoom } = useApp();
   const place = room.ranking.findIndex((p) => p.id === session.myId) + 1;
   const me = room.players.find((p) => p.id === session.myId);
   const serverSaved = session.mode === 'online' && Boolean(cloudUser);
@@ -722,10 +803,12 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
     replaceNavigate('/lobby');
   }, [forgetRoom, room.code, session.leave]);
 
+  const viewingResults = Boolean(pendingRoom?.viewResults && (pendingRoom.code ?? '').toUpperCase() === room.code.toUpperCase());
   useEffect(() => {
+    if (viewingResults) return;
     const t = window.setTimeout(leaveToLobby, 15000);
     return () => window.clearTimeout(t);
-  }, [leaveToLobby]);
+  }, [leaveToLobby, viewingResults]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8">
@@ -924,7 +1007,8 @@ export function GameRoom({ code }: { code: string }) {
       return;
     }
     const isQuick = Boolean(pendingRoom?.quick && (pendingRoom.code ?? '').toUpperCase() === code.toUpperCase());
-    if ((isQuick || roomWasFinished(code)) && !matchEndExitRef.current) {
+    const isViewing = Boolean(pendingRoom?.viewResults && (pendingRoom.code ?? '').toUpperCase() === code.toUpperCase());
+    if ((isQuick || roomWasFinished(code)) && !isViewing && !matchEndExitRef.current) {
       matchEndExitRef.current = true;
       handleLeave();
     }
@@ -1193,6 +1277,7 @@ export function GameRoom({ code }: { code: string }) {
                   <Button type="submit" icon="door" disabled={!joinPassword.trim()}>{tr('Enter', 'Entrer', 'دخول')}</Button>
                 </form>
               )}
+              {joinError.code === 'room_not_found' && <PastResults code={code} />}
               {joinError.code === 'already_connected' && (
                 <p className="mt-2 text-[11px] text-muted">{tr('Close the other tab or window, then try again. Reconnecting with the same saved session is automatic.', 'Fermez l’autre onglet ou fenêtre, puis réessayez. La reconnexion avec la même session est automatique.', 'أغلق التبويب أو النافذة الأخرى ثم حاول مرة أخرى. إعادة الاتصال بنفس الجلسة تلقائية.')}</p>
               )}

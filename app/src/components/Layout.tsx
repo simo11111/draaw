@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../store';
-import { goBack, openCreatePanel, useRoute } from '../router';
+import { goBack, useRoute } from '../router';
 import { Avatar, Button, Icon, LevelBadge, Logo } from './ui';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
 import { playSound } from '../lib/audio';
@@ -189,8 +189,9 @@ export function VolumeButton() {
 }
 
 export function Header() {
-  const { t, tr, go, friends, setFriendsDrawerOpen } = useApp();
+  const { t, tr, go, friends, setFriendsDrawerOpen, requests, dmUnread } = useApp();
   const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
+  const attentionCount = requests.filter((r) => r.direction === 'in').length + Object.values(dmUnread).reduce((sum, n) => sum + n, 0);
   const route = useRoute();
   const active = (path: string) => route === path || route.startsWith(path + '/');
   return (
@@ -219,7 +220,9 @@ export function Header() {
             className="focus-ring relative grid h-10 w-10 place-items-center rounded-xl border border-line/80 bg-ink-2/50 text-muted transition hover:border-accent/40 hover:text-cream"
           >
             <Icon name="users" size={17} />
-            {onlineFriendCount > 0 && (
+            {attentionCount > 0 ? (
+              <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#E54858] px-1 text-[10px] font-bold text-white shadow-[0_0_10px_rgba(229,72,88,0.7)] animate-pulse-soft">{attentionCount > 9 ? '9+' : attentionCount}</span>
+            ) : onlineFriendCount > 0 && (
               <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-success px-1 text-[10px] font-bold text-ink">{onlineFriendCount}</span>
             )}
           </button>
@@ -233,7 +236,8 @@ export function Header() {
 }
 
 export function MobileNav() {
-  const { t, go } = useApp();
+  const { t, go, requests, dmUnread } = useApp();
+  const attentionCount = requests.filter((r) => r.direction === 'in').length + Object.values(dmUnread).reduce((sum, n) => sum + n, 0);
   const route = useRoute();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line/60 bg-ink/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Mobile">
@@ -246,8 +250,11 @@ export function MobileNav() {
               onClick={() => go(item.path)}
               className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition ${active ? 'text-accent' : 'text-muted'}`}
             >
-              <span className={`grid h-7 w-10 place-items-center rounded-lg ${active ? 'bg-accent/12' : ''}`}>
+              <span className={`relative grid h-7 w-10 place-items-center rounded-lg ${active ? 'bg-accent/12' : ''}`}>
                 <Icon name={item.icon} size={18} />
+                {item.key === 'friends' && attentionCount > 0 && (
+                  <span className="absolute -top-1 -end-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#E54858] px-0.5 text-[9px] font-black text-white shadow-[0_0_8px_rgba(229,72,88,0.8)]">{attentionCount > 9 ? '9+' : attentionCount}</span>
+                )}
               </span>
               {t(item.key)}
             </button>
@@ -259,24 +266,8 @@ export function MobileNav() {
 }
 
 export function Footer() {
-  const { t, go, tr } = useApp();
+  const { go, tr } = useApp();
   const columns: { title: string; links: { label: string; action?: () => void }[] }[] = [
-    {
-      title: tr('Game', 'Jeu', 'اللعبة'),
-      links: [
-        { label: t('playNow'), action: () => go('/lobby') },
-        { label: t('createRoom'), action: () => openCreatePanel() },
-        { label: t('howToPlay'), action: () => go('/how-to-play') },
-      ],
-    },
-    {
-      title: tr('Community', 'Communauté', 'المجتمع'),
-      links: [
-        { label: t('rankings'), action: () => go('/rankings') },
-        { label: t('achievements'), action: () => go('/achievements') },
-        { label: t('friends'), action: () => go('/friends') },
-      ],
-    },
     {
       title: tr('Support', 'Aide', 'الدعم'),
       links: [
@@ -288,7 +279,7 @@ export function Footer() {
   ];
   return (
     <footer className="mt-20 border-t border-line/50 bg-ink-2/40 pb-16 lg:pb-0">
-      <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className="container-page grid gap-10 py-12 md:grid-cols-[1.4fr_1fr]">
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">

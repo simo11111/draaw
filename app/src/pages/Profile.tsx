@@ -472,7 +472,7 @@ export function Profile({ username }: { username?: string }) {
           <Card className="p-5">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-display text-base font-bold"><Icon name="medal" size={16} className="text-gold" /> {tr('Achievements', 'Succès', 'الإنجازات')}</h2>
-              <Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => go('/achievements')}>{tr('All', 'Tout', 'الكل')}</Button>
+              {isMe && <Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => go('/achievements')}>{tr('All', 'Tout', 'الكل')}</Button>}
             </div>
             <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-6">
               {ACHIEVEMENTS.slice(0, 12).map((achievement) => {

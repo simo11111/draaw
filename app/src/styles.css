@@ -292,6 +292,21 @@
 .vip-frame-sakura::before { top:-4px; left:22%; }
 .vip-frame-sakura::after { bottom:-3px; right:18%; animation-delay:0.9s; color:#fbcfe8; }
 .room-theme-drift-fixed { position: fixed; inset: 0; z-index: 0; }
+.achievement-medallion { overflow: hidden; }
+.achievement-medallion::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.22) 50%, transparent 65%);
+  background-size: 220% 100%;
+}
+.achievement-medallion-on { animation: ach-glow 2.8s ease-in-out infinite; }
+.achievement-medallion-on::after { animation: vip-shimmer 3.4s linear infinite; }
+@keyframes ach-glow {
+  0%,100% { filter: brightness(1); }
+  50% { filter: brightness(1.28); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievement-medallion-on, .achievement-medallion-on::after { animation: none; }
+}
 .vip-frame-selector {
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;
 }

@@ -434,7 +434,7 @@ export function Lobby() {
                 <button
                   key={recentCode}
                   onClick={() => {
-                    setPendingRoom({ name: `Room ${recentCode}`, roundSeconds: 80, language: 'en', categories: [], isPublic: true, maxPlayers: 20, pointsGoal: 300, code: recentCode, intent: 'join' });
+                    setPendingRoom({ name: `Room ${recentCode}`, roundSeconds: 80, language: 'en', categories: [], isPublic: true, maxPlayers: 20, pointsGoal: 300, code: recentCode, intent: 'join', viewResults: true });
                     go(`/room/${recentCode}`);
                   }}
                   className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-start transition hover:bg-white/5"

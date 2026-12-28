@@ -18,7 +18,9 @@ function toAdminUser(row: AdminUserRow): AdminUser {
     username: row.username,
     displayName: row.display_name,
     avatar: row.avatar_seed ?? 'fox',
-    email: '',
+    email: row.email ?? '',
+    authProvider: row.authProvider ?? (row.email ? 'email' : 'guest'),
+    lastSignInAt: row.lastSignInAt ?? null,
     role: row.role,
     status: row.status,
     level: row.level,
@@ -28,7 +30,7 @@ function toAdminUser(row: AdminUserRow): AdminUser {
     isVip: Boolean(row.is_vip && (!row.vip_until || Date.parse(row.vip_until) > Date.now())),
     vipUntil: row.vip_until ?? null,
     joined: row.created_at.slice(0, 10),
-    lastActive: '—',
+    lastActive: row.lastSignInAt ? row.lastSignInAt.slice(0, 16).replace('T', ' ') : '—',
   };
 }
 
@@ -525,13 +527,16 @@ export function Admin() {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-start text-xs">
+            <table className="w-full min-w-[980px] text-start text-xs">
               <thead>
                 <tr className="border-b border-line/60 text-[9px] uppercase tracking-wider text-muted">
                   <th className="px-4 py-2.5 text-start font-semibold">{tr('User', 'Utilisateur', 'المستخدم')}</th>
                   <th className="px-3 py-2.5 text-start font-semibold">{tr('Role', 'Rôle', 'الدور')}</th>
                   <th className="px-3 py-2.5 text-start font-semibold">{tr('Status', 'Statut', 'الحالة')}</th>
                   <th className="px-3 py-2.5 text-start font-semibold">{tr('Level', 'Niveau', 'المستوى')}</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">{tr('Sign-in method', 'Méthode de connexion', 'طريقة الدخول')}</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">{tr('Joined', 'Inscrit le', 'تاريخ الإنشاء')}</th>
+                  <th className="px-3 py-2.5 text-start font-semibold">{tr('Last login', 'Dernière connexion', 'آخر دخول')}</th>
                   <th className="px-3 py-2.5 text-start font-semibold">VIP</th>
                   <th className="px-3 py-2.5 text-start font-semibold">{tr('Reports', 'Signalements', 'البلاغات')}</th>
                   <th className="px-4 py-2.5 text-end font-semibold">{tr('Actions', 'Actions', 'الإجراءات')}</th>
@@ -549,6 +554,9 @@ export function Admin() {
                     <td className="px-3 py-2.5"><Badge tone={user.role === 'admin' ? 'gold' : user.role === 'moderator' ? 'accent' : 'neutral'}>{user.role}</Badge></td>
                     <td className="px-3 py-2.5"><span className={`inline-flex items-center gap-1 text-[10px] capitalize ${user.status === 'active' ? 'text-success' : user.status === 'suspended' ? 'text-gold' : 'text-danger'}`}><span className={`h-1.5 w-1.5 rounded-full ${user.status === 'active' ? 'bg-success' : user.status === 'suspended' ? 'bg-gold' : 'bg-danger'}`} />{user.status}</span></td>
                     <td className="px-3 py-2.5 text-muted">{user.level}</td>
+                    <td className="px-3 py-2.5"><Badge tone={user.authProvider === 'google' ? 'accent' : user.authProvider === 'facebook' ? 'neutral' : 'gold'}>{user.authProvider ?? 'guest'}</Badge></td>
+                    <td className="px-3 py-2.5 text-muted">{user.joined}</td>
+                    <td className="px-3 py-2.5 text-muted">{user.lastActive}</td>
                     <td className="px-3 py-2.5">
                       {user.isVip ? (
                         <span className="inline-flex flex-col gap-0.5">
@@ -823,6 +831,7 @@ export function Admin() {
               </div>
               <div className="mt-3">
                 <Input label={tr('Support contact (optional)', 'Contact support (optionnel)', 'جهة اتصال الدعم (اختياري)')} value={configValues.supportContact} maxLength={120} onChange={(e) => setConfigValues({ ...configValues, supportContact: e.target.value })} placeholder="support@example.com" />
+                <Input label={tr('Admin account username for VIP purchases', "Nom d'utilisateur admin pour les achats VIP", 'اسم حساب الأدمن لشراء VIP')} value={configValues.adminContactUsername} maxLength={32} onChange={(e) => setConfigValues({ ...configValues, adminContactUsername: e.target.value })} placeholder="admin_username" hint={tr('Shown to players on the VIP page so they can contact the admin to subscribe.', 'Affiché aux joueurs sur la page VIP pour contacter l’admin et s’abonner.', 'يظهر للاعبين في صفحة VIP ليتواصلوا مع الأدمن للاشتراك.')} />
               </div>
               <div className="mt-4 border-t border-line/60 pt-4">
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted">{tr('VIP prices (displayed)', 'Prix VIP (affichés)', 'أسعار VIP (المعروضة)')}</h3>

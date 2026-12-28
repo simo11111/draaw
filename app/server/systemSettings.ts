@@ -54,6 +54,7 @@ export interface SystemSettings {
   roomInvitesEnabled: boolean;
   guestPlayEnabled: boolean;
   supportContact: string;
+  adminContactUsername: string;
   vipEntrySoundsAllowed: string[];
   vipEntryFxEnabled: boolean;
 }
@@ -117,6 +118,7 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   roomInvitesEnabled: true,
   guestPlayEnabled: true,
   supportContact: '',
+  adminContactUsername: '',
   vipEntrySoundsAllowed: [...VIP_ENTRY_SOUNDS],
   vipEntryFxEnabled: true,
 };
@@ -172,6 +174,7 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   roomInvitesEnabled: 'room_invites_enabled',
   guestPlayEnabled: 'guest_play_enabled',
   supportContact: 'support_contact',
+  adminContactUsername: 'admin_contact_username',
   vipEntrySoundsAllowed: 'vip_entry_sounds_allowed',
   vipEntryFxEnabled: 'vip_entry_fx_enabled',
 };
@@ -220,7 +223,7 @@ const BOOL_KEYS: (keyof SystemSettings)[] = [
   'vipEntryFxEnabled',
 ];
 
-const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice', 'supportContact'];
+const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice', 'supportContact', 'adminContactUsername'];
 
 /** Validate an admin-supplied partial settings object (camelCase keys). */
 export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> {

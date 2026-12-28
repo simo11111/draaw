@@ -30,6 +30,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'hot-streak', title: 'Hot Streak', desc: 'Win 5 matches in a row.', icon: 'crown', rarity: 'epic', xp: 300, color: '#FF9A76' },
   { id: 'marathon', title: 'Marathon Player', desc: 'Play 25 matches in total.', icon: 'clock', rarity: 'rare', xp: 180, color: '#7FE3D2' },
   { id: 'big-score', title: 'Big Score', desc: 'Score 1,000 points in a single match.', icon: 'trophy', rarity: 'epic', xp: 250, color: '#F5C66B' },
+  { id: 'regular-player', title: 'Regular Player', desc: 'Play 10 matches in total.', icon: 'play', rarity: 'common', xp: 100, color: '#4FD1A1' },
+  { id: 'champion-10', title: 'Ten-Time Champion', desc: 'Win 10 matches in total.', icon: 'trophy', rarity: 'rare', xp: 200, color: '#F5C66B' },
+  { id: 'high-scorer', title: 'High Scorer', desc: 'Score 500 points in a single match.', icon: 'star', rarity: 'rare', xp: 150, color: '#FF9A76' },
+  { id: 'point-collector', title: 'Point Collector', desc: 'Reach 5,000 lifetime points.', icon: 'sparkles', rarity: 'epic', xp: 250, color: '#F5C66B' },
+  { id: 'streak-master', title: 'Streak Master', desc: 'Reach a 5-match winning streak at any time.', icon: 'medal', rarity: 'epic', xp: 280, color: '#FF9A76' },
+  { id: 'first-drawing', title: 'First Drawing', desc: 'Help players guess one of your drawings.', icon: 'pencil', rarity: 'common', xp: 60, color: '#8FC9FF' },
 ] as AchievementDef[];
 
 /** Localized achievement names/descriptions: [title, desc] per language. */
@@ -53,6 +59,12 @@ export const ACHIEVEMENT_TEXT: Record<string, { fr: [string, string]; ar: [strin
   'hot-streak': { fr: ['Série brûlante', 'Gagnez 5 parties d’affilée.'], ar: ['سلسلة ساخنة', 'اربح 5 مباريات متتالية.'] },
   'marathon': { fr: ['Marathonien', 'Jouez 25 parties au total.'], ar: ['لاعب الماراثون', 'العب 25 مباراة في المجموع.'] },
   'big-score': { fr: ['Gros score', 'Marquez 1 000 points en une seule partie.'], ar: ['نتيجة كبيرة', 'سجّل 1,000 نقطة في مباراة واحدة.'] },
+  'regular-player': { fr: ['Joueur régulier', 'Jouez 10 parties au total.'], ar: ['لاعب منتظم', 'العب 10 مباريات في المجموع.'] },
+  'champion-10': { fr: ['Champion x10', 'Gagnez 10 parties au total.'], ar: ['بطل ×10', 'اربح 10 مباريات في المجموع.'] },
+  'high-scorer': { fr: ['Grand scoreur', 'Marquez 500 points en une seule partie.'], ar: ['هداف كبير', 'سجّل 500 نقطة في مباراة واحدة.'] },
+  'point-collector': { fr: ['Collectionneur de points', 'Atteignez 5 000 points au total.'], ar: ['جامع النقاط', 'اجمع 5,000 نقطة في المجموع.'] },
+  'streak-master': { fr: ['Maître de la série', 'Atteignez une série de 5 victoires.'], ar: ['سيد السلاسل', 'حقق سلسلة 5 انتصارات في أي وقت.'] },
+  'first-drawing': { fr: ['Premier dessin', 'Aidez des joueurs à deviner un de vos dessins.'], ar: ['أول رسمة', 'ساعد لاعبين على تخمين إحدى رسوماتك.'] },
 };
 
 export function achievementText(def: AchievementDef, lang: string): { title: string; desc: string } {
@@ -136,6 +148,8 @@ export interface AdminUser {
   vipUntil?: string | null;
   joined: string;
   lastActive: string;
+  authProvider?: string;
+  lastSignInAt?: string | null;
 }
 
 export const ADMIN_USERS: AdminUser[] = [

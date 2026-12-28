@@ -22,7 +22,6 @@ export function Friends() {
     refreshSocial,
     joinInvite,
     dismissInvite,
-    inviteFriendNow,
     setDmFriend,
     dmUnread,
     systemSettings,
@@ -215,9 +214,6 @@ export function Friends() {
                       <Badge tone="danger">{tr('Blocked', 'Bloqué', 'محظور')}</Badge>
                     ) : friend ? (
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        <Button size="sm" variant="secondary" icon="play" onClick={() => inviteFriendNow(friend)}>
-                          {tr('Invite', 'Inviter', 'دعوة')}
-                        </Button>
                         <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoveTarget({ id: friend.id, name: friend.displayName })}>
                           {tr('Remove', 'Retirer', 'إزالة')}
                         </Button>
@@ -402,9 +398,6 @@ export function Friends() {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <Button size="sm" variant={inRoom ? 'ghost' : 'secondary'} icon="send" disabled={!socialReady || inRoom} title={inRoom ? tr('Already in a room', 'Déjà dans un salon', 'موجود في غرفة') : undefined} onClick={() => inviteFriendNow(friend)}>
-                        {inRoom ? tr('In room', 'En salon', 'في غرفة') : tr('Invite', 'Inviter', 'دعوة')}
-                      </Button>
                       <Button size="sm" variant="ghost" icon="chat" aria-label={tr('Message', 'Message', 'رسالة')} title={tr('Message', 'Message', 'رسالة')} className="px-2" onClick={() => setDmFriend(friend)} />
                       <button
                         type="button"

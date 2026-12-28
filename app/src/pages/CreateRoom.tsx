@@ -34,6 +34,7 @@ export function CreateRoom() {
   const [categories, setCategories] = useState<WordCategory[]>(['animals', 'food']);
   const [customWords, setCustomWords] = useState('');
   const showRoomThemes = Boolean(profile.isVip && systemSettings.vipEnabled && systemSettings.vipRoomThemeEnabled);
+  const [themesOpen, setThemesOpen] = useState(false);
   const [roomTheme, setRoomTheme] = useState<string>(() => {
     const saved = profile.vipRoomTheme ?? 'royal';
     return systemSettings.vipRoomThemesAllowed.includes(saved) ? saved : (systemSettings.vipRoomThemesAllowed[0] ?? 'royal');
@@ -151,8 +152,24 @@ export function CreateRoom() {
                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-gold/12 text-gold"><Icon name="crown" size={16} /></span>
                 <h2 className="font-display text-sm font-bold uppercase tracking-wider">{tr('Room design (VIP)', 'Design du salon (VIP)', 'تصميم الغرفة (VIP)')}</h2>
               </div>
-              <p className="mb-3 text-[11px] leading-relaxed text-muted">{tr('Pick the full look of this room: header gradient and canvas tint. It is saved to your profile and applied to every room you host.', 'Choisissez le look complet de ce salon : dégradé d’en-tête et teinte de toile. Il est enregistré sur votre profil.', 'اختر الشكل الكامل لهذه الغرفة: تدرج الترويسة ولون اللوحة. يُحفظ في ملفك ويُطبق على غرفك.')}</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <p className="mb-3 text-[11px] leading-relaxed text-muted">{tr('Tap the banner to choose the full look of this room. It is saved to your profile and applied to every room you host.', 'Touchez la bannière pour choisir le look complet du salon. Il est enregistré sur votre profil.', 'اضغط على البانر لاختيار الشكل الكامل للغرفة. يُحفظ في ملفك ويُطبق على غرفك.')}</p>
+              <button
+                type="button"
+                onClick={() => setThemesOpen((v) => !v)}
+                aria-expanded={themesOpen}
+                className="relative flex h-16 w-full items-center justify-between overflow-hidden rounded-2xl border border-gold/40 px-4 text-white shadow-sm transition hover:ring-2 hover:ring-gold/50"
+                style={{ background: CREATE_THEME_BG[roomTheme] }}
+              >
+                <span className="inline-flex items-center gap-2 text-sm font-bold drop-shadow">
+                  <Icon name="crown" size={15} /> <span className="capitalize">{roomTheme}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 text-[10px] font-bold backdrop-blur">
+                  {tr('Choose design', 'Choisir le design', 'اختر التصميم')}
+                  <Icon name="chevronDown" size={13} className={themesOpen ? 'rotate-180 transition' : 'transition'} />
+                </span>
+              </button>
+              {themesOpen && (
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {VIP_ROOM_THEMES.map((style) => {
                   const allowed = systemSettings.vipRoomThemesAllowed.includes(style);
                   const selected = roomTheme === style;
@@ -180,6 +197,7 @@ export function CreateRoom() {
                   );
                 })}
               </div>
+              )}
             </Card>
           )}
 

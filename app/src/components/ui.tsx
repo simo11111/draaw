@@ -286,7 +286,7 @@ export function LevelBadge({ level, size = 'md' }: { level: number; size?: 'sm' 
 export function AchievementMedallion({ icon, unlocked = true, color = '#E54858', size = 64 }: { icon: IconName; unlocked?: boolean; color?: string; size?: number }) {
   return (
     <span
-      className="relative inline-grid shrink-0 place-items-center rounded-full"
+      className={`achievement-medallion relative inline-grid shrink-0 place-items-center rounded-full ${unlocked ? 'achievement-medallion-on' : ''}`}
       style={{
         width: size,
         height: size,
@@ -599,11 +599,7 @@ export interface AchievementCelebrationData {
 /** Center-screen celebration shown the moment an achievement unlocks. */
 export function AchievementCelebration({ achievement, onClose }: { achievement: AchievementCelebrationData | null; onClose: () => void }) {
   const { tr } = useApp();
-  useEffect(() => {
-    if (!achievement) return;
-    const timer = window.setTimeout(onClose, 6000);
-    return () => window.clearTimeout(timer);
-  }, [achievement, onClose]);
+  // Stays open until the player presses the button to collect the XP.
   if (!achievement) return null;
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label={`${tr('Achievement unlocked', 'Succès débloqué', 'تم فتح إنجاز')}: ${achievement.title}`}>

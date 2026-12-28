@@ -1151,6 +1151,12 @@ async function handleSaveDrawing(request: Request, env: SocialEnv): Promise<Resp
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
     throw new HttpError(400, 'invalid_data_url', 'dataUrl must be an image data URL (data:image/...).');
   }
+  if (!/^data:image\/(png|jpeg|webp)[;,]/.test(dataUrl)) {
+    throw new HttpError(400, 'invalid_data_url', 'Only PNG, JPEG or WebP drawings can be saved.');
+  }
+  if (dataUrl.length > 2_500_000) {
+    throw new HttpError(413, 'drawing_too_large', 'That drawing is too large to save.');
+  }
   const countQuery = await sb(env, `profile_drawings?select=id&profile_id=eq.${me}`);
   if (!countQuery.ok) throw dbError(countQuery, 'profile_drawings');
   const count = Array.isArray(countQuery.data) ? countQuery.data.length : 0;
