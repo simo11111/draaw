@@ -55,14 +55,15 @@ export interface SystemSettings {
   guestPlayEnabled: boolean;
   supportContact: string;
   vipEntrySoundsAllowed: string[];
+  vipEntryFxEnabled: boolean;
 }
 
 export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
-export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice'] as const;
+export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice', 'aurora', 'midnight'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
-export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow'] as const;
-export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle'] as const;
+export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow', 'aurora', 'inferno', 'prism'] as const;
+export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle', 'drums', 'magic'] as const;
 export type VipEntrySound = (typeof VIP_ENTRY_SOUNDS)[number];
 export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 
@@ -117,6 +118,7 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   guestPlayEnabled: true,
   supportContact: '',
   vipEntrySoundsAllowed: [...VIP_ENTRY_SOUNDS],
+  vipEntryFxEnabled: true,
 };
 
 /** camelCase setting -> snake_case storage key */
@@ -171,6 +173,7 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   guestPlayEnabled: 'guest_play_enabled',
   supportContact: 'support_contact',
   vipEntrySoundsAllowed: 'vip_entry_sounds_allowed',
+  vipEntryFxEnabled: 'vip_entry_fx_enabled',
 };
 
 const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
@@ -214,6 +217,7 @@ const BOOL_KEYS: (keyof SystemSettings)[] = [
   'achievementsEnabled',
   'roomInvitesEnabled',
   'guestPlayEnabled',
+  'vipEntryFxEnabled',
 ];
 
 const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice', 'supportContact'];

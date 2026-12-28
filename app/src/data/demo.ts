@@ -26,6 +26,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'sharp-eye', title: 'Sharp Eye', desc: 'Guess at least 3 words in one match.', icon: 'star', rarity: 'rare', xp: 120, color: '#8FC9FF' },
   { id: 'team-artist', title: 'Team Artist', desc: 'Help at least 4 players guess your drawings in a match.', icon: 'palette', rarity: 'rare', xp: 150, color: '#E54858' },
   { id: 'podium', title: 'Podium Finish', desc: 'Finish in the top 3 of a match.', icon: 'medal', rarity: 'common', xp: 80, color: '#F5C66B' },
+  { id: 'sharpshooter', title: 'Sharpshooter', desc: 'Guess 8 words correctly in one match.', icon: 'sparkles', rarity: 'epic', xp: 220, color: '#FF9A76' },
+  { id: 'hot-streak', title: 'Hot Streak', desc: 'Win 5 matches in a row.', icon: 'crown', rarity: 'epic', xp: 300, color: '#FF9A76' },
+  { id: 'marathon', title: 'Marathon Player', desc: 'Play 25 matches in total.', icon: 'clock', rarity: 'rare', xp: 180, color: '#7FE3D2' },
+  { id: 'big-score', title: 'Big Score', desc: 'Score 1,000 points in a single match.', icon: 'trophy', rarity: 'epic', xp: 250, color: '#F5C66B' },
 ] as AchievementDef[];
 
 /** Localized achievement names/descriptions: [title, desc] per language. */
@@ -45,6 +49,10 @@ export const ACHIEVEMENT_TEXT: Record<string, { fr: [string, string]; ar: [strin
   'sharp-eye': { fr: ['Œil vif', 'Devinez au moins 3 mots en une partie.'], ar: ['عين حادة', 'خمّن 3 كلمات على الأقل في مباراة واحدة.'] },
   'team-artist': { fr: ['Artiste d’équipe', 'Aidez au moins 4 joueurs à trouver vos dessins.'], ar: ['فنان الفريق', 'ساعد 4 لاعبين على الأقل في تخمين رسوماتك.'] },
   'podium': { fr: ['Sur le podium', 'Terminez dans le top 3 d’une partie.'], ar: ['على المنصة', 'أنهِ مباراة ضمن الثلاثة الأوائل.'] },
+  'sharpshooter': { fr: ['Tireur d’élite', 'Devinez 8 mots correctement en une partie.'], ar: ['القناص', 'خمّن 8 كلمات بشكل صحيح في مباراة واحدة.'] },
+  'hot-streak': { fr: ['Série brûlante', 'Gagnez 5 parties d’affilée.'], ar: ['سلسلة ساخنة', 'اربح 5 مباريات متتالية.'] },
+  'marathon': { fr: ['Marathonien', 'Jouez 25 parties au total.'], ar: ['لاعب الماراثون', 'العب 25 مباراة في المجموع.'] },
+  'big-score': { fr: ['Gros score', 'Marquez 1 000 points en une seule partie.'], ar: ['نتيجة كبيرة', 'سجّل 1,000 نقطة في مباراة واحدة.'] },
 };
 
 export function achievementText(def: AchievementDef, lang: string): { title: string; desc: string } {

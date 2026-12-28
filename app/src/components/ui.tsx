@@ -197,6 +197,9 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
     : vipFrame === 'orbit' ? 'vip-frame-orbit'
     : vipFrame === 'sparkles' ? 'vip-frame-sparkles'
     : vipFrame === 'rainbow' ? 'vip-frame-rainbow'
+    : vipFrame === 'aurora' ? 'vip-frame-aurora'
+    : vipFrame === 'inferno' ? 'vip-frame-inferno'
+    : vipFrame === 'prism' ? 'vip-frame-prism'
     : 'vip-ring';
   return (
     <span className={`relative inline-grid shrink-0 place-items-center ${className}`}>

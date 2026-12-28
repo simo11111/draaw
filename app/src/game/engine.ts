@@ -708,6 +708,9 @@ export class RoomEngine {
       const list: string[] = [];
       if (winner && p.id === winner.id) list.push('first-win');
       if (p.correctGuesses >= 3) list.push('sharp-eye');
+      if (p.correctGuesses >= 8) list.push('sharpshooter');
+      if (p.drawerPoints >= 150) list.push('master-artist');
+      if (p.score >= 1000) list.push('big-score');
       if (p.drawerPoints >= 60) list.push('team-artist');
       const place = ranking.findIndex((r) => r.id === p.id);
       if (place >= 0 && place < 3 && this.players.size >= 3) list.push('podium');
@@ -908,6 +911,7 @@ export class RoomEngine {
       isVip: p.isVip,
       vipBanner: p.vipBanner,
       vipEntrySound: p.vipEntrySound,
+      correctGuesses: p.correctGuesses,
       vipFrame: p.vipFrame,
       score: p.score,
       roundPoints: p.roundPoints,

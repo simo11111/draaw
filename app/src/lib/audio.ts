@@ -25,6 +25,8 @@ export type SoundName =
   | 'vipJoin'
   | 'vipJoinFanfare'
   | 'vipJoinSparkle'
+  | 'vipJoinDrums'
+  | 'vipJoinMagic'
   | 'vipInvite'
   | 'clear';
 
@@ -55,6 +57,8 @@ export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
   vipJoin: 'social',
   vipJoinFanfare: 'social',
   vipJoinSparkle: 'social',
+  vipJoinDrums: 'social',
+  vipJoinMagic: 'social',
   vipInvite: 'social',
   clear: 'tools',
 };
@@ -175,9 +179,29 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
   gameWin: (ac, out) => notes(ac, out, [523, 659, 784, 1046], 0.11, 0.26, 'triangle', 0.04),
   gameLose: (ac, out) => notes(ac, out, [392, 349, 294], 0.12, 0.24, 'sine', 0.03),
   achievement: (ac, out) => notes(ac, out, [523.25, 659.25, 783.99, 1046.5], 0.09, 0.3, 'triangle', 0.045),
-  vipJoin: (ac, out) => notes(ac, out, [880, 1174.66, 1567.98, 2093], 0.07, 0.34, 'sine', 0.04),
-  vipJoinFanfare: (ac, out) => notes(ac, out, [392, 523.25, 659.25, 783.99, 1046.5], 0.09, 0.42, 'square', 0.028),
-  vipJoinSparkle: (ac, out) => notes(ac, out, [1567.98, 2093, 2637, 3135.96, 2637, 2093], 0.05, 0.22, 'triangle', 0.036),
+  vipJoin: (ac, out) => {
+    notes(ac, out, [880, 1174.66, 1567.98, 2093, 2637], 0.08, 0.55, 'sine', 0.04);
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => tone(ac, out, { freq, start: 0.34 + i * 0.03, duration: 1.15, type: 'triangle', gain: 0.02 }));
+  },
+  vipJoinFanfare: (ac, out) => {
+    notes(ac, out, [392, 392, 523.25, 659.25, 783.99, 1046.5, 1318.5], 0.11, 0.5, 'square', 0.026);
+    [196, 261.63, 329.63].forEach((freq) => tone(ac, out, { freq, start: 0.62, duration: 1.2, type: 'sawtooth', gain: 0.016 }));
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => tone(ac, out, { freq, start: 0.66, duration: 1.25, type: 'triangle', gain: 0.022 }));
+  },
+  vipJoinSparkle: (ac, out) => {
+    notes(ac, out, [1567.98, 2093, 2637, 3135.96, 3520, 3135.96, 2637, 2093, 2349, 2793.83], 0.055, 0.3, 'triangle', 0.034);
+    [523.25, 783.99, 1046.5].forEach((freq, i) => tone(ac, out, { freq, start: 0.15 + i * 0.16, duration: 0.9, type: 'sine', gain: 0.016 }));
+  },
+  vipJoinDrums: (ac, out) => {
+    [0, 0.17, 0.34, 0.52, 0.78].forEach((start, i) => tone(ac, out, { freq: i === 4 ? 130 : 95, start, duration: i === 4 ? 0.5 : 0.17, type: 'sine', gain: i === 4 ? 0.11 : 0.075, endFreq: 42 }));
+    notes(ac, out, [196, 261.63, 329.63, 392], 0.13, 0.55, 'square', 0.024);
+    [392, 523.25, 659.25, 783.99].forEach((freq) => tone(ac, out, { freq, start: 0.56, duration: 1.3, type: 'triangle', gain: 0.02 }));
+  },
+  vipJoinMagic: (ac, out) => {
+    notes(ac, out, [1318.5, 1567.98, 1760, 2093, 2349.3, 2637, 3135.96, 3520, 4186], 0.06, 0.34, 'triangle', 0.03);
+    [1046.5, 1318.5, 1567.98, 2093].forEach((freq, i) => tone(ac, out, { freq, start: 0.42 + i * 0.09, duration: 1.25, type: 'sine', gain: 0.018 }));
+    tone(ac, out, { freq: 523.25, start: 0.5, duration: 1.4, type: 'sine', gain: 0.014 });
+  },
   vipInvite: (ac, out) => notes(ac, out, [1046.5, 1318.5, 1567.98, 2093, 2637], 0.08, 0.4, 'triangle', 0.04),
   fill: (ac, out) => tone(ac, out, { freq: 300, start: 0, duration: 0.16, type: 'sine', gain: 0.028, endFreq: 620 }),
   undo: (ac, out) => tone(ac, out, { freq: 520, start: 0, duration: 0.12, type: 'triangle', gain: 0.022, endFreq: 300 }),
@@ -192,12 +216,14 @@ let masterVolume = 1;
  * applied on top of each effect's own gain.
  */
 /** VIP room-entry sound choices (stored on the profile as `vip_entry_sound`). */
-export type VipJoinSoundId = 'chime' | 'fanfare' | 'sparkle';
+export type VipJoinSoundId = 'chime' | 'fanfare' | 'sparkle' | 'drums' | 'magic';
 
 export const VIP_JOIN_SOUNDS: Record<VipJoinSoundId, SoundName> = {
   chime: 'vipJoin',
   fanfare: 'vipJoinFanfare',
   sparkle: 'vipJoinSparkle',
+  drums: 'vipJoinDrums',
+  magic: 'vipJoinMagic',
 };
 
 /** Plays the entry sound a VIP player picked for their room arrivals. */

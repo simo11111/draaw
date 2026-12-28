@@ -14,6 +14,8 @@ const STYLE_NAMES: Record<string, [string, string, string]> = {
   candy: ['Candy', 'Bonbon', 'حلوى'],
   forest: ['Forest', 'Forêt', 'غابة'],
   ice: ['Ice', 'Glace', 'ثلج'],
+  aurora: ['Aurora', 'Aurore', 'شفق'],
+  midnight: ['Midnight', 'Minuit', 'منتصف الليل'],
 };
 
 const THEME_BG: Record<string, string> = {
@@ -25,6 +27,8 @@ const THEME_BG: Record<string, string> = {
   candy: 'linear-gradient(135deg,#831843,#db2777 55%,#d97706)',
   forest: 'linear-gradient(135deg,#052e16,#166534 55%,#134e4a)',
   ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
+  aurora: 'linear-gradient(135deg,#052e2b,#0f766e 45%,#6d28d9 80%,#db2777)',
+  midnight: 'linear-gradient(135deg,#020617,#1e3a8a 55%,#312e81)',
 };
 
 export function Vip() {
@@ -127,7 +131,7 @@ export function Vip() {
             <Card className="mb-6 p-5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your VIP frame', 'Votre cadre VIP', 'إطار VIP الخاص بك')}</h2>
               <p className="mt-1 text-[11px] text-muted">{tr('Choose your animated avatar frame. It shows everywhere when VIP is active.', 'Choisissez votre cadre animé. Il s’affiche partout quand le VIP est actif.', 'اختر إطار صورتك المتحرك. يظهر في كل مكان عندما يكون VIP مفعّلاً.')}</p>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {VIP_FRAME_STYLES.map((style) => {
                   const allowed = ((systemSettings as any).vipFrameStyles || VIP_FRAME_STYLES).includes(style);
                   const selected = ((profile as any).vipFrame ?? 'ring') === style;
@@ -137,6 +141,9 @@ export function Vip() {
                     glow: ['Glow', 'Lueur', 'توهج'],
                     sparkles: ['Sparkles', 'Étincelles', 'بريق'],
                     rainbow: ['Rainbow', 'Arc-en-ciel', 'قوس قزح'],
+                    aurora: ['Aurora', 'Aurore', 'شفق'],
+                    inferno: ['Inferno', 'Enfer', 'جحيم'],
+                    prism: ['Prism', 'Prisme', 'منشور'],
                   };
                   return (
                     <button
@@ -230,6 +237,8 @@ export function Vip() {
                     chime: ['Chime', 'Carillon', 'رنين'],
                     fanfare: ['Fanfare', 'Fanfare', 'احتفالي'],
                     sparkle: ['Sparkle', 'Étincelle', 'بريق'],
+                    drums: ['Drums', 'Tambours', 'طبول'],
+                    magic: ['Magic', 'Magie', 'سحر'],
                   };
                   return (
                     <div key={style} className={`rounded-2xl border p-3 transition ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/50' : 'border-line bg-white/[0.03]'} ${allowed ? '' : 'opacity-40'}`}>

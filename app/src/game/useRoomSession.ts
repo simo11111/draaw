@@ -276,6 +276,7 @@ export function useRoomSession(code: string): RoomSession {
       {
         perfect: guessers > 0 && (room.lastRound?.guesses.length ?? 0) >= guessers,
         drawerPoints: room.lastRound?.drawerPoints ?? 0,
+        correctGuesses: me?.correctGuesses ?? 0,
       },
     );
   }, [room, mode, recordMatch, myId, cloudUser, refreshCloudProfile]);

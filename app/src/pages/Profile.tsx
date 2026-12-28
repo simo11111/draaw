@@ -451,7 +451,7 @@ export function Profile({ username }: { username?: string }) {
         </div>
       )}
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+      <div className="mt-4">
         <div className="space-y-4">
           <Card className="p-5">
             <div className="flex items-center justify-between">
@@ -528,33 +528,6 @@ export function Profile({ username }: { username?: string }) {
           </Card>
         </div>
 
-        <aside className="space-y-4">
-
-          {isMe && (
-            <Card className="p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold">{tr('Friends', 'Amis', 'الأصدقاء')}</h2>
-                <Button size="sm" variant="ghost" onClick={() => go('/friends')}>Manage</Button>
-              </div>
-              <div className="mt-3 space-y-2">
-                {friends.slice(0, 5).map((friend) => (
-                  <div key={friend.id} className="flex items-center gap-2.5">
-                    <div className="relative">
-                      <Avatar seed={friend.avatar} imageUrl={(friend as any).avatarUrl} config={(friend as any).avatarConfig} size={28} />
-                      <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${friend.online ? 'bg-success' : 'bg-muted/50'}`} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs text-cream">{friend.displayName}</div>
-                      <div className="truncate text-[9px] text-muted">{friend.online ? friend.status : 'offline'}</div>
-                    </div>
-                    <LevelBadge level={friend.level} size="sm" />
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-
-        </aside>
       </div>
 
       <Modal

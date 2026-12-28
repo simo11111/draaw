@@ -300,16 +300,17 @@ export interface SystemSettings {
   guestPlayEnabled: boolean;
   supportContact: string;
   vipEntrySoundsAllowed: string[];
+  vipEntryFxEnabled: boolean;
 }
 
-export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice'] as const;
+export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice', 'aurora', 'midnight'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
 
 export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as const;
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
 
-export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow'] as const;
-export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle'] as const;
+export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow', 'aurora', 'inferno', 'prism'] as const;
+export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle', 'drums', 'magic'] as const;
 export type VipEntrySound = (typeof VIP_ENTRY_SOUNDS)[number];
 export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 
@@ -364,6 +365,7 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   guestPlayEnabled: true,
   supportContact: '',
   vipEntrySoundsAllowed: [...VIP_ENTRY_SOUNDS],
+  vipEntryFxEnabled: true,
 };
 
 export async function fetchSystemSettings(): Promise<{ settings?: SystemSettings; error?: SocialError }> {

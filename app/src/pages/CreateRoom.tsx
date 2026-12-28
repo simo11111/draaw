@@ -18,6 +18,8 @@ const CREATE_THEME_BG: Record<string, string> = {
   candy: 'linear-gradient(135deg,#831843,#db2777 55%,#d97706)',
   forest: 'linear-gradient(135deg,#052e16,#166534 55%,#134e4a)',
   ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
+  aurora: 'linear-gradient(135deg,#052e2b,#0f766e 45%,#6d28d9 80%,#db2777)',
+  midnight: 'linear-gradient(135deg,#020617,#1e3a8a 55%,#312e81)',
 };
 
 export function CreateRoom() {
@@ -156,7 +158,7 @@ export function CreateRoom() {
                   const names: Record<string, [string, string, string]> = {
                     royal: ['Royal', 'Royal', 'ملكي'], neon: ['Neon', 'Néon', 'نيون'], fire: ['Fire', 'Feu', 'ناري'],
                     ocean: ['Ocean', 'Océan', 'محيطي'], galaxy: ['Galaxy', 'Galaxie', 'مجري'], candy: ['Candy', 'Bonbon', 'حلوى'],
-                    forest: ['Forest', 'Forêt', 'غابة'], ice: ['Ice', 'Glace', 'ثلج'],
+                    forest: ['Forest', 'Forêt', 'غابة'], ice: ['Ice', 'Glace', 'ثلج'], aurora: ['Aurora', 'Aurore', 'شفق'], midnight: ['Midnight', 'Minuit', 'منتصف الليل'],
                   };
                   return (
                     <button

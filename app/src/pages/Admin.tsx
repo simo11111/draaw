@@ -809,6 +809,7 @@ export function Admin() {
                   ['vipBannerEnabled', tr('VIP entrance banner', 'Bannière d’entrée VIP', 'بانر دخول VIP'), tr('Big animated banner when a VIP joins a room', 'Grande bannière animée quand un VIP rejoint un salon', 'بانر كبير متحرك عند دخول VIP للغرفة')],
                   ['vipJoinSoundEnabled', tr('VIP join sound', 'Son d’entrée VIP', 'صوت دخول VIP'), tr('Special sound when a VIP joins', 'Son spécial à l’entrée d’un VIP', 'صوت خاص عند دخول VIP')],
                   ['vipInviteSpecialEnabled', tr('VIP special invites', 'Invitations VIP spéciales', 'دعوات VIP مميزة'), tr('Animated invite card + special sound', 'Carte animée + son spécial', 'بطاقة دعوة متحركة + صوت خاص')],
+                  ['vipEntryFxEnabled', tr('VIP entry visual effect', 'Effet visuel d’entrée VIP', 'مؤثر دخول VIP المرئي'), tr('Sparks and light sweep when a VIP joins a room', 'Étincelles et balayage lumineux à l’entrée d’un VIP', 'شرارات ومسح ضوئي عند دخول VIP')],
                   ['vipRoomThemeEnabled', tr('VIP room themes', 'Thèmes de salon VIP', 'ثيمات غرف VIP'), tr('VIP hosts can style their rooms', 'Les hôtes VIP peuvent styliser leurs salons', 'مضيفو VIP يمكنهم تزيين غرفهم')],
                 ] as const).map(([key, label, desc]) => (
                   <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-ink-2/40 px-3 py-2.5">
@@ -853,7 +854,7 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room themes', 'Thèmes de salon', 'ثيمات الغرف')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['royal','neon','fire','ocean','galaxy','candy','forest','ice'] as const).map((style) => {
+                      {(['royal','neon','fire','ocean','galaxy','candy','forest','ice','aurora','midnight'] as const).map((style) => {
                         const on = configValues.vipRoomThemesAllowed.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {
@@ -867,12 +868,26 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room-entry sounds', 'Sons d’entrée au salon', 'أصوات دخول الغرفة')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['chime','fanfare','sparkle'] as const).map((style) => {
+                      {(['chime','fanfare','sparkle','drums','magic'] as const).map((style) => {
                         const on = configValues.vipEntrySoundsAllowed.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {
                             const next = on ? configValues.vipEntrySoundsAllowed.filter((s) => s !== style) : [...configValues.vipEntrySoundsAllowed, style];
                             setConfigValues({ ...configValues, vipEntrySoundsAllowed: next.length ? next : [style] });
+                          }} className={`rounded-full px-3 py-1 text-[10px] font-bold capitalize transition ${on ? 'bg-gold/20 text-gold ring-1 ring-gold/50' : 'bg-white/5 text-muted ring-1 ring-line'}`}>{style}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Avatar frames', "Cadres d'avatar", 'إطارات الصورة')}</div>
+                    <div className="flex flex-wrap gap-2">
+                      {(['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism'] as const).map((style) => {
+                        const on = configValues.vipFrameStyles.includes(style);
+                        return (
+                          <button key={style} type="button" onClick={() => {
+                            const next = on ? configValues.vipFrameStyles.filter((s) => s !== style) : [...configValues.vipFrameStyles, style];
+                            setConfigValues({ ...configValues, vipFrameStyles: next.length ? next : [style] });
                           }} className={`rounded-full px-3 py-1 text-[10px] font-bold capitalize transition ${on ? 'bg-gold/20 text-gold ring-1 ring-gold/50' : 'bg-white/5 text-muted ring-1 ring-line'}`}>{style}</button>
                         );
                       })}

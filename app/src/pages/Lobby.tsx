@@ -33,6 +33,17 @@ const LANG_FILTERS = [
 
 const THEME_FILTERS = ['all', 'animals', 'food', 'culture', 'places', 'sports', 'objects', 'nature'];
 
+const LOBBY_GRADS = [
+  'linear-gradient(135deg,#7c4a12,#b45309 45%,#5C0A17)',
+  'linear-gradient(135deg,#0e7490,#155e75 45%,#581c87)',
+  'linear-gradient(135deg,#9a3412,#7f1d1d 55%,#831843)',
+  'linear-gradient(135deg,#0369a1,#134e4a 60%,#14532d)',
+  'linear-gradient(135deg,#6d28d9,#312e81 55%,#831843)',
+  'linear-gradient(135deg,#b45309,#be185d 55%,#7c2d12)',
+  'linear-gradient(135deg,#15803d,#134e4a 60%,#1e3a8a)',
+  'linear-gradient(135deg,#155e75,#0369a1 55%,#701a75)',
+];
+
 function categoryLabel(id: string, lang: string): string {
   const meta = CATEGORY_META[id as keyof typeof CATEGORY_META];
   if (!meta) return id;
@@ -351,34 +362,64 @@ export function Lobby() {
                 action={<Button size="sm" icon="plus" onClick={() => { window.location.hash = '/lobby?create=1'; }}>{t('createRoom')}</Button>}
               />
             ) : (
-              <div className="grid gap-3 p-4 sm:grid-cols-2">
-                {rooms.map((room, index) => (
-                  <article key={room.code} className="group rounded-xl border border-line/70 bg-ink-2/40 p-3 transition hover:border-accent/40 hover:bg-ink-2/70">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-card">
-                          <RoomDoodle variant={index} className="h-6 w-7" />
-                        </span>
-                        <div className="min-w-0">
-                          <h3 className="truncate text-sm font-semibold text-cream">{room.name}</h3>
-                          <div className="flex items-center gap-1 text-[10px] text-muted">
-                            <Avatar seed={room.hostAvatar} size={12} /> {room.host} · <span className="font-mono">{room.code}</span>
-                          </div>
+              <div className="grid gap-4 p-4 sm:grid-cols-2">
+                {rooms.map((room, index) => {
+                  const grad = LOBBY_GRADS[room.code.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % LOBBY_GRADS.length];
+                  const fill = Math.min(100, Math.round((room.players / Math.max(1, room.maxPlayers)) * 100));
+                  const phase = room.phase ?? 'lobby';
+                  const phaseBadge = phase === 'drawing'
+                    ? { label: tr('In game', 'En partie', 'جارية'), cls: 'bg-accent text-white' }
+                    : phase === 'choosing'
+                      ? { label: tr('Choosing word', 'Choix du mot', 'اختيار كلمة'), cls: 'bg-gold text-ink' }
+                      : phase === 'roundEnd'
+                        ? { label: tr('Round end', 'Fin de manche', 'نهاية الجولة'), cls: 'bg-white/85 text-ink' }
+                        : { label: tr('Open', 'Ouvert', 'مفتوحة'), cls: 'bg-success text-ink' };
+                  return (
+                    <article key={room.code} className="group relative overflow-hidden rounded-2xl border border-line/70 bg-ink-2/50 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-[0_18px_40px_-18px_rgba(229,72,88,0.45)]">
+                      <div className="relative h-24 overflow-hidden" style={{ background: grad }}>
+                        <RoomDoodle variant={index % 4} className="absolute end-3 top-1/2 h-16 w-20 -translate-y-1/2 opacity-80 transition duration-300 group-hover:scale-110" />
+                        <div className="absolute start-3 top-3 flex flex-wrap items-center gap-1.5">
+                          <Badge tone="accent">{room.language.toUpperCase()}</Badge>
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold ${phaseBadge.cls}`}>
+                            <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse-soft" />{phaseBadge.label}
+                          </span>
+                          {room.private && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur">
+                              <Icon name="lock" size={10} />{tr('Private', 'Privé', 'خاص')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="absolute bottom-2.5 start-3 inline-flex items-center gap-1.5 rounded-full bg-black/45 py-0.5 pe-2.5 ps-1 text-[10px] font-medium text-white backdrop-blur">
+                          <Avatar seed={room.hostAvatar} size={18} />
+                          <span className="max-w-[110px] truncate"><bdi>{room.host}</bdi></span>
+                          <span className="text-white/60">·</span>
+                          <span className="font-mono" dir="ltr">{room.code}</span>
                         </div>
                       </div>
-                      <Badge tone="accent">{room.language.toUpperCase()}</Badge>
-                    </div>
-                    <div className="mt-2.5 flex items-center gap-1.5">
-                      <Chip className="px-2 py-1 text-[10px]"><span className="h-1 w-1 rounded-full bg-success animate-pulse-soft" /> <Icon name="users" size={10} /> {room.players}/{room.maxPlayers}</Chip>
-                      <Chip className="px-2 py-1 text-[10px]"><Icon name="trophy" size={10} /> {room.pointsGoal > 0 ? `${room.pointsGoal} pts` : '∞'}</Chip>
-                      <Chip className="px-2 py-1 text-[10px]"><Icon name="clock" size={10} /> {room.roundSeconds}s</Chip>
-                      <div className="flex-1" />
-                      <Button size="sm" variant="secondary" className="h-7 px-2.5 text-[11px]" onClick={() => openRoom(room)}>
-                        {t('join')}
-                      </Button>
-                    </div>
-                  </article>
-                ))}
+                      <div className="p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="min-w-0 truncate text-sm font-bold text-cream">{room.name}</h3>
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-muted">
+                            <Icon name="users" size={11} /> {room.players}/{room.maxPlayers}
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={fill} aria-valuemin={0} aria-valuemax={100} aria-label={tr('Players', 'Joueurs', 'اللاعبون')}>
+                          <div className="h-full rounded-full bg-gradient-to-r from-success via-gold to-accent transition-all duration-500" style={{ width: `${fill}%` }} />
+                        </div>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                          <Chip className="px-2 py-1 text-[10px]"><Icon name="trophy" size={10} /> {room.pointsGoal > 0 ? `${room.pointsGoal} pts` : '∞'}</Chip>
+                          <Chip className="px-2 py-1 text-[10px]"><Icon name="clock" size={10} /> {room.roundSeconds}s</Chip>
+                          {(room.tags ?? []).slice(0, 2).map((tag) => (
+                            <Chip key={tag} className="px-2 py-1 text-[10px] capitalize">{categoryLabel(tag, lang)}</Chip>
+                          ))}
+                        </div>
+                        <Button className="mt-3 w-full" size="sm" icon="play" onClick={() => openRoom(room)}>
+                          {t('join')}
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </Card>

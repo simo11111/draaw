@@ -30,9 +30,11 @@ const ROOM_THEME_BG: Record<string, string> = {
   candy: 'linear-gradient(135deg,#831843,#db2777 55%,#d97706)',
   forest: 'linear-gradient(135deg,#052e16,#166534 55%,#134e4a)',
   ice: 'linear-gradient(135deg,#164e63,#67e8f9 55%,#e0f2fe)',
+  aurora: 'linear-gradient(135deg,#052e2b,#0f766e 45%,#6d28d9 80%,#db2777)',
+  midnight: 'linear-gradient(135deg,#020617,#1e3a8a 55%,#312e81)',
 };
 const ROOM_THEME_TINT: Record<string, string> = {
-  royal: '#f7ead2', neon: '#dff6fb', fire: '#fde8e0', ocean: '#e0f2fe', galaxy: '#ede9fe', candy: '#fce7f3', forest: '#dcfce7', ice: '#ecfeff',
+  royal: '#f7ead2', neon: '#dff6fb', fire: '#fde8e0', ocean: '#e0f2fe', galaxy: '#ede9fe', candy: '#fce7f3', forest: '#dcfce7', ice: '#ecfeff', aurora: '#ccfbf1', midnight: '#e0e7ff',
 };
 const BRUSHES = [4, 10, 20, 34];
 const DEFAULT_COLOR = COLORS[1];
@@ -426,6 +428,7 @@ function RoomLobby({ room, session, onOpenPlayer }: { room: RoomView; session: R
       <div className="grid gap-4 md:grid-cols-[1.25fr_1fr]">
         <Card className="overflow-hidden">
           <div className="relative flex h-36 items-center justify-between overflow-hidden border-b border-line bg-[radial-gradient(130%_130%_at_0%_0%,rgba(163,22,45,0.45),rgba(25,13,18,0.3))] px-6" style={ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] ? { backgroundImage: ROOM_THEME_BG[room.settings.roomTheme ?? 'crimson'] } : undefined}>
+            {(room.settings.roomTheme === 'aurora' || room.settings.roomTheme === 'midnight' || room.settings.roomTheme === 'galaxy') && <div className="room-theme-drift" aria-hidden="true" />}
             <div className="relative z-10">
               <div className="text-[10px] uppercase tracking-[0.24em] text-muted">{tr('Room code', 'Code du salon', 'رمز الغرفة')}</div>
               <div className="mt-1 flex items-center gap-2"><span className="font-mono text-3xl font-bold tracking-[0.32em] text-cream">{room.code}</span><button type="button" onClick={() => void copyRoomCode()} className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-ink-2 text-muted hover:border-accent/50 hover:text-cream" aria-label={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')} title={tr('Copy room code', 'Copier le code', 'نسخ رمز الغرفة')}><Icon name="copy" size={15} /></button></div>
@@ -850,6 +853,31 @@ export function GameRoom({ code }: { code: string }) {
     const timer = window.setTimeout(() => setVipBannerShow(null), 3500);
     return () => window.clearTimeout(timer);
   }, [vipBannerShow]);
+  const vipEntryFxEl = vipBannerShow && systemSettings.vipEntryFxEnabled ? (
+    <div className="pointer-events-none fixed inset-0 z-[64] overflow-hidden" aria-hidden="true">
+      <div className="vip-entry-sweep" />
+      <div className="vip-entry-ring" />
+      {Array.from({ length: 16 }, (_, i) => {
+        const colors = ['#f5c66b', '#e54858', '#f0a6ff', '#8fc9ff', '#7dffb2'];
+        return (
+          <span
+            key={i}
+            className="vip-entry-spark"
+            style={{
+              left: `${(i * 61 + 7) % 97}%`,
+              width: 4 + (i % 3) * 2,
+              height: 4 + (i % 3) * 2,
+              backgroundColor: colors[i % colors.length],
+              color: colors[i % colors.length],
+              animationDelay: `${(i % 6) * 0.32}s`,
+              animationDuration: `${2.4 + (i % 5) * 0.5}s`,
+            }}
+          />
+        );
+      })}
+    </div>
+  ) : null;
+
   const vipBannerEl = vipBannerShow ? (
     <div className="pointer-events-none fixed inset-x-0 top-20 z-[65] flex justify-center px-4">
       <button
@@ -1194,6 +1222,7 @@ export function GameRoom({ code }: { code: string }) {
     return (
       <div>
         <RoomTopBar room={room} onShare={share} status={session.status} onLeave={handleLeave} />
+        {vipEntryFxEl}
         {vipBannerEl}
         <RoomLobby room={room} session={session} onOpenPlayer={setActionTarget} />
         {actionModal}
@@ -1208,6 +1237,7 @@ export function GameRoom({ code }: { code: string }) {
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <RoomTopBar room={room} onShare={share} status={session.status} onLeave={handleLeave} />
+        {vipEntryFxEl}
         {vipBannerEl}
 
       <div className={gameContainerClass}>

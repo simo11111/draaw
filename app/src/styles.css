@@ -182,13 +182,108 @@
   filter: drop-shadow(0 0 8px rgba(255, 200, 120, 0.7));
   pointer-events:none;
 }
+@keyframes vip-aurora-hue {
+  to { filter: drop-shadow(0 0 7px rgba(52,211,153,0.65)) hue-rotate(70deg); }
+}
+@keyframes vip-flicker {
+  0%,100% { filter: drop-shadow(0 0 5px rgba(249,115,22,0.75)); }
+  30% { filter: drop-shadow(0 0 11px rgba(239,68,68,0.95)); }
+  55% { filter: drop-shadow(0 0 4px rgba(250,204,21,0.7)); }
+  75% { filter: drop-shadow(0 0 9px rgba(249,115,22,0.9)); }
+}
+@keyframes vip-prism {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.06); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.vip-frame-aurora {
+  position:absolute; inset:-4px; border-radius:9999px; padding:3px;
+  background: conic-gradient(from 0deg, #34d399, #22d3ee, #818cf8, #e879f9, #facc15, #34d399);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-rotate 4s linear infinite, vip-aurora-hue 3s ease-in-out infinite alternate;
+  pointer-events:none;
+}
+.vip-frame-inferno {
+  position:absolute; inset:-3px; border-radius:9999px; padding:3px;
+  background: conic-gradient(from 0deg, #f97316, #ef4444, #facc15, #dc2626, #fb923c, #f97316);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-rotate 2.4s linear infinite reverse, vip-flicker 1.15s ease-in-out infinite;
+  pointer-events:none;
+}
+.vip-frame-prism {
+  position:absolute; inset:-5px; border-radius:9999px; padding:2px;
+  background: conic-gradient(from 45deg, #ffffff, #a5f3fc 22%, #fbcfe8 45%, #fef3c7 68%, #ddd6fe 85%, #ffffff);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-prism 7s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(255,255,255,0.65));
+  pointer-events:none;
+}
+.vip-frame-prism::before {
+  content:''; position:absolute; inset:-3px; border-radius:9999px;
+  border:1.5px dashed rgba(255,255,255,0.75);
+  animation: vip-orbit 9s linear infinite reverse;
+}
+/* VIP room-entry visual effect (sparks + sweep + expanding ring). */
+@keyframes vip-fall {
+  0% { transform: translate3d(0,-6vh,0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate3d(14px, 108vh, 0) rotate(340deg); opacity: 0.15; }
+}
+@keyframes vip-entry-sweep {
+  from { transform: translateX(-120%) skewX(-14deg); }
+  to { transform: translateX(240%) skewX(-14deg); }
+}
+@keyframes vip-ringexpand {
+  from { transform: translate(-50%,0) scale(0.25); opacity: 0.85; }
+  to { transform: translate(-50%,0) scale(3.2); opacity: 0; }
+}
+.vip-entry-spark {
+  position:absolute; top:0; border-radius:9999px;
+  animation-name: vip-fall; animation-timing-function: linear; animation-iteration-count: infinite;
+  box-shadow: 0 0 8px currentColor;
+}
+.vip-entry-sweep {
+  position:absolute; top:0; bottom:0; width:34%; left:0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.20), transparent);
+  animation: vip-entry-sweep 2.6s ease-in-out infinite;
+}
+.vip-entry-ring {
+  position:absolute; top:16%; left:50%; width:120px; height:120px; margin-left:-60px;
+  border-radius:9999px; border:3px solid rgba(245,198,107,0.8);
+  animation: vip-ringexpand 1.7s ease-out infinite;
+  pointer-events:none;
+}
+/* Animated drift layer for aurora/galaxy/midnight room themes. */
+@keyframes room-drift {
+  from { background-position: 0% 0%, 0% 0%, 90px 40px, 0% 0%; }
+  to { background-position: 120px 60px, -90px 30px, 40px 140px, 100% 100%; }
+}
+.room-theme-drift {
+  position:absolute; inset:0; pointer-events:none;
+  background-image:
+    radial-gradient(circle at 18% 32%, rgba(255,255,255,0.55) 1.5px, transparent 2.5px),
+    radial-gradient(circle at 72% 22%, rgba(255,255,255,0.45) 1.3px, transparent 2.2px),
+    radial-gradient(circle at 84% 68%, rgba(255,255,255,0.5) 1.6px, transparent 2.6px),
+    linear-gradient(115deg, rgba(52,211,153,0.20), rgba(34,211,238,0.16), rgba(129,140,248,0.20), rgba(232,121,249,0.14));
+  background-size: 340px 340px, 280px 280px, 420px 420px, 220% 220%;
+  animation: room-drift 16s ease-in-out infinite alternate;
+}
 .vip-frame-selector {
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;
 }
 @media (max-width: 640px){ .vip-frame-selector{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .vip-ring, .vip-name, .vip-frame-glow, .vip-frame-orbit, .vip-frame-sparkles, .vip-frame-rainbow { animation: none; }
+  .vip-ring, .vip-name, .vip-frame-glow, .vip-frame-orbit, .vip-frame-sparkles, .vip-frame-rainbow, .vip-frame-aurora, .vip-frame-inferno, .vip-frame-prism, .vip-entry-spark, .vip-entry-sweep, .vip-entry-ring, .room-theme-drift { animation: none; }
 }
 
 /* VIP join banner: big animated entrance bar, one gradient per style. */

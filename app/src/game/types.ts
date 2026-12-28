@@ -130,6 +130,7 @@ export interface PlayerView {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  correctGuesses?: number;
   vipFrame?: string;
   vipBanner?: string;
   vipEntrySound?: string;
