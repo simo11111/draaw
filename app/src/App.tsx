@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
-import { FloatingFriendsButton, Footer, Header, MobileNav } from './components/Layout';
+import { Footer, Header, MobileNav } from './components/Layout';
 import { FriendsDrawer } from './components/FriendsDrawer';
 import { DmPanel } from './components/DmPanel';
 import { AchievementCelebration, Avatar, Button, Icon, ToastViewport, VipBadge } from './components/ui';
@@ -179,7 +179,6 @@ function Screens() {
         {page === 'notfound' && <NotFound />}
       </div>
       {!immersive && <Footer />}
-      {!immersive && <FloatingFriendsButton />}
       {!immersive && <MobileNav />}
       {systemSettings.maintenanceMode && (
         <div className="border-b border-gold/40 bg-gold/10 px-4 py-2 text-center text-xs font-semibold text-gold order-first">

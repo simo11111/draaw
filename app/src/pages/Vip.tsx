@@ -151,6 +151,9 @@ export function Vip() {
                     nebula: ['Nebula', 'Nébuleuse', 'سديم'],
                     phoenix: ['Phoenix', 'Phénix', 'عنقاء'],
                     crystal: ['Crystal', 'Cristal', 'كريستال'],
+                    dragon: ['Dragon', 'Dragon', 'تنين'],
+                    flamecore: ['Flame Core', 'Cœur de flamme', 'نواة النار'],
+                    storm: ['Storm', 'Tempête électrique', 'عاصفة'],
                   };
                   return (
                     <button

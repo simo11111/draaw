@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Badge, Button, Card, EmptyState, Icon, Input, Modal, Select, Tabs, Toggle } from '../components/ui';
-import { ADMIN_AUDIT, ADMIN_REPORTS, ADMIN_USERS, ACHIEVEMENTS, DEMO_ROOMS, type AdminReport, type AdminUser } from '../data/demo';
+import { ACHIEVEMENTS, DEMO_ROOMS, type AdminReport, type AdminUser } from '../data/demo';
 import { WORDS, LANGUAGE_LABELS } from '../game/words';
 import type { Language } from '../game/types';
 import { adminApi, type AdminAchievementRow, type AdminOverview, type AdminReportRow, type AdminUserRow, type AdminWordRow, type AuditRow } from '../lib/adminApi';
@@ -96,12 +96,12 @@ function AdminStat({ label, value, delta, icon, tone = 'accent' }: { label: stri
 export function Admin() {
   const { profile, tr, toast, friends, refreshSystemSettings } = useApp();
   const [tab, setTab] = useState<TabId>('overview');
-  const [users, setUsers] = useState<AdminUser[]>(ADMIN_USERS);
-  const [reports, setReports] = useState<AdminReport[]>(ADMIN_REPORTS);
-  const [audit, setAudit] = useState<AuditEntry[]>(ADMIN_AUDIT as AuditEntry[]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [reports, setReports] = useState<AdminReport[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [userQuery, setUserQuery] = useState('');
   const [userFilter, setUserFilter] = useState<'all' | AdminUser['status']>('all');
-  const [rooms, setRooms] = useState(DEMO_ROOMS.map((room) => ({ ...room, open: true })));
+  const [rooms, setRooms] = useState<Array<{ open: boolean } & (typeof DEMO_ROOMS)[number]>>([]);
   const [wordLang, setWordLang] = useState<Language>('en');
   const [newWord, setNewWord] = useState('');
   const [customWords, setCustomWords] = useState<Record<string, string[]>>({ en: ['mint tea', 'casbah'], fr: ['croissant'], ar: ['شاي بالنعناع'], ary: ['أتاي بالنعناع'] });
@@ -425,13 +425,13 @@ export function Admin() {
       <div className={`mb-4 flex items-start gap-2 rounded-xl border px-4 py-2.5 text-[11px] leading-relaxed ${liveError ? 'border-danger/30 bg-danger/5 text-danger' : overview ? 'border-success/30 bg-success/5 text-success' : 'border-gold/25 bg-gold/5 text-gold/90'}`}>
         <Icon name="alert" size={13} className="mt-0.5 shrink-0" />
         {liveError
-          ? tr(`Admin API: ${liveError} Showing demo data instead.`, `Admin API : ${liveError} Affichage de la démo.`, `واجهة الأدمن: ${liveError} عرض تجريبي بدلاً من ذلك.`)
+          ? tr(`Admin API unavailable: ${liveError} Live data will appear here as soon as the API responds.`, `API admin indisponible : ${liveError} Les données en direct apparaîtront ici dès que l’API répondra.`, `واجهة الأدمن غير متاحة: ${liveError} ستظهر البيانات المباشرة هنا فور استجابة الواجهة.`)
           : overview
             ? tr('Connected to the live admin API. Every action is authorised by the Worker, written to Supabase and recorded in the audit log.', 'Connecté à l’API admin en direct. Chaque action est autorisée par le Worker, écrite dans Supabase et journalisée.', 'متصل بواجهة الأدمن المباشرة. كل إجراء مصرح به من الخادم ومكتوب في Supabase ومسجل في سجل التدقيق.')
             : tr(
-                'Demo administrator view. In production, the Worker verifies the session and Supabase RLS protects every admin table - the browser alone is never trusted.',
-                'Vue administrateur démo. En production, le Worker vérifie la session et Supabase RLS protège chaque table admin.',
-                'عرض مشرف تجريبي. في الإنتاج، يتحقق الخادم من الجلسة وتحمي Supabase كل جدول إداري.',
+                'Waiting for the live admin API. The Worker verifies every session and Supabase RLS protects every admin table - the browser alone is never trusted.',
+                'En attente de l’API admin en direct. Le Worker vérifie chaque session et Supabase RLS protège chaque table admin.',
+                'في انتظار واجهة الأدمن المباشرة. يتحقق الخادم من كل جلسة وتحمي Supabase كل جدول إداري.',
               )}
       </div>
 
@@ -892,7 +892,7 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Avatar frames', "Cadres d'avatar", 'إطارات الصورة')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura','nebula','phoenix','crystal'] as const).map((style) => {
+                      {(['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura','nebula','phoenix','crystal','dragon','flamecore','storm'] as const).map((style) => {
                         const on = configValues.vipFrameStyles.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {
@@ -966,7 +966,7 @@ export function Admin() {
           action === 'ban' ? 'will be permanently banned' : action === 'suspend' ? 'will be suspended' : action === 'delete' ? 'will be deleted (hidden and locked out — restorable)' : action === 'revokeVip' ? 'will lose VIP immediately (frame, banner, sounds and themes off)' : 'will be permanently purged — this cannot be undone',
           action === 'ban' ? 'sera banni définitivement' : action === 'suspend' ? 'sera suspendu' : action === 'delete' ? 'sera supprimé (masqué et verrouillé — restaurable)' : action === 'revokeVip' ? 'perdra le VIP immédiatement (cadre, bannière, sons et thèmes désactivés)' : 'sera purgé définitivement — irréversible',
           action === 'ban' ? 'سيتم حظره نهائياً' : action === 'suspend' ? 'سيتم إيقافه' : action === 'delete' ? 'سيتم حذفه (مخفي ومقفل — قابل للاستعادة)' : action === 'revokeVip' ? 'سيفقد VIP فوراً (الإطار والبانر والأصوات والثيمات ستتوقف)' : 'سيتم حذفه نهائياً — لا يمكن التراجع',
-        )} — {overview ? tr('This applies immediately and is written to the audit log.', 'Appliqué immédiatement et inscrit au journal d’audit.', 'يُطبق فوراً ويُسجل في سجل التدقيق.') : tr('demo session only (live API unavailable).', 'session démo uniquement (API indisponible).', 'جلسة تجريبية فقط (الواجهة غير متاحة).')}</p>
+        )} — {overview ? tr('This applies immediately and is written to the audit log.', 'Appliqué immédiatement et inscrit au journal d’audit.', 'يُطبق فوراً ويُسجل في سجل التدقيق.') : tr('the live admin API is unavailable — nothing will be changed.', 'l’API admin en direct est indisponible — rien ne sera modifié.', 'واجهة الأدمن غير متاحة — لن يتم تغيير أي شيء.')}</p>
       </Modal>
     </PageShell>
   );

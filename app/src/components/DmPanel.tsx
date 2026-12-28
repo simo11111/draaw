@@ -90,9 +90,7 @@ export function DmPanel() {
         </header>
 
         <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3.5 py-3">
-          {loading ? (
-            <p className="py-8 text-center text-xs text-muted">{tr('Loading messages…', 'Chargement des messages…', 'جارٍ تحميل الرسائل…')}</p>
-          ) : messages.length === 0 ? (
+          {loading && messages.length === 0 ? null : messages.length === 0 ? (
             <p className="py-8 text-center text-xs leading-relaxed text-muted">
               {tr('No messages yet. Say hello!', 'Pas encore de messages. Dites bonjour !', 'لا رسائل بعد. قل مرحباً!')}
             </p>

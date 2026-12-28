@@ -204,6 +204,9 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
     : vipFrame === 'nebula' ? 'vip-frame-nebula'
     : vipFrame === 'phoenix' ? 'vip-frame-phoenix'
     : vipFrame === 'crystal' ? 'vip-frame-crystal'
+    : vipFrame === 'dragon' ? 'vip-frame-dragon'
+    : vipFrame === 'flamecore' ? 'vip-frame-flamecore'
+    : vipFrame === 'storm' ? 'vip-frame-storm'
     : 'vip-ring';
   return (
     <span className={`relative inline-grid shrink-0 place-items-center ${className}`}>
@@ -279,6 +282,17 @@ export function RankEmblem({ tier, size = 48 }: { tier?: RankTier; size?: number
   );
 }
 
+export type GameThemeId = 'crimson' | 'ember' | 'rose' | 'inferno' | 'frost' | 'aurora' | 'sakura';
+export const GAME_THEMES: { id: GameThemeId; name: string; from: string; to: string; vip?: boolean }[] = [
+  { id: 'crimson', name: 'Crimson', from: '#E54858', to: '#7A1020' },
+  { id: 'ember', name: 'Ember', from: '#F59E5B', to: '#8A3A12' },
+  { id: 'rose', name: 'Rose', from: '#F0A6FF', to: '#6F2C86' },
+  { id: 'inferno', name: 'Inferno', from: '#F97316', to: '#7F1D1D', vip: true },
+  { id: 'frost', name: 'Frost', from: '#22D3EE', to: '#155E75', vip: true },
+  { id: 'aurora', name: 'Aurora', from: '#2DD4BF', to: '#6D28D9', vip: true },
+  { id: 'sakura', name: 'Sakura', from: '#F472B6', to: '#9D174D', vip: true },
+];
+
 export function LevelBadge({ level, size = 'md' }: { level: number; size?: 'sm' | 'md' }) {
   const rank = rankForLevel(level);
   return (
@@ -287,7 +301,7 @@ export function LevelBadge({ level, size = 'md' }: { level: number; size?: 'sm' 
       style={{ background: `${rank.color}22`, color: rank.color, border: `1px solid ${rank.color}66` }}
       title={`Level ${level} · ${rank.name}`}
     >
-      <RankEmblem tier={rank} size={size === 'sm' ? 14 : 17} /> {rank.name}
+      <RankEmblem tier={rank} size={size === 'sm' ? 14 : 17} /> <span className="hidden min-[420px]:inline">{rank.name}</span>
     </span>
   );
 }

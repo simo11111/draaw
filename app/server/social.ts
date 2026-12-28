@@ -512,7 +512,7 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
 
   if (body.vipFrame !== undefined) {
     const frame = readString(body.vipFrame, 32);
-    const allowed = ['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura','nebula','phoenix','crystal'];
+    const allowed = ['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura','nebula','phoenix','crystal','dragon','flamecore','storm'];
     if (!allowed.includes(frame)) throw new HttpError(400, 'invalid_vip_frame', 'That frame style is not available.');
     patch.vip_frame = frame;
   }

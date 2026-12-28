@@ -5,7 +5,7 @@ import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
 import { AchievementCelebration, Avatar, Badge, Button, Card, Chip, ConnectionBadge, EmptyState, Icon, IconButton, Logo, Modal, RankEmblem, Select, VipBadge, AdminBadge, type AchievementCelebrationData } from '../components/ui';
 import { ACHIEVEMENTS, achievementText } from '../data/demo';
 import { RoomDoodle, LoadingMark } from '../components/Art';
-import { navigate, replaceNavigate } from '../router';
+import { goBack, navigate, replaceNavigate, useRoute } from '../router';
 import { VolumeButton } from '../components/Layout';
 import { RANK_TIERS } from '../store';
 import { CATEGORY_META, LANGUAGE_LABELS } from '../game/words';
@@ -731,6 +731,7 @@ function PastResults({ code }: { code: string }) {
     vipFrame?: string;
   }> | null>(null);
   const [meta, setMeta] = useState<{ name?: string; at?: string } | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -772,7 +773,14 @@ function PastResults({ code }: { code: string }) {
     return () => { cancelled = true; };
   }, [code]);
 
-  if (!rows) return null;
+  useEffect(() => { setLoaded(true); }, [rows]);
+  if (!rows) {
+    return loaded ? (
+      <p className="mt-4 text-center text-sm text-muted">
+        {tr('This room has ended. No recorded results were saved for it.', 'Ce salon est terminé. Aucun résultat enregistré pour ce salon.', 'انتهت هذه الغرفة. لم تُحفظ نتائج لها.')}
+      </p>
+    ) : null;
+  }
   const medal = (place: number) => (place === 1 ? '#F5C66B' : place === 2 ? '#C7C9D1' : place === 3 ? '#b87b52' : '#40202B');
   return (
     <Card className="mt-4 p-4 text-start">
@@ -859,8 +867,10 @@ function GameEnd({ room, session }: { room: RoomView; session: ReturnType<typeof
 // ------------------------------------------------------------------ page
 
 export function GameRoom({ code }: { code: string }) {
-  const { toast, go, settings, friends, sendFriendRequestToId, removeFriend, profile, cloudUser, tr, rememberRoom, setDmFriend, systemSettings, forgetRoom, pendingRoom } = useApp();
-  const session = useRoomSession(code);
+  const route = useRoute();
+  const wantsResults = /[?&]results=1(?:&|$)/.test(route);
+  const { toast, go, settings, friends, sendFriendRequestToId, removeFriend, profile, cloudUser, tr, rememberRoom, setDmFriend, systemSettings, forgetRoom, pendingRoom, removeRecentRoom } = useApp();
+  const session = useRoomSession(code, { enabled: !wantsResults });
   const { room } = session;
   const [tool, setTool] = useState<DrawTool>('pen');
   const [color, setColor] = useState(DEFAULT_COLOR);
@@ -962,6 +972,7 @@ export function GameRoom({ code }: { code: string }) {
           if (Date.now() - last > 4000) {
             bannerTimesRef.current.set(player.id, Date.now());
             setVipBannerShow({ name: player.name, style: player.vipBanner ?? 'royal', avatar: player.avatar, avatarUrl: player.avatarUrl, avatarConfig: player.avatarConfig, vipFrame: player.vipFrame });
+            if (systemSettings.vipJoinSoundEnabled) playVipJoinSound(player.vipEntrySound, settings.sound, settings.soundVolumes);
           }
         }
       }
@@ -1021,10 +1032,11 @@ export function GameRoom({ code }: { code: string }) {
   /** Explicit Leave: permanently remove this player from the room, then go. */
   const handleLeave = useCallback(() => {
     if (room?.phase === 'gameEnd') markRoomFinished(code);
+    else removeRecentRoom(code);
     session.leave();
     forgetRoom();
     replaceNavigate('/lobby');
-  }, [code, room?.phase, session.leave, forgetRoom]);
+  }, [code, room?.phase, session.leave, forgetRoom, removeRecentRoom]);
 
   // Match-end handling: quick-play matches never show the results screen
   // (everyone leaves straight to the lobby), and a room whose results were
@@ -1074,13 +1086,16 @@ export function GameRoom({ code }: { code: string }) {
       if (message.kind === 'join') {
         const joiner = room?.players.find((p) => p.id === message.playerId);
         const vipJoiner = Boolean(message.vip && systemSettings.vipEnabled);
-        if (vipJoiner && systemSettings.vipJoinSoundEnabled) {
+        const alreadyAnnounced = Boolean(message.playerId && Date.now() - (bannerTimesRef.current.get(message.playerId) ?? 0) < 1500);
+        if (!alreadyAnnounced && vipJoiner && systemSettings.vipJoinSoundEnabled) {
+          if (message.playerId) bannerTimesRef.current.set(message.playerId, Date.now());
           playVipJoinSound((message as any).vipEntrySound ?? joiner?.vipEntrySound, settings.sound, volumes);
-        } else {
+        } else if (!alreadyAnnounced) {
           playSound('join', settings.sound, volumes);
         }
         if (!message.text.startsWith(profile.displayName)) toast(message.text, 'info');
-        if (vipJoiner && systemSettings.vipBannerEnabled && message.playerId !== session.myId) {
+        if (!alreadyAnnounced && vipJoiner && systemSettings.vipBannerEnabled && message.playerId !== session.myId) {
+          if (message.playerId) bannerTimesRef.current.set(message.playerId, Date.now());
           setVipBannerShow({ name: joiner?.name ?? message.name ?? '', style: message.vipBanner ?? joiner?.vipBanner ?? 'royal', avatar: joiner?.avatar, avatarUrl: joiner?.avatarUrl, avatarConfig: joiner?.avatarConfig, vipFrame: joiner?.vipFrame });
         }
       } else if (message.kind === 'leave') {
@@ -1249,6 +1264,28 @@ export function GameRoom({ code }: { code: string }) {
       )}
     </Modal>
   );
+
+  if (wantsResults) {
+    return (
+      <div className="mx-auto w-full max-w-md px-4 pb-24 pt-10">
+        <button
+          type="button"
+          onClick={() => goBack('/lobby')}
+          className="focus-ring mb-4 inline-flex items-center gap-2 rounded-xl border border-line/70 bg-card/50 px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/40 hover:text-cream"
+        >
+          <Icon name="arrowLeft" size={14} className="rtl:rotate-180" /> {tr('Back', 'Retour', 'رجوع')}
+        </button>
+        <div className="text-center">
+          <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-pill border border-gold/30 bg-gold/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-gold"><Icon name="trophy" size={12} /> {tr('Match complete', 'Match terminé', 'انتهت المباراة')}</div>
+          <h1 className="font-display text-2xl font-extrabold text-cream">{tr('Final results', 'Résultats finaux', 'النتائج النهائية')}</h1>
+        </div>
+        <PastResults code={code} />
+        <div className="mt-5 text-center">
+          <Button variant="secondary" icon="door" onClick={() => replaceNavigate('/lobby')}>{tr('Back to lobby', 'Retour au salon', 'عودة إلى اللوبي')}</Button>
+        </div>
+      </div>
+    );
+  }
 
   if (!room) {
     const joinError = session.joinError;

@@ -244,7 +244,7 @@ export function Rankings() {
                       {isYou && <Badge tone="accent">{tr('You', 'Vous', 'أنت')}</Badge>}
                       <span className="sm:hidden"><LevelBadge level={player.level} size="sm" /></span>
                     </div>
-                    <div className="text-[10px] text-muted">@{player.username} · {flagEmoji(player.country)} {player.country}</div>
+                    <div className="truncate text-[10px] text-muted" dir="ltr">@{player.username} · {flagEmoji(player.country)} {player.country}</div>
                   </div>
                 </button>
                 <div className="hidden items-center justify-center sm:flex">
@@ -253,8 +253,8 @@ export function Rankings() {
                 <span className="hidden text-end text-[11px] text-muted sm:block">{player.xp.toLocaleString()}</span>
                 <span className="hidden text-end text-[11px] text-cream sm:block">{player.wins}</span>
                 <span className="flex flex-col items-end leading-tight">
-                  <span className="font-display text-sm font-bold tabular-nums text-cream">{player.points.toLocaleString()}</span>
-                  <span className="text-[9px] font-semibold uppercase tracking-wider text-muted">pts</span>
+                  <span className="font-display text-xs font-bold tabular-nums text-cream">{player.points.toLocaleString()}</span>
+                  <span className="text-[8px] font-semibold uppercase tracking-wider text-muted">pts</span>
                 </span>
                 <span className={`hidden text-end text-[10px] font-semibold sm:block ${player.trend > 0 ? 'text-success' : player.trend < 0 ? 'text-danger' : 'text-muted'}`}>
                   {player.trend > 0 ? `+${player.trend}` : player.trend < 0 ? `-${Math.abs(player.trend)}` : '·'}

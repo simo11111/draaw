@@ -10,23 +10,11 @@ import { flagEmoji } from '../lib/format';
 
 const SECTIONS = [
   { id: 'account', label: 'Account', icon: 'user' as const },
-  { id: 'appearance', label: 'Appearance', icon: 'palette' as const },
   { id: 'language', label: 'Language', icon: 'globe' as const },
   { id: 'audio', label: 'Sound & music', icon: 'volume' as const },
   { id: 'notifications', label: 'Notifications', icon: 'bell' as const },
   { id: 'privacy', label: 'Privacy', icon: 'lock' as const },
   { id: 'accessibility', label: 'Accessibility', icon: 'eye' as const },
-];
-
-type AppThemeId = 'crimson' | 'ember' | 'rose' | 'inferno' | 'frost' | 'aurora' | 'sakura';
-const THEMES: { id: AppThemeId; name: string; from: string; to: string; vip?: boolean }[] = [
-  { id: 'crimson', name: 'Crimson', from: '#E54858', to: '#7A1020' },
-  { id: 'ember', name: 'Ember', from: '#F59E5B', to: '#8A3A12' },
-  { id: 'rose', name: 'Rose', from: '#F0A6FF', to: '#6F2C86' },
-  { id: 'inferno', name: 'Inferno', from: '#F97316', to: '#7F1D1D', vip: true },
-  { id: 'frost', name: 'Frost', from: '#22D3EE', to: '#155E75', vip: true },
-  { id: 'aurora', name: 'Aurora', from: '#2DD4BF', to: '#6D28D9', vip: true },
-  { id: 'sakura', name: 'Sakura', from: '#F472B6', to: '#9D174D', vip: true },
 ];
 
 function SectionCard({ id, title, subtitle, icon, children }: { id: string; title: string; subtitle?: string; icon: Parameters<typeof Icon>[0]['name']; children: React.ReactNode }) {
@@ -326,38 +314,6 @@ export function Settings() {
             </div>
             <div className="mt-5 border-t border-line/60 pt-4">
               <AccountConnection />
-            </div>
-          </SectionCard>
-
-          <SectionCard id="appearance" title={tr('Appearance', 'Apparence', 'المظهر')} subtitle={tr('Theme accent for the whole app', 'Couleur du thème de l’application', 'سمة التطبيق بالكامل')} icon="palette">
-            <div className="grid gap-2 sm:grid-cols-3">
-              {THEMES.map((theme) => {
-                const locked = Boolean(theme.vip && !(profile.isVip && systemSettings.vipEnabled));
-                return (
-                <button
-                  key={theme.id}
-                  onClick={() => {
-                    if (locked) {
-                      toast(tr('This theme is a VIP theme. Get VIP to unlock the full redesign.', 'Ce thème est un thème VIP. Obtenez le VIP pour débloquer le redesign complet.', 'هذا الثيم من ثيمات VIP. اشترك في VIP لفتح التصميم الكامل.'), 'error');
-                      go('/vip');
-                      return;
-                    }
-                    updateSettings({ theme: theme.id });
-                  }}
-                  className={`rounded-xl border p-3 text-start transition ${settings.theme === theme.id ? 'border-accent/70 bg-accent/8' : 'border-line bg-ink-2/40 hover:border-accent/30'} ${locked ? 'cursor-not-allowed opacity-55' : ''}`}
-                >
-                  <span className="mb-2 block h-9 w-full rounded-lg" style={{ background: `linear-gradient(120deg, ${theme.from}, ${theme.to})` }} />
-                  <span className="flex items-center justify-between text-xs font-semibold text-cream">
-                    <span className="inline-flex items-center gap-1.5">
-                      {theme.name}
-                      {theme.vip && <Icon name="crown" size={11} className="text-gold" />}
-                      {locked && <Icon name="lock" size={11} className="text-muted" />}
-                    </span>
-                    {settings.theme === theme.id && <Icon name="check" size={13} className="text-accent" />}
-                  </span>
-                </button>
-                );
-              })}
             </div>
           </SectionCard>
 

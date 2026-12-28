@@ -114,6 +114,16 @@ export class LobbyDO {
         return json({ error: 'registry_full' }, 429);
       }
       rooms[summary.code] = summary;
+      // One person, one listed room with the same name: a second room by the
+      // same host with the same name replaces the older listing (the older
+      // room stays joinable by code, it just leaves the directory).
+      const hostKey = summary.host.trim().toLowerCase();
+      const nameKey = summary.name.trim().toLowerCase();
+      for (const [code, room] of Object.entries(rooms)) {
+        if (code !== summary.code && room.host.trim().toLowerCase() === hostKey && room.name.trim().toLowerCase() === nameKey) {
+          delete rooms[code];
+        }
+      }
       for (const [code, room] of Object.entries(rooms)) {
         if (Date.now() - room.updatedAt >= ROOM_STALE_MS * 5) delete rooms[code];
       }

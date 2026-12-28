@@ -74,7 +74,7 @@ export interface RoomSession {
   clear: () => void;
 }
 
-export function useRoomSession(code: string): RoomSession {
+export function useRoomSession(code: string, opts?: { enabled?: boolean }): RoomSession {
   const { profile, pendingRoom, recordMatch, toast, cloudUser, refreshCloudProfile } = useApp();
   const initialProfile = useRef(profile).current;
   const initialPending = useRef(pendingRoom).current;
@@ -197,7 +197,12 @@ export function useRoomSession(code: string): RoomSession {
     }
   }, [commitRoom, toast]);
 
+  const enabled = opts?.enabled !== false;
   useEffect(() => {
+    if (!enabled) {
+      setStatus('closed');
+      return;
+    }
     if (mode !== 'online') return;
     if (!isRealtimeConfigured) {
       setStatus('error');
@@ -256,7 +261,7 @@ export function useRoomSession(code: string): RoomSession {
       socket.close();
       socketRef.current = null;
     };
-  }, [mode, code, handleServerMessage, initialProfile, initialPending]);
+  }, [mode, code, handleServerMessage, initialProfile, initialPending, enabled]);
 
   // ------------------------------------------------------------ match persistence
   const isPractice = mode === 'practice';

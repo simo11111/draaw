@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../store';
 import { goBack, useRoute } from '../router';
-import { Avatar, Button, Icon, LevelBadge, Logo } from './ui';
+import { Avatar, Button, GAME_THEMES, Icon, LevelBadge, Logo, Modal } from './ui';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
 import { playSound } from '../lib/audio';
 
@@ -60,8 +60,9 @@ function LangMenu() {
 }
 
 function ProfileMenu() {
-  const { profile, go, settings, updateSettings, t, cloudUser, isGuest, signOut, tr, systemSettings } = useApp();
+  const { profile, go, settings, updateSettings, t, cloudUser, isGuest, signOut, tr, systemSettings, toast } = useApp();
   const [open, setOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -111,6 +112,13 @@ function ProfileMenu() {
               <Icon name={item.icon} size={15} className="text-muted" /> {item.label}
             </button>
           ))}
+          <button
+            onClick={() => { setOpen(false); setThemeOpen(true); }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-cream transition hover:bg-white/5"
+          >
+            <Icon name="palette" size={15} className="text-muted" /> {tr('Appearance', 'Apparence', 'المظهر')}
+            <span className="ms-auto h-3.5 w-3.5 rounded-full border border-white/30" style={{ background: `linear-gradient(120deg, ${GAME_THEMES.find((th) => th.id === settings.theme)?.from ?? '#E54858'}, ${GAME_THEMES.find((th) => th.id === settings.theme)?.to ?? '#7A1020'})` }} />
+          </button>
           <div className="my-1 border-t border-line/60" />
           <button
             onClick={() => updateSettings({ sound: !settings.sound })}
@@ -130,6 +138,42 @@ function ProfileMenu() {
           </button>
         </div>
       )}
+
+      <Modal open={themeOpen} onClose={() => setThemeOpen(false)} title={tr('Appearance', 'Apparence', 'المظهر')}>
+        <p className="mb-4 text-sm leading-relaxed text-muted">
+          {tr('Restyle the whole game. Premium themes are for VIP players.', 'Redessinez tout le jeu. Les thèmes premium sont réservés aux VIP.', 'غيّر شكل اللعبة بالكامل. الثيمات المميزة للاعبي VIP.')}
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {GAME_THEMES.map((theme) => {
+            const locked = Boolean(theme.vip && !(profile.isVip && systemSettings.vipEnabled));
+            return (
+              <button
+                key={theme.id}
+                onClick={() => {
+                  if (locked) {
+                    toast(tr('This theme is a VIP theme. Get VIP to unlock the full redesign.', 'Ce thème est un thème VIP. Obtenez le VIP pour débloquer le redesign complet.', 'هذا الثيم من ثيمات VIP. اشترك في VIP لفتح التصميم الكامل.'), 'error');
+                    setThemeOpen(false);
+                    go('/vip');
+                    return;
+                  }
+                  updateSettings({ theme: theme.id });
+                }}
+                className={`rounded-xl border p-3 text-start transition ${settings.theme === theme.id ? 'border-accent/70 bg-accent/8' : 'border-line bg-ink-2/40 hover:border-accent/30'} ${locked ? 'cursor-not-allowed opacity-55' : ''}`}
+              >
+                <span className="mb-2 block h-9 w-full rounded-lg" style={{ background: `linear-gradient(120deg, ${theme.from}, ${theme.to})` }} />
+                <span className="flex items-center justify-between text-xs font-semibold text-cream">
+                  <span className="inline-flex items-center gap-1.5">
+                    {theme.name}
+                    {theme.vip && <Icon name="crown" size={11} className="text-gold" />}
+                    {locked && <Icon name="lock" size={11} className="text-muted" />}
+                  </span>
+                  {settings.theme === theme.id && <Icon name="check" size={13} className="text-accent" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -217,7 +261,7 @@ export function Header() {
             type="button"
             onClick={() => setFriendsDrawerOpen(true)}
             aria-label={tr('Friends', 'Amis', 'الأصدقاء')}
-            className="focus-ring relative hidden h-10 w-10 place-items-center rounded-xl border border-line/80 bg-ink-2/50 text-muted transition hover:border-accent/40 hover:text-cream lg:grid"
+            className="focus-ring relative grid h-10 w-10 place-items-center rounded-xl border border-line/80 bg-ink-2/50 text-muted transition hover:border-accent/40 hover:text-cream"
           >
             <Icon name="users" size={17} />
             {attentionCount > 0 ? (

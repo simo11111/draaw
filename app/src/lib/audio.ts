@@ -229,25 +229,31 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
   gameLose: (ac, out) => notes(ac, out, [392, 349, 294], 0.12, 0.24, 'sine', 0.03),
   achievement: (ac, out) => notes(ac, out, [523.25, 659.25, 783.99, 1046.5], 0.09, 0.3, 'triangle', 0.045),
   vipJoin: (ac, out) => {
-    // Royal bells: inharmonic partials, long ring, soft chord underneath.
-    [880, 1174.66, 1567.98, 2093].forEach((freq, i) => bell(ac, out, freq, i * 0.09, 1.1, 0.032));
-    [523.25, 659.25, 783.99].forEach((freq, i) => bell(ac, out, freq, 0.36 + i * 0.04, 1.4, 0.02));
-    noiseBurst(ac, out, { start: 0.36, duration: 0.5, gain: 0.006, freq: 7000 });
+    // Royal Entry: war-drum timpani rolls into a brass chord stab with a string pad.
+    [0, 0.14, 0.28, 0.44].forEach((start, i) => {
+      tone(ac, out, { freq: 110 - i * 8, start, duration: 0.22, type: 'sine', gain: 0.07, endFreq: 48 });
+      noiseBurst(ac, out, { start, duration: 0.06, gain: 0.016, freq: 1500, type: 'bandpass' });
+    });
+    [523.25, 659.25, 783.99].forEach((freq) => brass(ac, out, freq, 0.5, 1.3, 0.02));
+    [261.63, 329.63, 392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.52, duration: 1.5, type: 'sawtooth', gain: 0.011, filterFreq: 1900 }));
+    noiseBurst(ac, out, { start: 0.5, duration: 0.4, gain: 0.008, freq: 6000 });
   },
   vipJoinFanfare: (ac, out) => {
-    [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => brass(ac, out, freq, i * 0.1, 0.42, 0.026));
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => brass(ac, out, freq, 0.62, 1.3, 0.018));
-    noiseBurst(ac, out, { start: 0.62, duration: 0.35, gain: 0.01, freq: 5200 });
-    noiseBurst(ac, out, { start: 1.1, duration: 0.5, gain: 0.006, freq: 7000 });
+    // Victory Horns: heroic horn melody over timpani, ending in a full chord.
+    [392, 392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => brass(ac, out, freq, i * 0.11, 0.46, 0.024));
+    [0, 0.22, 0.44, 0.66].forEach((start) => tone(ac, out, { freq: 98, start, duration: 0.2, type: 'sine', gain: 0.06, endFreq: 46 }));
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => brass(ac, out, freq, 0.78, 1.45, 0.017));
+    [261.63, 329.63, 392].forEach((freq) => tone(ac, out, { freq, start: 0.8, duration: 1.5, type: 'sawtooth', gain: 0.012, filterFreq: 1700 }));
+    noiseBurst(ac, out, { start: 0.78, duration: 0.3, gain: 0.009, freq: 5600 });
   },
   vipJoinSparkle: (ac, out) => {
-    // Music box: sine + octave partial, tiny noise sparkles on the peaks.
-    [1567.98, 2093, 2637, 3135.96, 3520, 3135.96, 2637, 2093, 2349, 2793.83].forEach((freq, i) => {
-      tone(ac, out, { freq, start: i * 0.055, duration: 0.32, type: 'sine', gain: 0.032 });
-      tone(ac, out, { freq: freq * 2, start: i * 0.055, duration: 0.18, type: 'sine', gain: 0.008 });
-      if (i % 3 === 2) noiseBurst(ac, out, { start: i * 0.055, duration: 0.12, gain: 0.008, freq: 8000 });
+    // Crystal Storm: fast harp-run over a trembling string pad, sparse crystal pings.
+    [1567.98, 1760, 2093, 2349.3, 2637, 3135.96, 3520, 4186].forEach((freq, i) => {
+      tone(ac, out, { freq, start: i * 0.05, duration: 0.3, type: 'triangle', gain: 0.026, filterFreq: 6000 });
+      if (i % 2 === 1) noiseBurst(ac, out, { start: i * 0.05, duration: 0.09, gain: 0.007, freq: 8200 });
     });
-    [523.25, 783.99, 1046.5].forEach((freq, i) => bell(ac, out, freq, 0.15 + i * 0.16, 1.0, 0.014));
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => tone(ac, out, { freq, start: 0.3, duration: 1.4, type: 'sawtooth', gain: 0.009, filterFreq: 2100 }));
+    [2793.83, 3520].forEach((freq, i) => bell(ac, out, freq, 0.55 + i * 0.18, 0.9, 0.016));
   },
   vipJoinDrums: (ac, out) => {
     [0, 0.17, 0.34, 0.52, 0.78].forEach((start, i) => {
