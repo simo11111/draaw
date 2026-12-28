@@ -219,7 +219,7 @@ async function route(request: Request, env: AdminEnv, actor: Actor): Promise<Res
       : '';
     const users = await rest(
       env,
-      `profiles?select=id,username,display_name,avatar_url,avatar_seed,avatar_frame,country,role,status,level,xp,points,created_at&order=created_at.desc&limit=${limit}&offset=${offset}${filter}`,
+      `profiles?select=id,username,display_name,avatar_url,avatar_seed,avatar_frame,country,role,status,level,xp,points,created_at,is_vip,vip_until&order=created_at.desc&limit=${limit}&offset=${offset}${filter}`,
     );
     const userRows = (users ?? []) as Array<Record<string, unknown>>;
     const reportCounts: Record<string, { total: number; open: number }> = {};

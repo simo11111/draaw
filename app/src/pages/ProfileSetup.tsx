@@ -31,7 +31,6 @@ export function ProfileSetup() {
     return suggestUsername(cloudUser?.oauthName) || suggestUsername(cloudUser?.email?.split('@')[0]) || '';
   });
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => profile.avatarUrl ?? null);
-  const [useOAuthPhoto, setUseOAuthPhoto] = useState(false);
   const [avatarConfig, setAvatarConfig] = useState<AvatarConfig>(() =>
     normalizeAvatarConfig(profile.avatarConfig ?? { color: profile.avatarColor ?? '#7A1020', eyes: 'happy', mouth: 'smile', accessory: 'none' }),
   );
@@ -84,8 +83,7 @@ export function ProfileSetup() {
     return null;
   })();
 
-  const oauthPhoto = cloudUser?.oauthAvatarUrl ?? null;
-  const effectiveAvatarUrl = avatarUrl ?? (useOAuthPhoto ? oauthPhoto : null);
+  const effectiveAvatarUrl = avatarUrl;
   const canSubmit = displayName.trim().length > 0 && !problem && !isPlaceholder && availability !== 'checking' && availability !== 'taken' && !busy && !photoBusy;
 
   const onPhotoFile = async (file: File | undefined) => {
@@ -108,7 +106,6 @@ export function ProfileSetup() {
         setError(result.error ?? tr('Upload failed.', 'Échec de l’envoi.', 'فشل الرفع.'));
       } else {
         setAvatarUrl(result.url);
-        setUseOAuthPhoto(false);
       }
     } catch {
       setError(tr('Could not process this image.', 'Impossible de traiter cette image.', 'تعذر معالجة هذه الصورة.'));
@@ -265,35 +262,25 @@ export function ProfileSetup() {
                         onChange={(e) => { void onPhotoFile(e.target.files?.[0]); e.target.value = ''; }}
                       />
                     </label>
-                    {oauthPhoto && !avatarUrl && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={useOAuthPhoto ? 'primary' : 'secondary'}
-                        icon="check"
-                        onClick={() => setUseOAuthPhoto((v) => !v)}
-                      >
-                        {useOAuthPhoto
-                          ? tr('Social photo selected', 'Photo sociale choisie', 'تم اختيار الصورة الاجتماعية')
-                          : tr('Use my social photo', 'Utiliser ma photo sociale', 'استخدم صورتي الاجتماعية')}
-                      </Button>
-                    )}
                     {effectiveAvatarUrl && (
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => { setAvatarUrl(null); setUseOAuthPhoto(false); }}
+                        onClick={() => setAvatarUrl(null)}
                       >
                         {tr('Remove photo', 'Supprimer la photo', 'إزالة الصورة')}
                       </Button>
                     )}
                   </div>
                   <p className="mt-1.5 text-[10px] text-muted">
-                    {tr('Upload your own photo, use your Google/Facebook photo, or build a character below.', 'Téléversez votre photo, utilisez votre photo Google/Facebook ou créez un personnage ci-dessous.', 'ارفع صورتك، أو استخدم صورة Google/Facebook، أو اصنع شخصية في الأسفل.')}
+                    {avatarUrl
+                      ? tr('Your photo is your profile picture. Remove it to build a character instead.', 'Votre photo est votre photo de profil. Retirez-la pour créer un personnage à la place.', 'صورتك هي صورة ملفك. احذفها لاختيار شخصية بدلاً من ذلك.')
+                      : tr('Upload your own photo, or build a character below.', 'Téléversez votre photo ou créez un personnage ci-dessous.', 'ارفع صورتك، أو اصنع شخصية في الأسفل.')}
                   </p>
                 </div>
 
+                {!avatarUrl && (
                 <div>
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">
                     {tr('Character avatar', 'Personnage', 'الشخصية')}
@@ -306,6 +293,7 @@ export function ProfileSetup() {
                     />
                   </div>
                 </div>
+                )}
 
                 <div className="border-t border-line/60 pt-4">
                   <Button type="submit" size="lg" className="w-full" icon="play" iconRight="arrowRight" disabled={!canSubmit}>

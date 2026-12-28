@@ -132,6 +132,7 @@ interface JoinOptions {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  isAdmin?: boolean;
   vipBanner?: string;
   vipFrame?: string;
   vipEntrySound?: string;
@@ -231,6 +232,7 @@ export class RoomEngine {
       if (opts.avatarUrl !== undefined) existing.avatarUrl = opts.avatarUrl || undefined;
       if (opts.avatarConfig !== undefined) existing.avatarConfig = opts.avatarConfig;
       if (opts.isVip !== undefined) existing.isVip = opts.isVip;
+      if (opts.isAdmin !== undefined) existing.isAdmin = opts.isAdmin;
       if (opts.vipBanner !== undefined) existing.vipBanner = opts.vipBanner;
       if (opts.vipFrame !== undefined) existing.vipFrame = opts.vipFrame;
       if (opts.vipEntrySound !== undefined) existing.vipEntrySound = opts.vipEntrySound;
@@ -246,6 +248,7 @@ export class RoomEngine {
       avatarUrl: opts.avatarUrl || undefined,
       avatarConfig: opts.avatarConfig,
       isVip: opts.isVip ?? false,
+      isAdmin: opts.isAdmin ?? false,
       vipBanner: opts.vipBanner,
       vipFrame: opts.vipFrame,
       vipEntrySound: opts.vipEntrySound,
@@ -912,6 +915,7 @@ export class RoomEngine {
       isVip: p.isVip,
       vipBanner: p.vipBanner,
       vipEntrySound: p.vipEntrySound,
+      isAdmin: p.isAdmin,
       correctGuesses: p.correctGuesses,
       vipFrame: p.vipFrame,
       score: p.score,

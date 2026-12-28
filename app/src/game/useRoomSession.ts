@@ -267,6 +267,15 @@ export function useRoomSession(code: string): RoomSession {
       recordedRef.current = false;
       return;
     }
+    // Opening a finished room from Recent rooms is for viewing only: it
+    // must never record the match again (matches/wins/XP inflated on every
+    // re-entry). The sessionStorage key also stops a remount re-recording.
+    if (initialPending?.viewResults && (initialPending.code ?? '').toUpperCase() === code.toUpperCase()) return;
+    const recordKey = `mimo-match-recorded:${code}:${room.turnsPlayed}:${room.ranking.map((p) => `${p.id}:${p.score}`).join(',')}`;
+    try {
+      if (sessionStorage.getItem(recordKey)) return;
+      sessionStorage.setItem(recordKey, '1');
+    } catch { /* storage unavailable: recordedRef still guards this mount */ }
     if (recordedRef.current) return;
     recordedRef.current = true;
     if (mode === 'online' && cloudUser) {

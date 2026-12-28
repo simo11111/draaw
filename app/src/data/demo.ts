@@ -84,6 +84,7 @@ export interface LadderPlayer {
   avatarConfig?: { color: string; eyes: string; mouth: string; accessory: string } | null;
   isVip?: boolean;
   vipFrame?: string;
+  role?: string;
   country: string;
   level: number;
   xp: number;

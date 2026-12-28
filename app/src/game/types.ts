@@ -58,6 +58,7 @@ export interface PlayerState {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  isAdmin?: boolean;
   vipFrame?: string;
   vipBanner?: string;
   vipEntrySound?: string;
@@ -130,6 +131,7 @@ export interface PlayerView {
   avatarUrl?: string;
   avatarConfig?: AvatarConfig;
   isVip?: boolean;
+  isAdmin?: boolean;
   correctGuesses?: number;
   vipFrame?: string;
   vipBanner?: string;

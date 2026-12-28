@@ -14,7 +14,7 @@ function presenceOf(friend: Friend): 'online' | 'in_room' | 'offline' {
 
 /** Vertical friends list that slides in from the side; invite right from a row. */
 export function FriendsDrawer() {
-  const { friends, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, setDmFriend, dmUnread, go, tr, dir, systemSettings } = useApp();
+  const { friends, friendsDrawerOpen, setFriendsDrawerOpen, inviteFriendNow, setDmFriend, dmUnread, go, tr, dir, systemSettings, requests, acceptRequest, rejectRequest } = useApp();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -84,6 +84,34 @@ export function FriendsDrawer() {
           </div>
         </div>
 
+        {requests.filter((r) => r.direction === 'in').length > 0 && (
+          <div className="border-b border-line/60 px-4 py-3">
+            <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-gold">
+              <Icon name="bell" size={12} />
+              {tr('Friend requests', 'Demandes d’ami', 'طلبات الصداقة')}
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] font-black text-ink">{requests.filter((r) => r.direction === 'in').length}</span>
+            </div>
+            <ul className="space-y-1">
+              {requests.filter((r) => r.direction === 'in').map((req) => (
+                <li key={req.id} className="flex items-center gap-2.5 rounded-xl border border-gold/25 bg-gold/[0.07] px-2 py-1.5">
+                  <button type="button" className="shrink-0 rounded-full focus-ring" onClick={() => { close(); go('/profile/' + req.username); }} aria-label={tr(`View ${req.displayName}'s profile`, `Voir le profil de ${req.displayName}`, `عرض ملف ${req.displayName}`)}>
+                    <Avatar seed={req.avatar} bg={req.avatarColor} imageUrl={(req as any).avatarUrl} config={(req as any).avatarConfig} name={req.displayName} size={36} vip={Boolean(req.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(req as any).vipFrame} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className={`truncate text-sm font-semibold ${req.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}><bdi>{req.displayName}</bdi></span>
+                      {req.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
+                    </div>
+                    <div className="truncate text-[11px] text-muted" dir="ltr">@{req.username}</div>
+                  </div>
+                  <Button size="sm" icon="check" className="shrink-0 px-2" aria-label={tr('Accept', 'Accepter', 'قبول')} onClick={() => acceptRequest(req.id)} />
+                  <Button size="sm" variant="ghost" icon="x" className="shrink-0 px-2" aria-label={tr('Decline', 'Refuser', 'رفض')} onClick={() => rejectRequest(req.id)} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
           {sorted.length === 0 ? (
             <div className="px-2 py-10 text-center">
@@ -115,7 +143,7 @@ export function FriendsDrawer() {
                       onClick={() => { close(); go('/profile/' + friend.username); }}
                       aria-label={tr(`View ${friend.displayName}'s profile`, `Voir le profil de ${friend.displayName}`, `عرض ملف ${friend.displayName}`)}
                     >
-                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={44} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(friend as any).vipFrame} />
+                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={44} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(friend as any).vipFrame} admin={(friend as any).role === 'admin'} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-ink-2 ${dotClass}`} />
                     </button>
                     <div className="min-w-0 flex-1">

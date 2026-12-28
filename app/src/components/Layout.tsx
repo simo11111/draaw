@@ -189,7 +189,7 @@ export function VolumeButton() {
 }
 
 export function Header() {
-  const { t, tr, go, friends, setFriendsDrawerOpen, requests, dmUnread } = useApp();
+  const { t, tr, go, friends, setFriendsDrawerOpen, requests, dmUnread, profile, systemSettings } = useApp();
   const onlineFriendCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
   const attentionCount = requests.filter((r) => r.direction === 'in').length + Object.values(dmUnread).reduce((sum, n) => sum + n, 0);
   const route = useRoute();
@@ -221,11 +221,23 @@ export function Header() {
           >
             <Icon name="users" size={17} />
             {attentionCount > 0 ? (
-              <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#E54858] px-1 text-[10px] font-bold text-white shadow-[0_0_10px_rgba(229,72,88,0.7)] animate-pulse-soft">{attentionCount > 9 ? '9+' : attentionCount}</span>
+              <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] font-black text-ink shadow-[0_0_10px_rgba(245,198,107,0.7)] animate-pulse-soft">{attentionCount > 9 ? '9+' : attentionCount}</span>
             ) : onlineFriendCount > 0 && (
               <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-success px-1 text-[10px] font-bold text-ink">{onlineFriendCount}</span>
             )}
           </button>
+          {systemSettings.vipEnabled && (
+            <button
+              type="button"
+              onClick={() => go('/vip')}
+              aria-label={profile.isVip ? 'VIP' : tr('Get VIP', 'Obtenir VIP', 'احصل على VIP')}
+              title={profile.isVip ? 'VIP' : tr('Get VIP', 'Obtenir VIP', 'احصل على VIP')}
+              className={`focus-ring inline-flex h-10 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition ${profile.isVip ? 'border-gold bg-gold text-ink shadow-[0_0_16px_rgba(245,198,107,0.45)]' : 'border-gold/50 bg-gold/[0.08] text-gold hover:bg-gold/20'}`}
+            >
+              <Icon name="crown" size={16} />
+              <span className="hidden sm:inline">{profile.isVip ? 'VIP' : tr('Get VIP', 'Obtenir VIP', 'احصل على VIP')}</span>
+            </button>
+          )}
           <LangMenu />
           <VolumeButton />
           <ProfileMenu />
@@ -253,7 +265,7 @@ export function MobileNav() {
               <span className={`relative grid h-7 w-10 place-items-center rounded-lg ${active ? 'bg-accent/12' : ''}`}>
                 <Icon name={item.icon} size={18} />
                 {item.key === 'friends' && attentionCount > 0 && (
-                  <span className="absolute -top-1 -end-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#E54858] px-0.5 text-[9px] font-black text-white shadow-[0_0_8px_rgba(229,72,88,0.8)]">{attentionCount > 9 ? '9+' : attentionCount}</span>
+                  <span className="absolute -top-1 -end-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-0.5 text-[9px] font-black text-ink shadow-[0_0_8px_rgba(245,198,107,0.8)]">{attentionCount > 9 ? '9+' : attentionCount}</span>
                 )}
               </span>
               {t(item.key)}

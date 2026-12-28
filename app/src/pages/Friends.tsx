@@ -198,10 +198,25 @@ export function Friends() {
                 const isBlocked = blocked.some((item) => item.userId === player.id);
                 return (
                   <div key={player.id} className={`animate-message-in flex flex-wrap items-center gap-3 px-4 py-2.5 ${player.isVip && systemSettings.vipEnabled && systemSettings.vipBannerEnabled ? 'vip-row' : ''}`}>
-                    <Avatar seed={player.avatar} imageUrl={player.avatarUrl} bg={player.avatarColor} config={player.avatarConfig} name={player.displayName} size={34} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} />
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-full transition hover:scale-105 focus-ring"
+                      onClick={() => go(`/profile/${player.username}`)}
+                      aria-label={tr(`View ${player.displayName}'s profile`, `Voir le profil de ${player.displayName}`, `عرض ملف ${player.displayName}`)}
+                      title={tr('View profile', 'Voir le profil', 'عرض الملف')}
+                    >
+                      <Avatar seed={player.avatar} imageUrl={player.avatarUrl} bg={player.avatarColor} config={player.avatarConfig} name={player.displayName} size={34} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(player as any).vipFrame} admin={(player as any).role === 'admin'} />
+                    </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className={`truncate text-xs font-semibold ${player.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{player.displayName}</span>
+                        <button
+                          type="button"
+                          onClick={() => go(`/profile/${player.username}`)}
+                          className="min-w-0 truncate text-left text-xs font-semibold transition hover:underline focus-ring rounded"
+                          aria-label={tr(`View ${player.displayName}'s profile`, `Voir le profil de ${player.displayName}`, `عرض ملف ${player.displayName}`)}
+                        >
+                          <span className={player.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}>{player.displayName}</span>
+                        </button>
                         {player.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                         <LevelBadge level={player.level} size="sm" />
                       </div>
@@ -376,7 +391,7 @@ export function Friends() {
                       onClick={() => go('/profile/' + friend.username)}
                       aria-label={tr(`View ${friend.displayName}'s profile`, `Voir le profil de ${friend.displayName}`, `عرض ملف ${friend.displayName}`)}
                     >
-                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={48} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(friend as any).vipFrame} />
+                      <Avatar seed={friend.avatar} bg={friend.avatarColor} imageUrl={friend.avatarUrl} config={(friend as any).avatarConfig} name={friend.displayName} size={48} frame={inRoom ? 'crimson' : 'none'} vip={Boolean(friend.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(friend as any).vipFrame} admin={(friend as any).role === 'admin'} />
                       <span className={`absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 rounded-full border-2 border-card ${dotClass}`} />
                     </button>
                     <div className="min-w-0 flex-1">

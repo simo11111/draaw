@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { levelProgress, rankForLevel, useApp, type PlayerProfile } from '../store';
 import { PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, Modal, Progress, RankEmblem, Segmented, Select, Input, VipBadge } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, Icon, Modal, Progress, RankEmblem, Segmented, Select, Input, VipBadge, AdminBadge } from '../components/ui';
 import { AvatarBuilder, normalizeAvatarConfig } from '../components/AvatarBuilder';
 import { uploadAvatar } from '../lib/supabase';
 import { ACHIEVEMENTS, LADDER, achievementText } from '../data/demo';
@@ -13,7 +13,7 @@ import { isSupabaseConfigured } from '../config';
 import { deleteDrawing, getProfileLikeInfo, listDrawings, toggleProfileLike, type SavedDrawing } from '../lib/social';
 import { fetchProfileByUsername, type CloudProfile } from '../lib/supabase';
 
-import { useRoute } from '../router';
+import { goBack, useRoute } from '../router';
 const FRAMES: PlayerProfile['avatarFrame'][] = ['none', 'bronze', 'silver', 'gold', 'crimson'];
 
 function playerFromCloud(base: PlayerProfile, cloud: CloudProfile): PlayerProfile {
@@ -307,7 +307,9 @@ export function Profile({ username }: { username?: string }) {
             <path d="M120 106c8-16 18-22 30-14M160 92c6-10 14-12 22-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
           <div className="absolute start-5 top-4 flex items-center gap-2">
-            <Badge tone="accent"><Icon name="sparkles" size={10} /> {rank.name} {tr('rank', 'rang', 'رتبة')}</Badge>
+            {requested && (
+              <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => goBack()}>{tr('Back', 'Retour', 'رجوع')}</Button>
+            )}
             {subject.privacy !== 'public' && <Badge tone="neutral"><Icon name="lock" size={10} /> {subject.privacy === 'friends' ? tr('Friends', 'Amis', 'الأصدقاء') : tr('Private', 'Privé', 'خاص')}</Badge>}
           </div>
           <div className="absolute end-4 top-4 flex gap-2">
@@ -331,13 +333,21 @@ export function Profile({ username }: { username?: string }) {
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
             <div className="flex items-end gap-4">
               <div className="rounded-full bg-card p-1">
-                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} vip={Boolean(subject.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={subject.vipFrame} />
+                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} vip={Boolean(subject.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={subject.vipFrame} admin={subject.role === 'admin'} />
               </div>
               <div className="pb-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className={`font-display text-2xl font-extrabold sm:text-3xl ${subject.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{subject.displayName}</h1>
+                  {subject.role === 'admin' && <AdminBadge />}
                   {subject.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
-                  <LevelBadge level={subject.level} />
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5"
+                    style={{ borderColor: `${rank.color}77`, background: `${rank.color}1f`, color: rank.color }}
+                    title={tr('Rank', 'Rang', 'التصنيف')}
+                  >
+                    <RankEmblem tier={rank} size={20} />
+                    <span className="font-display text-[11px] font-bold uppercase tracking-wider">{rank.name}</span>
+                  </span>
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
                   <bdi dir="ltr">@{subject.username}</bdi>

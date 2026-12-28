@@ -40,7 +40,20 @@ export function CreateRoom() {
     return systemSettings.vipRoomThemesAllowed.includes(saved) ? saved : (systemSettings.vipRoomThemesAllowed[0] ?? 'royal');
   });
   const [password, setPassword] = useState('');
-  const [code] = useState(() => makeRoomCode());
+  const [code] = useState(() => {
+    // Keep the same draft code across Back/re-enter until the room is
+    // actually created — it used to regenerate on every mount.
+    const DRAFT_KEY = 'mimo-draft-room-code';
+    try {
+      const saved = sessionStorage.getItem(DRAFT_KEY);
+      if (saved && /^[A-Z0-9]{4,12}$/.test(saved)) return saved;
+      const fresh = makeRoomCode();
+      sessionStorage.setItem(DRAFT_KEY, fresh);
+      return fresh;
+    } catch {
+      return makeRoomCode();
+    }
+  });
 
   const inviteUrl = useMemo(() => {
     const base = `${window.location.origin}${window.location.pathname}`;
@@ -72,6 +85,7 @@ export function CreateRoom() {
       customWords: customWords.split('\n').map((word) => word.trim()).filter(Boolean),
     });
     rememberRoom(code);
+    try { sessionStorage.removeItem('mimo-draft-room-code'); } catch { /* ignore */ }
     go(`/room/${code}`);
   };
 
@@ -90,7 +104,7 @@ export function CreateRoom() {
         kicker={tr('Host a table', 'Créez votre table', 'استضف طاولة')}
         title={tr('Build your room', 'Créez votre salon', 'أنشئ غرفتك')}
         subtitle={tr('Set the pace, pick the words and decide who gets in. You can change lobby settings later.', 'Réglez le rythme, choisissez les mots et décidez qui entre. Les réglages se modifient ensuite.', 'اضبط الإيقاع، اختر الكلمات، وقرر من يدخل. يمكنك تعديل إعدادات الردهة لاحقًا.')}
-        action={<Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => go('/lobby')} className="rtl:flex-row-reverse">{t('back')}</Button>}
+
       />
 
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">

@@ -587,7 +587,11 @@ export class RoomDO {
       if (events.some((event) => event.type === 'gameEnd')) await this.persistMatch(engine);
       await this.persist();
       await this.scheduleAlarm();
-      if (message.t !== 'stroke') await this.syncLobby();
+      // The directory entry only changes when membership/phase changes.
+      // Chat/guesses/reactions must not wait on a lobby round-trip — that
+      // stall is what made lobby messages hang until someone refreshed.
+      const syncTypes = new Set(['start', 'again', 'choose', 'skip', 'settings', 'kick', 'unkick', 'leave']);
+      if (syncTypes.has(message.t)) void this.syncLobby();
     }
   }
 
@@ -779,9 +783,9 @@ export class RoomDO {
           try { other.close(4001, 'reconnected elsewhere'); } catch { /* ignore */ }
         }
       }
-      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame, vipEntrySound: requesterVipEntrySound });
+      engine.addPlayer(playerId, name || existing?.name || 'Player', avatar, { isHost: existing?.isHost, avatarUrl, avatarConfig, isVip: requesterIsVip, isAdmin: requesterIsAdmin, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame, vipEntrySound: requesterVipEntrySound });
     } else {
-      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig, isVip: requesterIsVip, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame, vipEntrySound: requesterVipEntrySound });
+      engine.addPlayer(playerId, name, avatar, { isHost: engine.players.size === 0, avatarUrl, avatarConfig, isVip: requesterIsVip, isAdmin: requesterIsAdmin, vipBanner: requesterVipBanner, vipFrame: requesterVipFrame, vipEntrySound: requesterVipEntrySound });
     }
 
     const freshToken = crypto.randomUUID();
@@ -794,7 +798,7 @@ export class RoomDO {
     this.broadcastState();
     await this.persist();
     await this.scheduleAlarm();
-    await this.syncLobby();
+    void this.syncLobby();
   }
 
   /** Publishes a safe room summary to the public directory (never the password or game state). */
@@ -808,6 +812,7 @@ export class RoomDO {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ code: this.code }),
+          signal: AbortSignal.timeout(3000),
         });
         return;
       }

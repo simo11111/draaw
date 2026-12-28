@@ -112,7 +112,7 @@ export interface UserSettings {
   notifications: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
-  theme: 'crimson' | 'ember' | 'rose';
+  theme: 'crimson' | 'ember' | 'rose' | 'inferno' | 'frost' | 'aurora' | 'sakura';
 }
 
 export interface Friend {
@@ -128,6 +128,7 @@ export interface Friend {
   vipBanner?: string;
   vipFrame?: string;
   vipEntrySound?: string;
+  role?: string;
   level: number;
   online: boolean;
   /** Live presence: online, in a room, or offline (stale heartbeat). */
@@ -152,6 +153,7 @@ export interface FriendRequest {
   vipBanner?: string;
   vipFrame?: string;
   vipEntrySound?: string;
+  role?: string;
   level: number;
   direction: 'in' | 'out';
   sentAt: string;
@@ -518,6 +520,7 @@ function mapSocialProfile(profile: SocialState['friends'][number] | SocialInvite
     vipBanner: (profile as any).vipBanner ?? 'royal',
     vipFrame: (profile as any).vipFrame ?? 'ring',
     vipEntrySound: (profile as any).vipEntrySound ?? 'chime',
+    role: (profile as any).role ?? 'player',
     level: profile.level ?? 1,
     country: profile.country ?? '',
   };
@@ -548,6 +551,7 @@ export function stateToStore(
       vipBanner: profile.vipBanner,
       vipFrame: (profile as any).vipFrame,
       vipEntrySound: (profile as any).vipEntrySound,
+      role: (profile as any).role,
       level: profile.level,
       online: presence !== 'offline',
       presence,
@@ -575,6 +579,7 @@ export function stateToStore(
       vipBanner: profile.vipBanner,
       vipFrame: (profile as any).vipFrame,
       vipEntrySound: (profile as any).vipEntrySound,
+      role: (profile as any).role,
       level: profile.level,
       direction,
       sentAt: new Date(request.createdAt).toLocaleDateString(),
@@ -767,7 +772,7 @@ function load(): Persisted {
 interface Toast {
   id: number;
   text: string;
-  tone: 'info' | 'success' | 'error';
+  tone: 'info' | 'success' | 'error' | 'gold';
 }
 
 interface AppStore {
@@ -1289,7 +1294,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const currentLang = dataRef.current.settings.language;
           toast(
             tri(currentLang, senderName ? `New message from ${senderName}` : 'You have a new message', senderName ? `Nouveau message de ${senderName}` : 'Nouveau message', senderName ? `رسالة جديدة من ${senderName}` : 'لديك رسالة جديدة'),
-            'error',
+            'gold',
           );
           playSound('invite', dataRef.current.settings.sound, dataRef.current.settings.soundVolumes);
         }
@@ -1307,7 +1312,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               const currentLang = dataRef.current.settings.language;
               toast(
                 tri(currentLang, `New friend request from ${req.displayName}`, `Nouvelle demande d’ami de ${req.displayName}`, `طلب صداقة جديد من ${req.displayName}`),
-                'error',
+                'gold',
               );
               playSound('invite', dataRef.current.settings.sound, dataRef.current.settings.soundVolumes);
               try {

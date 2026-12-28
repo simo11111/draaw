@@ -216,6 +216,7 @@ interface ProfileRow {
   vip_banner?: string | null;
   vip_frame?: string | null;
   vip_entry_sound?: string | null;
+  role?: string | null;
   vip_room_theme?: string | null;
   level: number;
   country: string | null;
@@ -234,11 +235,12 @@ interface PublicProfile {
   vipRoomTheme: string;
   vipFrame: string;
   vipEntrySound: string;
+  role: string;
   level: number;
   country: string | null;
 }
 
-const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until,vip_banner,vip_room_theme,vip_frame,vip_entry_sound';
+const PROFILE_COLUMNS = 'id,username,display_name,avatar_seed,avatar_color,avatar_url,avatar_config,level,country,is_vip,vip_until,vip_banner,vip_room_theme,vip_frame,vip_entry_sound,role';
 
 function toPublicProfile(row: ProfileRow): PublicProfile {
   return {
@@ -253,6 +255,7 @@ function toPublicProfile(row: ProfileRow): PublicProfile {
     vipBanner: row.vip_banner || 'royal',
     vipFrame: row.vip_frame || 'ring',
     vipEntrySound: row.vip_entry_sound || 'chime',
+    role: row.role || 'player',
     vipRoomTheme: row.vip_room_theme || 'royal',
     level: row.level ?? 1,
     country: row.country ?? null,

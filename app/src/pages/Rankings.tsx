@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { rankForLevel, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, RankEmblem, Select, VipBadge } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, Icon, LevelBadge, RankEmblem, Select, VipBadge, AdminBadge } from '../components/ui';
 import type { LadderPlayer } from '../data/demo';
 import { flagEmoji } from '../lib/format';
 import { isSupabaseConfigured } from '../config';
@@ -35,6 +35,7 @@ export function Rankings() {
     avatarConfig: profile.avatarConfig,
     isVip: profile.isVip,
     vipFrame: (profile as any).vipFrame,
+    role: profile.role,
     country: profile.country,
     level: profile.level,
     xp: profile.xp,
@@ -51,7 +52,7 @@ export function Rankings() {
     }
     let cancelled = false;
     setLiveState('loading');
-    const period = scope === 'friends' ? 'global' : scope === 'country' ? 'country' : scope;
+    const period = scope === 'friends' ? 'global' : scope === 'country' ? 'global' : scope;
     const options =
       scope === 'friends'
         ? { userIds: [profile.id, ...friends.map((friend) => friend.userId).filter((id): id is string => Boolean(id))] }
@@ -88,6 +89,7 @@ export function Rankings() {
         avatarConfig: row.profiles?.avatar_config ?? undefined,
         isVip: Boolean(row.profiles?.is_vip && (!row.profiles?.vip_until || Date.parse(row.profiles.vip_until) > Date.now())),
         vipFrame: row.profiles?.vip_frame || 'ring',
+        role: row.profiles?.role ?? 'player',
         country: row.profiles?.country ?? row.country ?? '',
         level: row.profiles?.level ?? 1,
         xp: row.profiles?.xp ?? 0,
@@ -166,7 +168,7 @@ export function Rankings() {
                 <button type="button" key={player.id} onClick={() => go(`/profile/${player.username}`)} className="flex flex-col items-center rounded-2xl p-1 transition hover:bg-white/[0.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
                   {place === 1 && <Icon name="crown" size={22} className="mb-1 text-gold" />}
                   <div className="relative mb-1.5">
-                    <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.displayName} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(player as any).vipFrame} />
+                    <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.displayName} size={place === 1 ? 64 : 48} frame={place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(player as any).vipFrame} admin={(player as any).role === 'admin'} />
                     <span className={`absolute -bottom-1 start-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full border-2 border-card font-display text-[9px] font-extrabold ${place === 1 ? 'bg-gold text-[#2b1a05]' : place === 2 ? 'bg-[#c7c9d1] text-[#2a2b31]' : 'bg-[#b87b52] text-[#2a1608]'}`}>{place}</span>
                   </div>
                   <div className="max-w-full truncate text-center text-xs font-bold text-cream sm:text-sm">{player.displayName}</div>
@@ -233,12 +235,13 @@ export function Rankings() {
                 <span className={`text-center font-display text-sm font-bold ${place === 1 ? 'text-gold' : place <= 3 ? 'text-cream' : 'text-muted'}`}>{place}</span>
                 <button type="button" onClick={() => go(`/profile/${player.username}`)} className="flex min-w-0 items-center gap-2.5 text-start sm:gap-3">
                   <div className="relative shrink-0">
-                    <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.displayName} size={32} frame={isYou ? profile.avatarFrame : 'none'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(player as any).vipFrame} />
+                    <Avatar seed={player.avatar} imageUrl={(player as any).avatarUrl} config={(player as any).avatarConfig} name={player.displayName} size={32} frame={isYou ? profile.avatarFrame : 'none'} vip={Boolean(player.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(player as any).vipFrame} admin={(player as any).role === 'admin'} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className={`truncate text-xs font-semibold ${player.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{player.displayName}</span>
-                      {player.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
+                      {(player as any).role === 'admin' && <AdminBadge />}
+                {player.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                       {isYou && <Badge tone="accent">{tr('You', 'Vous', 'أنت')}</Badge>}
                       <span className="sm:hidden"><LevelBadge level={player.level} size="sm" /></span>
                     </div>

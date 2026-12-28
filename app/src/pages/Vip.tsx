@@ -4,6 +4,7 @@ import { PageHeader, PageShell } from '../components/Layout';
 import { Avatar, Button, Card, Icon, Modal, VipBadge } from '../components/ui';
 import { VIP_BANNER_STYLES, VIP_ENTRY_SOUNDS, VIP_FRAME_STYLES, VIP_ROOM_THEMES } from '../lib/social';
 import { playVipJoinSound } from '../lib/audio';
+import { findPlayerByUsername } from '../lib/supabase';
 
 const STYLE_NAMES: Record<string, [string, string, string]> = {
   royal: ['Royal', 'Royal', 'ملكي'],
@@ -34,7 +35,7 @@ const THEME_BG: Record<string, string> = {
 };
 
 export function Vip() {
-  const { profile, isGuest, cloudUser, systemSettings, tr, go, updateProfile, toast } = useApp();
+  const { profile, isGuest, cloudUser, systemSettings, tr, go, updateProfile, toast, friends, setDmFriend, sendFriendRequestToId } = useApp();
   const [plan, setPlan] = useState<'monthly' | 'yearly' | 'lifetime' | null>(null);
 
   const plans = [
@@ -237,7 +238,7 @@ export function Vip() {
                   const allowed = systemSettings.vipEntrySoundsAllowed.includes(style);
                   const selected = ((profile as any).vipEntrySound ?? 'chime') === style;
                   const names: Record<string, [string, string, string]> = {
-                    chime: ['Chime', 'Carillon', 'رنين'],
+                    chime: ['Royal Bell', 'Cloche royale', 'جرس ملكي'],
                     fanfare: ['Fanfare', 'Fanfare', 'احتفالي'],
                     sparkle: ['Sparkle', 'Étincelle', 'بريق'],
                     drums: ['Drums', 'Tambours', 'طبول'],
@@ -343,7 +344,21 @@ export function Vip() {
                 )}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button size="sm" icon="users" onClick={() => { setPlan(null); go('/friends'); }}>{tr('Find the admin', 'Trouver l’admin', 'ابحث عن الأدمن')}</Button>
+                <Button size="sm" icon="chat" onClick={() => void (async () => {
+                  const target = await findPlayerByUsername(systemSettings.adminContactUsername);
+                  if (!target) {
+                    toast(tr('Admin account not found. Ask the support team.', 'Compte admin introuvable. Contactez le support.', 'حساب الأدمن غير موجود. تواصل مع الدعم.'), 'error');
+                    return;
+                  }
+                  const existing = friends.find((f) => f.userId === target.id);
+                  setPlan(null);
+                  if (existing) {
+                    setDmFriend(existing);
+                  } else {
+                    sendFriendRequestToId(target.id);
+                    toast(tr('Friend request sent to the admin. Once accepted, open the chat with them from Friends to complete your subscription.', 'Demande d’ami envoyée à l’admin. Une fois acceptée, ouvrez la discussion depuis Amis pour finaliser votre abonnement.', 'تم إرسال طلب الصداقة إلى الأدمن. بعد قبوله، افتح المحادثة معه من الأصدقاء لإتمام اشتراكك.'), 'success');
+                  }
+                })()}>{tr('Chat with the admin', 'Discuter avec l’admin', 'تحدث مع الأدمن')}</Button>
                 <Button size="sm" variant="secondary" icon="copy" onClick={async () => { try { await navigator.clipboard.writeText(systemSettings.adminContactUsername); toast(tr('Admin username copied', 'Pseudo admin copié', 'تم نسخ اسم الأدمن'), 'success'); } catch { /* clipboard unavailable */ } }}>{tr('Copy username', 'Copier le pseudo', 'انسخ الاسم')}</Button>
               </div>
             </div>

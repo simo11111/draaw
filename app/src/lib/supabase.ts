@@ -145,6 +145,7 @@ export interface LadderRow {
     avatar_url?: string | null;
     avatar_config?: { color: string; eyes: string; mouth: string; accessory: string } | null;
     vip_frame?: string | null;
+    role?: string | null;
     level: number;
     xp: number;
     country: string | null;
@@ -164,7 +165,7 @@ export async function fetchLeaderboard(
   if (options.userIds && options.userIds.length === 0) return [];
   let query = supabase
     .from('rankings')
-    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,avatar_url,avatar_config,level,xp,country,status,is_vip,vip_until,vip_frame)')
+    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,avatar_url,avatar_config,level,xp,country,status,is_vip,vip_until,vip_frame,role)')
     .eq('period', period)
     .order('points', { ascending: false })
     .order('wins', { ascending: false })
@@ -249,7 +250,7 @@ export interface CloudSettings {
   notifications: boolean;
   reduced_motion: boolean;
   high_contrast: boolean;
-  theme: 'crimson' | 'ember' | 'rose';
+  theme: 'crimson' | 'ember' | 'rose' | 'inferno' | 'frost' | 'aurora' | 'sakura';
 }
 
 export async function fetchCloudSettings(userId: string): Promise<CloudSettings | null> {

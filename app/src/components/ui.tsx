@@ -181,7 +181,7 @@ function Mascot({ variant }: { variant: string }) {
   }
 }
 
-export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', config, className = '', vip = false, vipFrame = 'ring' }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; config?: AvatarConfig | null; className?: string; vip?: boolean; vipFrame?: string }) {
+export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', config, className = '', vip = false, vipFrame = 'ring', admin = false }: { seed: string; imageUrl?: string | null; bg?: string | null; name?: string; size?: number; frame?: 'none' | 'bronze' | 'silver' | 'gold' | 'crimson'; config?: AvatarConfig | null; className?: string; vip?: boolean; vipFrame?: string; admin?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const image = resolveAvatarImage(seed, imageUrl);
   const palette = avatarPalette(seed, bg);
@@ -204,7 +204,7 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
     : 'vip-ring';
   return (
     <span className={`relative inline-grid shrink-0 place-items-center ${className}`}>
-    {vip && <span aria-hidden="true" className={vipFrameClass} />}
+    {(vip || admin) && <span aria-hidden="true" className={admin ? 'admin-frame' : vipFrameClass} />}
     {vip && (
       <span aria-hidden="true" className="animate-float-slow pointer-events-none absolute -top-1 -end-1 z-10 text-gold">
         <Icon name="sparkles" size={Math.max(10, Math.round(size / 3))} />
@@ -241,6 +241,14 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
 }
 
 /** Small crown chip shown next to VIP players' names. */
+export function AdminBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[#e54858]/60 bg-[#e54858]/15 px-1.5 py-px text-[9px] font-black tracking-wider text-[#ff8a94]" title="Admin">
+      <Icon name="shield" size={10} /> ADMIN
+    </span>
+  );
+}
+
 export function VipBadge() {
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-gold/50 bg-gold/15 px-1.5 py-px text-[9px] font-black tracking-wider text-gold" title="VIP">
@@ -624,7 +632,7 @@ export function AchievementCelebration({ achievement, onClose }: { achievement: 
   );
 }
 
-export function ToastViewport({ toasts }: { toasts: { id: number; text: string; tone: 'info' | 'success' | 'error' }[] }) {
+export function ToastViewport({ toasts }: { toasts: { id: number; text: string; tone: 'info' | 'success' | 'error' | 'gold' }[] }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2 px-4">
       {toasts.map((toast) => (
@@ -633,12 +641,14 @@ export function ToastViewport({ toasts }: { toasts: { id: number; text: string; 
           className={`animate-slide-up pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm shadow-2xl backdrop-blur-md ${
             toast.tone === 'success'
               ? 'border-success/40 bg-[#12241d]/90 text-success'
-              : toast.tone === 'error'
-                ? 'border-danger/40 bg-[#2a1116]/90 text-danger'
-                : 'border-line bg-card/95 text-cream'
+              : toast.tone === 'gold'
+                ? 'border-gold/60 bg-[#2a2110]/95 text-gold shadow-[0_0_24px_rgba(245,198,107,0.35)]'
+                : toast.tone === 'error'
+                  ? 'border-danger/40 bg-[#2a1116]/90 text-danger'
+                  : 'border-line bg-card/95 text-cream'
           }`}
         >
-          <Icon name={toast.tone === 'success' ? 'check' : toast.tone === 'error' ? 'alert' : 'sparkles'} size={15} />
+          <Icon name={toast.tone === 'success' ? 'check' : toast.tone === 'gold' ? 'bell' : toast.tone === 'error' ? 'alert' : 'sparkles'} size={15} />
           {toast.text}
         </div>
       ))}

@@ -147,9 +147,10 @@ interface ToneOptions {
   type?: OscillatorType;
   gain?: number;
   endFreq?: number;
+  filterFreq?: number;
 }
 
-function tone(ac: AudioContext, out: AudioNode, { freq, start, duration, type = 'sine', gain = 0.04, endFreq }: ToneOptions): void {
+function tone(ac: AudioContext, out: AudioNode, { freq, start, duration, type = 'sine', gain = 0.04, endFreq, filterFreq }: ToneOptions): void {
   const at = ac.currentTime + start;
   const osc = ac.createOscillator();
   const amp = ac.createGain();
@@ -159,9 +160,53 @@ function tone(ac: AudioContext, out: AudioNode, { freq, start, duration, type = 
   amp.gain.setValueAtTime(0.0001, at);
   amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), at + 0.015);
   amp.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-  osc.connect(amp).connect(out);
+  if (filterFreq) {
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = filterFreq;
+    osc.connect(filter).connect(amp).connect(out);
+  } else {
+    osc.connect(amp).connect(out);
+  }
   osc.start(at);
   osc.stop(at + duration + 0.02);
+}
+
+let noiseBuffer: AudioBuffer | null = null;
+
+function noiseBurst(ac: AudioContext, out: AudioNode, opts: { start: number; duration: number; gain?: number; freq: number; type?: BiquadFilterType }): void {
+  if (!noiseBuffer) {
+    noiseBuffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const at = ac.currentTime + opts.start;
+  const src = ac.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+  const filter = ac.createBiquadFilter();
+  filter.type = opts.type ?? 'highpass';
+  filter.frequency.value = opts.freq;
+  const amp = ac.createGain();
+  amp.gain.setValueAtTime(0.0001, at);
+  amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain ?? 0.02), at + 0.012);
+  amp.gain.exponentialRampToValueAtTime(0.0001, at + opts.duration);
+  src.connect(filter).connect(amp).connect(out);
+  src.start(at);
+  src.stop(at + opts.duration + 0.02);
+}
+
+/** Bell-like tone: fundamental plus inharmonic partials with long decay. */
+function bell(ac: AudioContext, out: AudioNode, freq: number, start: number, duration: number, gain = 0.035): void {
+  tone(ac, out, { freq, start, duration, type: 'sine', gain });
+  tone(ac, out, { freq: freq * 2.76, start, duration: duration * 0.55, type: 'sine', gain: gain * 0.35 });
+  tone(ac, out, { freq: freq * 5.4, start, duration: duration * 0.3, type: 'sine', gain: gain * 0.14 });
+}
+
+/** Brass-ish tone: detuned saw pair through a lowpass. */
+function brass(ac: AudioContext, out: AudioNode, freq: number, start: number, duration: number, gain = 0.024): void {
+  tone(ac, out, { freq, start, duration, type: 'sawtooth', gain, filterFreq: 1200 });
+  tone(ac, out, { freq: freq * 1.007, start, duration, type: 'sawtooth', gain: gain * 0.7, filterFreq: 1200 });
 }
 
 function notes(ac: AudioContext, out: AudioNode, freqs: number[], step: number, duration: number, type: OscillatorType, gain: number): void {
@@ -184,41 +229,63 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
   gameLose: (ac, out) => notes(ac, out, [392, 349, 294], 0.12, 0.24, 'sine', 0.03),
   achievement: (ac, out) => notes(ac, out, [523.25, 659.25, 783.99, 1046.5], 0.09, 0.3, 'triangle', 0.045),
   vipJoin: (ac, out) => {
-    notes(ac, out, [880, 1174.66, 1567.98, 2093, 2637], 0.08, 0.55, 'sine', 0.04);
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => tone(ac, out, { freq, start: 0.34 + i * 0.03, duration: 1.15, type: 'triangle', gain: 0.02 }));
+    // Royal bells: inharmonic partials, long ring, soft chord underneath.
+    [880, 1174.66, 1567.98, 2093].forEach((freq, i) => bell(ac, out, freq, i * 0.09, 1.1, 0.032));
+    [523.25, 659.25, 783.99].forEach((freq, i) => bell(ac, out, freq, 0.36 + i * 0.04, 1.4, 0.02));
+    noiseBurst(ac, out, { start: 0.36, duration: 0.5, gain: 0.006, freq: 7000 });
   },
   vipJoinFanfare: (ac, out) => {
-    notes(ac, out, [392, 392, 523.25, 659.25, 783.99, 1046.5, 1318.5], 0.11, 0.5, 'square', 0.026);
-    [196, 261.63, 329.63].forEach((freq) => tone(ac, out, { freq, start: 0.62, duration: 1.2, type: 'sawtooth', gain: 0.016 }));
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => tone(ac, out, { freq, start: 0.66, duration: 1.25, type: 'triangle', gain: 0.022 }));
+    [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => brass(ac, out, freq, i * 0.1, 0.42, 0.026));
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => brass(ac, out, freq, 0.62, 1.3, 0.018));
+    noiseBurst(ac, out, { start: 0.62, duration: 0.35, gain: 0.01, freq: 5200 });
+    noiseBurst(ac, out, { start: 1.1, duration: 0.5, gain: 0.006, freq: 7000 });
   },
   vipJoinSparkle: (ac, out) => {
-    notes(ac, out, [1567.98, 2093, 2637, 3135.96, 3520, 3135.96, 2637, 2093, 2349, 2793.83], 0.055, 0.3, 'triangle', 0.034);
-    [523.25, 783.99, 1046.5].forEach((freq, i) => tone(ac, out, { freq, start: 0.15 + i * 0.16, duration: 0.9, type: 'sine', gain: 0.016 }));
+    // Music box: sine + octave partial, tiny noise sparkles on the peaks.
+    [1567.98, 2093, 2637, 3135.96, 3520, 3135.96, 2637, 2093, 2349, 2793.83].forEach((freq, i) => {
+      tone(ac, out, { freq, start: i * 0.055, duration: 0.32, type: 'sine', gain: 0.032 });
+      tone(ac, out, { freq: freq * 2, start: i * 0.055, duration: 0.18, type: 'sine', gain: 0.008 });
+      if (i % 3 === 2) noiseBurst(ac, out, { start: i * 0.055, duration: 0.12, gain: 0.008, freq: 8000 });
+    });
+    [523.25, 783.99, 1046.5].forEach((freq, i) => bell(ac, out, freq, 0.15 + i * 0.16, 1.0, 0.014));
   },
   vipJoinDrums: (ac, out) => {
-    [0, 0.17, 0.34, 0.52, 0.78].forEach((start, i) => tone(ac, out, { freq: i === 4 ? 130 : 95, start, duration: i === 4 ? 0.5 : 0.17, type: 'sine', gain: i === 4 ? 0.11 : 0.075, endFreq: 42 }));
-    notes(ac, out, [196, 261.63, 329.63, 392], 0.13, 0.55, 'square', 0.024);
+    [0, 0.17, 0.34, 0.52, 0.78].forEach((start, i) => {
+      tone(ac, out, { freq: i === 4 ? 130 : 95, start, duration: i === 4 ? 0.5 : 0.17, type: 'sine', gain: i === 4 ? 0.11 : 0.075, endFreq: 42 });
+      noiseBurst(ac, out, { start, duration: 0.07, gain: 0.02, freq: 1600, type: 'bandpass' });
+    });
+    [196, 261.63, 329.63, 392].forEach((freq, i) => brass(ac, out, freq, i * 0.13, 0.5, 0.022));
     [392, 523.25, 659.25, 783.99].forEach((freq) => tone(ac, out, { freq, start: 0.56, duration: 1.3, type: 'triangle', gain: 0.02 }));
   },
   vipJoinMagic: (ac, out) => {
-    notes(ac, out, [1318.5, 1567.98, 1760, 2093, 2349.3, 2637, 3135.96, 3520, 4186], 0.06, 0.34, 'triangle', 0.03);
-    [1046.5, 1318.5, 1567.98, 2093].forEach((freq, i) => tone(ac, out, { freq, start: 0.42 + i * 0.09, duration: 1.25, type: 'sine', gain: 0.018 }));
-    tone(ac, out, { freq: 523.25, start: 0.5, duration: 1.4, type: 'sine', gain: 0.014 });
+    // Harp glissando + shimmering noise tail.
+    [1318.5, 1567.98, 1760, 2093, 2349.3, 2637, 3135.96, 3520, 4186].forEach((freq, i) => {
+      tone(ac, out, { freq, start: i * 0.055, duration: 0.4, type: 'triangle', gain: 0.028, filterFreq: 5200 });
+      tone(ac, out, { freq: freq * 2, start: i * 0.055, duration: 0.2, type: 'sine', gain: 0.007 });
+    });
+    [1046.5, 1318.5, 1567.98, 2093].forEach((freq, i) => bell(ac, out, freq, 0.42 + i * 0.09, 1.3, 0.016));
+    noiseBurst(ac, out, { start: 0.45, duration: 1.1, gain: 0.005, freq: 6500 });
   },
   vipJoinAnime: (ac, out) => {
-    // Heroic anime-OP entrance: rising pentatonic run, lead melody, sustained chord, sparkle tail.
-    notes(ac, out, [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98], 0.07, 0.42, 'triangle', 0.034);
-    [1046.5, 1174.66, 1318.5, 1567.98, 2093].forEach((freq, i) => tone(ac, out, { freq, start: 0.4 + i * 0.11, duration: 0.55, type: 'square', gain: 0.016 }));
-    [261.63, 329.63, 392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.42, duration: 1.5, type: 'triangle', gain: 0.018 }));
-    [3135.96, 3520, 4186].forEach((freq, i) => tone(ac, out, { freq, start: 0.85 + i * 0.12, duration: 0.5, type: 'sine', gain: 0.02 }));
+    // Anime-OP entrance: synth arpeggio, filtered lead, sub bass, hats, sparkle tail.
+    notes(ac, out, [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98], 0.07, 0.4, 'triangle', 0.03);
+    [1046.5, 1174.66, 1318.5, 1567.98, 2093].forEach((freq, i) => {
+      tone(ac, out, { freq, start: 0.4 + i * 0.11, duration: 0.55, type: 'square', gain: 0.015, filterFreq: 2600 });
+      noiseBurst(ac, out, { start: 0.4 + i * 0.11, duration: 0.06, gain: 0.008, freq: 7500 });
+    });
+    tone(ac, out, { freq: 130.81, start: 0.4, duration: 1.4, type: 'sawtooth', gain: 0.02, filterFreq: 500 });
+    [261.63, 329.63, 392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.42, duration: 1.5, type: 'triangle', gain: 0.016 }));
+    [3135.96, 3520, 4186].forEach((freq, i) => bell(ac, out, freq, 0.85 + i * 0.12, 0.7, 0.016));
   },
   vipJoinHero: (ac, out) => {
     // Power-up riser into an impact chord with a shimmer tail.
-    tone(ac, out, { freq: 180, start: 0, duration: 0.55, type: 'sawtooth', gain: 0.02, endFreq: 920 });
+    tone(ac, out, { freq: 180, start: 0, duration: 0.55, type: 'sawtooth', gain: 0.026, endFreq: 920, filterFreq: 3200 });
+    noiseBurst(ac, out, { start: 0.1, duration: 0.45, gain: 0.008, freq: 3000 });
     tone(ac, out, { freq: 65, start: 0.52, duration: 0.55, type: 'sine', gain: 0.09, endFreq: 38 });
-    [130.81, 196, 261.63, 392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.52, duration: 1.35, type: 'triangle', gain: 0.024 }));
-    [1567.98, 2093, 2637].forEach((freq, i) => tone(ac, out, { freq, start: 0.72 + i * 0.13, duration: 0.6, type: 'sine', gain: 0.022 }));
+    noiseBurst(ac, out, { start: 0.52, duration: 0.22, gain: 0.03, freq: 900, type: 'bandpass' });
+    [130.81, 196, 261.63].forEach((freq) => brass(ac, out, freq, 0.52, 1.3, 0.02));
+    [392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.52, duration: 1.35, type: 'triangle', gain: 0.024 }));
+    [1567.98, 2093, 2637].forEach((freq, i) => bell(ac, out, freq, 0.72 + i * 0.13, 0.8, 0.02));
   },
   vipInvite: (ac, out) => notes(ac, out, [1046.5, 1318.5, 1567.98, 2093, 2637], 0.08, 0.4, 'triangle', 0.04),
   fill: (ac, out) => tone(ac, out, { freq: 300, start: 0, duration: 0.16, type: 'sine', gain: 0.028, endFreq: 620 }),
