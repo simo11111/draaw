@@ -333,11 +333,11 @@ export function Profile({ username }: { username?: string }) {
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
             <div className="flex items-end gap-4">
               <div className="rounded-full bg-card p-1">
-                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={92} frame={subject.avatarFrame} vip={Boolean(subject.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={subject.vipFrame} admin={subject.role === 'admin'} />
+                <Avatar seed={subject.avatar} imageUrl={subject.avatarUrl} bg={subject.avatarColor} config={subject.avatarConfig} name={subject.displayName} size={84} frame={subject.avatarFrame} vip={Boolean(subject.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={subject.vipFrame} admin={subject.role === 'admin'} />
               </div>
               <div className="pb-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className={`font-display text-2xl font-extrabold sm:text-3xl ${subject.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{subject.displayName}</h1>
+                  <h1 className={`font-display text-2xl font-extrabold leading-tight sm:text-3xl ${subject.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{subject.displayName}</h1>
                   {subject.role === 'admin' && <AdminBadge />}
                   {subject.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
                   <span
@@ -619,6 +619,7 @@ export function Profile({ username }: { username?: string }) {
             <p className="mt-1.5 text-[10px] text-muted">{tr('A real photo is shown first. Without a photo, your character avatar is used.', 'Une vraie photo est affichée en premier. Sans photo, votre personnage est utilisé.', 'تُعرض الصورة الحقيقية أولاً. بدون صورة يتم استخدام شخصيتك.')}</p>
           </div>
 
+          {!draft.avatarUrl && (
           <div>
             <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Character avatar', 'Personnage', 'الشخصية')}</span>
             <div className="rounded-xl border border-line/60 bg-ink-2/40 p-4">
@@ -629,6 +630,7 @@ export function Profile({ username }: { username?: string }) {
               />
             </div>
           </div>
+          )}
 
           <div>
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">{tr('Avatar frame', "Cadre d'avatar", 'إطار الصورة')}</span>

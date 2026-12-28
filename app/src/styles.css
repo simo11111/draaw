@@ -325,13 +325,61 @@
 @media (prefers-reduced-motion: reduce) {
   .achievement-medallion-on, .achievement-medallion-on::after { animation: none; }
 }
+.vip-frame-nebula {
+  position:absolute; inset:-4px; border-radius:9999px; padding:3px;
+  background: conic-gradient(from 0deg, #7c3aed, #2563eb, #06b6d4, #db2777, #7c3aed);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-rotate 9s linear infinite;
+  filter: drop-shadow(0 0 7px rgba(124,58,237,0.65));
+  pointer-events:none;
+}
+.vip-frame-nebula::before, .vip-frame-nebula::after {
+  content:''; position:absolute; width:6px; height:6px; border-radius:9999px;
+  box-shadow:0 0 8px currentColor;
+}
+.vip-frame-nebula::before { top:-2px; left:50%; margin-left:-3px; background:#a5f3fc; color:#a5f3fc; }
+.vip-frame-nebula::after { bottom:-2px; right:12%; background:#fbcfe8; color:#fbcfe8; }
+.vip-frame-phoenix {
+  position:absolute; inset:-3px; border-radius:9999px; padding:3px;
+  background: conic-gradient(from 0deg, #f97316, #dc2626, #facc15, #ea580c, #ef4444, #f97316);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-rotate 2s linear infinite reverse, vip-flicker 0.9s ease-in-out infinite;
+  pointer-events:none;
+}
+.vip-frame-phoenix::before {
+  content:'✦'; position:absolute; top:-5px; right:16%; font-size:10px; line-height:1; color:#fdba74;
+  text-shadow:0 0 7px rgba(249,115,22,0.95);
+  animation: vip-twinkle 1.3s ease-in-out infinite;
+}
+.vip-frame-crystal {
+  position:absolute; inset:-4px; border-radius:9999px; padding:2.5px;
+  background: conic-gradient(from 45deg, #ffffff, #a5f3fc 25%, #67e8f9 45%, #e0f2fe 65%, #ffffff 85%, #cffafe);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: vip-prism 8s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(103,232,249,0.7));
+  pointer-events:none;
+}
+.vip-frame-crystal::after {
+  content:'✦'; position:absolute; top:-4px; left:18%; font-size:11px; line-height:1; color:#a5f3fc;
+  text-shadow:0 0 7px rgba(103,232,249,0.95);
+  animation: vip-twinkle 1.5s ease-in-out infinite;
+}
 .vip-frame-selector {
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px;
 }
 @media (max-width: 640px){ .vip-frame-selector{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .vip-ring, .vip-name, .vip-frame-glow, .vip-frame-orbit, .vip-frame-sparkles, .vip-frame-rainbow, .vip-frame-aurora, .vip-frame-inferno, .vip-frame-prism, .vip-frame-sakura, .vip-entry-spark, .vip-entry-sweep, .vip-entry-ring, .room-theme-drift { animation: none; }
+  .vip-ring, .vip-name, .vip-frame-glow, .vip-frame-orbit, .vip-frame-sparkles, .vip-frame-rainbow, .vip-frame-aurora, .vip-frame-inferno, .vip-frame-prism, .vip-frame-sakura, .vip-frame-nebula, .vip-frame-phoenix, .vip-frame-crystal, .vip-entry-spark, .vip-entry-sweep, .vip-entry-ring, .room-theme-drift { animation: none; }
 }
 
 /* VIP join banner: big animated entrance bar, one gradient per style. */

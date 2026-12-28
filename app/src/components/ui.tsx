@@ -201,6 +201,9 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
     : vipFrame === 'inferno' ? 'vip-frame-inferno'
     : vipFrame === 'prism' ? 'vip-frame-prism'
     : vipFrame === 'sakura' ? 'vip-frame-sakura'
+    : vipFrame === 'nebula' ? 'vip-frame-nebula'
+    : vipFrame === 'phoenix' ? 'vip-frame-phoenix'
+    : vipFrame === 'crystal' ? 'vip-frame-crystal'
     : 'vip-ring';
   return (
     <span className={`relative inline-grid shrink-0 place-items-center ${className}`}>
@@ -280,11 +283,11 @@ export function LevelBadge({ level, size = 'md' }: { level: number; size?: 'sm' 
   const rank = rankForLevel(level);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-pill font-display font-bold ${size === 'sm' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'}`}
-      style={{ background: `${rank.color}22`, color: rank.color, border: `1px solid ${rank.color}55` }}
-      title={`Level ${level}`}
+      className={`inline-flex items-center gap-1 rounded-pill font-display font-bold ${size === 'sm' ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-1 text-xs'}`}
+      style={{ background: `${rank.color}22`, color: rank.color, border: `1px solid ${rank.color}66` }}
+      title={`Level ${level} · ${rank.name}`}
     >
-      <Icon name="star" size={size === 'sm' ? 10 : 12} /> {level}
+      <RankEmblem tier={rank} size={size === 'sm' ? 14 : 17} /> {rank.name}
     </span>
   );
 }

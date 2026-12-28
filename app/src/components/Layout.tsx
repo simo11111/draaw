@@ -217,7 +217,7 @@ export function Header() {
             type="button"
             onClick={() => setFriendsDrawerOpen(true)}
             aria-label={tr('Friends', 'Amis', 'الأصدقاء')}
-            className="focus-ring relative grid h-10 w-10 place-items-center rounded-xl border border-line/80 bg-ink-2/50 text-muted transition hover:border-accent/40 hover:text-cream"
+            className="focus-ring relative hidden h-10 w-10 place-items-center rounded-xl border border-line/80 bg-ink-2/50 text-muted transition hover:border-accent/40 hover:text-cream lg:grid"
           >
             <Icon name="users" size={17} />
             {attentionCount > 0 ? (
@@ -244,6 +244,29 @@ export function Header() {
         </div>
       </div>
     </header>
+  );
+}
+
+export function FloatingFriendsButton() {
+  const { friends, requests, dmUnread, setFriendsDrawerOpen, systemSettings, tr } = useApp();
+  const attentionCount = requests.filter((r) => r.direction === 'in').length + Object.values(dmUnread).reduce((sum, n) => sum + n, 0);
+  const onlineCount = friends.filter((friend) => friend.online || friend.presence === 'in_room').length;
+  return (
+    <button
+      type="button"
+      onClick={() => setFriendsDrawerOpen(true)}
+      aria-label={tr('Friends', 'Amis', 'الأصدقاء')}
+      title={tr('Friends', 'Amis', 'الأصدقاء')}
+      className="fixed end-3 top-[38%] z-40 grid h-12 w-12 place-items-center rounded-full border border-gold/50 bg-ink-2/90 text-gold shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-lg transition hover:bg-gold/20 focus-ring lg:hidden"
+    >
+      <Icon name="users" size={20} />
+      {attentionCount > 0 ? (
+        <span className="absolute -top-1 -end-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] font-black text-ink shadow-[0_0_10px_rgba(245,198,107,0.7)]">{attentionCount > 9 ? '9+' : attentionCount}</span>
+      ) : onlineCount > 0 ? (
+        <span className="absolute -top-1 -end-1 grid h-5 min-w-5 place-items-center rounded-full bg-success px-1 text-[10px] font-bold text-ink">{onlineCount}</span>
+      ) : null}
+      {systemSettings.vipEnabled && <span className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-gold/30 animate-pulse-soft" />}
+    </button>
   );
 }
 

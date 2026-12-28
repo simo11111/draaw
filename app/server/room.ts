@@ -505,7 +505,7 @@ export class RoomDO {
         events = engine.guess(att.playerId, cleanText(message.text, 120));
         break;
       case 'chat':
-        events = engine.chat(att.playerId, cleanText(message.text, 160));
+        events = engine.chat(att.playerId, cleanText(message.text, sys.maxChatLength));
         break;
       case 'reaction':
         events = engine.reaction(att.playerId, cleanText(message.emoji, 16));

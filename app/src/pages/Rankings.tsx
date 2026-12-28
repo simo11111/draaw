@@ -164,7 +164,7 @@ export function Rankings() {
               const place = top.findIndex((p) => p.id === player.id) + 1;
               const heights = ['h-16', 'h-24', 'h-12'];
               const rank = rankForLevel(player.level);
-              return (
+                return (
                 <button type="button" key={player.id} onClick={() => go(`/profile/${player.username}`)} className="flex flex-col items-center rounded-2xl p-1 transition hover:bg-white/[0.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
                   {place === 1 && <Icon name="crown" size={22} className="mb-1 text-gold" />}
                   <div className="relative mb-1.5">
@@ -224,7 +224,6 @@ export function Rankings() {
         <div className="divide-y divide-line/40">
           {searched.map((player) => {
             const place = list.findIndex((p) => p.id === player.id) + 1;
-            const rank = rankForLevel(player.level);
             const isYou = player.id === profile.id;
             const friend = friends.find((f) => f.userId === player.id || f.id === player.id || f.username.toLowerCase() === player.username.toLowerCase());
             const incoming = requests.find((r) => r.direction === 'in' && (r.userId === player.id || r.username.toLowerCase() === player.username.toLowerCase()));
@@ -248,13 +247,15 @@ export function Rankings() {
                     <div className="text-[10px] text-muted">@{player.username} · {flagEmoji(player.country)} {player.country}</div>
                   </div>
                 </button>
-                <div className="hidden items-center justify-center gap-1.5 sm:flex">
-                  <RankEmblem tier={rank} size={22} />
+                <div className="hidden items-center justify-center sm:flex">
                   <LevelBadge level={player.level} size="sm" />
                 </div>
                 <span className="hidden text-end text-[11px] text-muted sm:block">{player.xp.toLocaleString()}</span>
                 <span className="hidden text-end text-[11px] text-cream sm:block">{player.wins}</span>
-                <span className="text-end font-display text-xs font-bold text-cream">{player.points.toLocaleString()}</span>
+                <span className="flex flex-col items-end leading-tight">
+                  <span className="font-display text-sm font-bold tabular-nums text-cream">{player.points.toLocaleString()}</span>
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-muted">pts</span>
+                </span>
                 <span className={`hidden text-end text-[10px] font-semibold sm:block ${player.trend > 0 ? 'text-success' : player.trend < 0 ? 'text-danger' : 'text-muted'}`}>
                   {player.trend > 0 ? `+${player.trend}` : player.trend < 0 ? `-${Math.abs(player.trend)}` : '·'}
                 </span>

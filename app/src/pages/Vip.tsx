@@ -35,7 +35,7 @@ const THEME_BG: Record<string, string> = {
 };
 
 export function Vip() {
-  const { profile, isGuest, cloudUser, systemSettings, tr, go, updateProfile, toast, friends, setDmFriend, sendFriendRequestToId } = useApp();
+  const { profile, isGuest, cloudUser, systemSettings, tr, go, updateProfile, toast, friends, setDmFriend } = useApp();
   const [plan, setPlan] = useState<'monthly' | 'yearly' | 'lifetime' | null>(null);
 
   const plans = [
@@ -134,7 +134,7 @@ export function Vip() {
             <Card className="mb-6 p-5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Your VIP frame', 'Votre cadre VIP', 'إطار VIP الخاص بك')}</h2>
               <p className="mt-1 text-[11px] text-muted">{tr('Choose your animated avatar frame. It shows everywhere when VIP is active.', 'Choisissez votre cadre animé. Il s’affiche partout quand le VIP est actif.', 'اختر إطار صورتك المتحرك. يظهر في كل مكان عندما يكون VIP مفعّلاً.')}</p>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                 {VIP_FRAME_STYLES.map((style) => {
                   const allowed = ((systemSettings as any).vipFrameStyles || VIP_FRAME_STYLES).includes(style);
                   const selected = ((profile as any).vipFrame ?? 'ring') === style;
@@ -148,6 +148,9 @@ export function Vip() {
                     inferno: ['Inferno', 'Enfer', 'جحيم'],
                     prism: ['Prism', 'Prisme', 'منشور'],
                     sakura: ['Sakura', 'Sakura', 'ساكورا'],
+                    nebula: ['Nebula', 'Nébuleuse', 'سديم'],
+                    phoenix: ['Phoenix', 'Phénix', 'عنقاء'],
+                    crystal: ['Crystal', 'Cristal', 'كريستال'],
                   };
                   return (
                     <button
@@ -239,8 +242,8 @@ export function Vip() {
                   const selected = ((profile as any).vipEntrySound ?? 'chime') === style;
                   const names: Record<string, [string, string, string]> = {
                     chime: ['Royal Bell', 'Cloche royale', 'جرس ملكي'],
-                    fanfare: ['Fanfare', 'Fanfare', 'احتفالي'],
-                    sparkle: ['Sparkle', 'Étincelle', 'بريق'],
+                    fanfare: ['Epic Orchestra', 'Orchestre épique', 'أوركسترا ملحمية'],
+                    sparkle: ['Crystal Storm', 'Tempête de cristal', 'عاصفة كريستالية'],
                     drums: ['Drums', 'Tambours', 'طبول'],
                     magic: ['Magic', 'Magie', 'سحر'],
                     anime: ['Anime OP', 'Anime OP', 'أنيمي'],
@@ -355,8 +358,19 @@ export function Vip() {
                   if (existing) {
                     setDmFriend(existing);
                   } else {
-                    sendFriendRequestToId(target.id);
-                    toast(tr('Friend request sent to the admin. Once accepted, open the chat with them from Friends to complete your subscription.', 'Demande d’ami envoyée à l’admin. Une fois acceptée, ouvrez la discussion depuis Amis pour finaliser votre abonnement.', 'تم إرسال طلب الصداقة إلى الأدمن. بعد قبوله، افتح المحادثة معه من الأصدقاء لإتمام اشتراكك.'), 'success');
+                    // Admins accept DMs without a friendship round-trip, so the
+                    // subscription chat opens immediately.
+                    setDmFriend({
+                      id: target.id,
+                      userId: target.id,
+                      username: target.username,
+                      displayName: target.display_name || target.username,
+                      avatar: target.avatar_seed || 'fox',
+                      level: target.level ?? 1,
+                      online: false,
+                      status: 'offline',
+                      country: target.country ?? '',
+                    });
                   }
                 })()}>{tr('Chat with the admin', 'Discuter avec l’admin', 'تحدث مع الأدمن')}</Button>
                 <Button size="sm" variant="secondary" icon="copy" onClick={async () => { try { await navigator.clipboard.writeText(systemSettings.adminContactUsername); toast(tr('Admin username copied', 'Pseudo admin copié', 'تم نسخ اسم الأدمن'), 'success'); } catch { /* clipboard unavailable */ } }}>{tr('Copy username', 'Copier le pseudo', 'انسخ الاسم')}</Button>

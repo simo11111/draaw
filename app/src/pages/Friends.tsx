@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { dedupeFriends, socialErrorText, useApp } from '../store';
 import { PageHeader, PageShell } from '../components/Layout';
-import { Avatar, Badge, Button, Card, ConnectionBadge, EmptyState, Icon, LevelBadge, Modal, VipBadge } from '../components/ui';
+import { Avatar, Badge, Button, Card, ConnectionBadge, EmptyState, Icon, LevelBadge, Modal, VipBadge, AdminBadge } from '../components/ui';
 import { searchSocialPlayers, socialEnabled, type SocialProfile } from '../lib/social';
 
 const PRESENCE_LABEL: Record<'online' | 'in_room' | 'offline', [string, string, string]> = {
@@ -39,6 +39,7 @@ export function Friends() {
     isGuest,
   } = useApp();
   const [tab, setTab] = useState<'friends' | 'requests' | 'blocked'>('friends');
+  const [requestsOpen, setRequestsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<SocialProfile[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -159,9 +160,23 @@ export function Friends() {
           />
           {searching && <Icon name="refresh" size={15} className="absolute end-3.5 top-1/2 -translate-y-1/2 animate-spin text-muted" />}
         </div>
-        <Button variant="secondary" icon="users" onClick={() => go('/lobby')}>
-          {tr('Find players in rooms', 'Trouver dans les salons', 'ابحث في الغرف')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRequestsOpen(true)}
+            aria-label={tr('Friend requests', 'Demandes d’ami', 'طلبات الصداقة')}
+            title={tr('Friend requests', 'Demandes d’ami', 'طلبات الصداقة')}
+            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-gold/50 bg-gold/[0.08] text-gold transition hover:bg-gold/20 focus-ring"
+          >
+            <Icon name="bell" size={18} />
+            {incoming.length > 0 && (
+              <span className="absolute -top-1.5 -end-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[10px] font-black text-ink shadow-[0_0_10px_rgba(245,198,107,0.7)]">{incoming.length > 9 ? '9+' : incoming.length}</span>
+            )}
+          </button>
+          <Button variant="secondary" icon="users" onClick={() => go('/lobby')}>
+            {tr('Find players in rooms', 'Trouver dans les salons', 'ابحث في الغرف')}
+          </Button>
+        </div>
       </div>
 
       {search.trim().length > 0 && (
@@ -627,6 +642,59 @@ export function Friends() {
           )}
         </p>
       </Modal>
-    </PageShell>
+          <Modal
+        open={requestsOpen}
+        onClose={() => setRequestsOpen(false)}
+        title={tr('Friend requests', 'Demandes d’ami', 'طلبات الصداقة')}
+      >
+        <div className="space-y-4">
+          <div>
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{tr('Incoming', 'Reçues', 'الواردة')} ({incoming.length})</h3>
+            {incoming.length === 0 ? (
+              <p className="py-2 text-sm text-muted">{tr('No incoming requests.', 'Aucune demande reçue.', 'لا طلبات واردة.')}</p>
+            ) : (
+              <ul className="space-y-2">
+                {incoming.map((request) => (
+                  <li key={request.id} className={`flex items-center gap-2.5 rounded-xl border border-line/60 p-2.5 ${request.isVip && systemSettings.vipEnabled && systemSettings.vipBannerEnabled ? 'vip-row' : ''}`}>
+                    <button type="button" className="shrink-0 rounded-full focus-ring" onClick={() => { setRequestsOpen(false); go(`/profile/${request.username}`); }} aria-label={tr(`View ${request.displayName}'s profile`, `Voir le profil de ${request.displayName}`, `عرض ملف ${request.displayName}`)}>
+                      <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={38} vip={Boolean(request.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(request as any).vipFrame} admin={(request as any).role === 'admin'} />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`truncate text-sm font-semibold ${request.isVip && systemSettings.vipEnabled && systemSettings.vipNameEnabled ? 'vip-name' : 'text-cream'}`}>{request.displayName}</span>
+                        {request.isVip && systemSettings.vipEnabled && systemSettings.vipBadgeEnabled && <VipBadge />}
+                        {(request as any).role === 'admin' && <AdminBadge />}
+                      </div>
+                      <div className="truncate text-[11px] text-muted" dir="ltr">@{request.username} · {request.sentAt}</div>
+                    </div>
+                    <Button size="sm" icon="check" className="shrink-0 px-2" disabled={!socialReady} onClick={() => acceptRequest(request.id)} aria-label={tr('Accept', 'Accepter', 'قبول')} />
+                    <Button size="sm" variant="ghost" icon="x" className="shrink-0 px-2" disabled={!socialReady} onClick={() => rejectRequest(request.id)} aria-label={tr('Decline', 'Refuser', 'رفض')} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{tr('Sent', 'Envoyées', 'المرسلة')} ({outgoing.length})</h3>
+            {outgoing.length === 0 ? (
+              <p className="py-2 text-sm text-muted">{tr('No sent requests.', 'Aucune demande envoyée.', 'لا طلبات مرسلة.')}</p>
+            ) : (
+              <ul className="space-y-2">
+                {outgoing.map((request) => (
+                  <li key={request.id} className="flex items-center gap-2.5 rounded-xl border border-line/60 p-2.5">
+                    <Avatar seed={request.avatar} bg={request.avatarColor} imageUrl={(request as any).avatarUrl} config={(request as any).avatarConfig} name={request.displayName} size={38} vip={Boolean(request.isVip && systemSettings.vipEnabled && systemSettings.vipFrameEnabled)} vipFrame={(request as any).vipFrame} admin={(request as any).role === 'admin'} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold text-cream">{request.displayName}</div>
+                      <div className="truncate text-[11px] text-muted" dir="ltr">@{request.username} · {tr('waiting', 'en attente', 'قيد الانتظار')}</div>
+                    </div>
+                    <Button size="sm" variant="ghost" disabled={!socialReady} onClick={() => rejectRequest(request.id)}>{tr('Cancel', 'Annuler', 'إلغاء')}</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </Modal>
+</PageShell>
   );
 }

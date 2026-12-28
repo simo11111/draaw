@@ -324,6 +324,22 @@ const PACKS: Record<Language, Row[]> = {
     ['لاعب خفة','culture','easy'],['جنية','culture','easy'],['قزم','culture','easy'],
     // extra sports (drawable pack)
     ['كرة قاعدة','sports','easy'],['جمباز','sports','easy'],['تزلج بلوح','sports','easy'],['تنس ريشة','sports','easy'],['تنس طاولة','sports','easy'],
+    // extra common single-word pack (drawable)
+    ['حمامة','animals','easy'],['صقر','animals','easy'],['ضبع','animals','easy'],['ديك','animals','easy'],
+    ['فهد','animals','medium'],['ثور','animals','medium'],
+    ['سكر','food','easy'],['دقيق','food','easy'],['عدس','food','easy'],['حمص','food','easy'],['جوز','food','easy'],
+    ['إبرة','objects','easy'],['حذاء','objects','easy'],['قبعة','objects','easy'],['حقيبة','objects','easy'],['ممحاة','objects','easy'],
+    ['سبورة','objects','easy'],['جرس','objects','easy'],['صندوق','objects','easy'],['مسمار','objects','easy'],['عجلة','objects','easy'],
+    ['مقهى','places','easy'],['قصر','places','easy'],['مدينة','places','easy'],['قرية','places','easy'],['شارع','places','easy'],
+    ['ميدان','places','easy'],
+    ['عاصفة','nature','easy'],
+    ['ركض','actions','easy'],['قفز','actions','easy'],['رقص','actions','easy'],['غناء','actions','easy'],['رسم','actions','easy'],
+    ['قراءة','actions','easy'],['كتابة','actions','easy'],['طبخ','actions','easy'],['أكل','actions','easy'],['شرب','actions','easy'],
+    ['نوم','actions','easy'],['لعب','actions','easy'],['قيادة','actions','easy'],['صيد','actions','easy'],['زراعة','actions','easy'],
+    ['بناء','actions','easy'],['غسل','actions','easy'],
+    ['بطل','culture','easy'],['مزارع','culture','easy'],['صياد','culture','easy'],['رسام','culture','easy'],['مغني','culture','easy'],
+    ['جندي','culture','easy'],['إطفائي','culture','easy'],['نجار','culture','easy'],['حداد','culture','easy'],['خباز','culture','easy'],
+    ['أثقال','sports','easy'],
   ],
   ary: [
     ['مش','animals','easy'],['كلب','animals','easy'],['عود','animals','easy'],['بقرة','animals','easy'],['حولي','animals','easy'],
@@ -423,6 +439,11 @@ const PACKS: Record<Language, Row[]> = {
     // extra sports (drawable pack)
     ['باسكيت','sports','easy'],['ڤولي','sports','easy'],['جمناستيك','sports','easy'],['سكيت','sports','easy'],['بادمينتون','sports','easy'],
     ['ريغبي','sports','easy'],['كريكيت','sports','easy'],['بينغ بونغ','sports','easy'],
+    // extra common Darija pack
+    ['شباك','objects','easy'],
+    ['عدس','food','easy'],['حمص','food','easy'],
+    ['رمل','nature','easy'],['حجر','nature','easy'],['شمس','nature','easy'],['سحاب','nature','easy'],['تلج','nature','easy'],
+    ['مدينة','places','easy'],['زنقة','places','easy'],
   ],
 };
 
@@ -464,6 +485,13 @@ export function wordPool(
     .map((word) => word.trim())
     .filter(Boolean)
     .map((word) => ({ word, language, category: 'custom', difficulty: 'medium' }));
-  const pool = [...base, ...custom];
+  // Arabic/Darija: strongly prefer single drawable words — two-word
+  // phrases are much harder to draw and guess. Custom words always stay.
+  let usable = base;
+  if (language === 'ar' || language === 'ary') {
+    const singles = base.filter((entry) => !/\s/.test(entry.word.trim()));
+    if (singles.length >= 24) usable = singles;
+  }
+  const pool = [...usable, ...custom];
   return pool.length ? pool : WORDS.filter((entry) => entry.language === language);
 }

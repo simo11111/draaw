@@ -7,7 +7,7 @@ import { isSupabaseConfigured } from '../config';
 import { fetchLeaderboard } from '../lib/supabase';
 
 export function Landing() {
-  const { tr, go } = useApp();
+  const { tr, go, systemSettings } = useApp();
   const [liveLadder, setLiveLadder] = useState<LadderPlayer[] | null>(null);
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export function Landing() {
             </h1>
 
             <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-muted sm:text-base">
-              {tr(
+              {systemSettings.welcomeText?.trim() || tr(
                 'One canvas, up to 20 friends and a ticking clock. Sketch a secret word, watch the guesses fly in, and climb the crimson ranks - in English, French, Arabic or Darija.',
                 'Une toile, jusqu’à 20 amis et un chrono. Dessinez un mot secret, regardez les réponses fuser et grimpez dans les rangs écarlates - en anglais, français, arabe ou darija.',
                 'لوحة واحدة، حتى 20 صديقًا ومؤقت يعدّ. ارسم كلمة سرّية، شاهد التخمينات تتوالى، واصعد في الرتب القرمزية - بالإنجليزية أو الفرنسية أو العربية أو الدارجة.',

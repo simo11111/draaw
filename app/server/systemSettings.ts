@@ -55,6 +55,8 @@ export interface SystemSettings {
   guestPlayEnabled: boolean;
   supportContact: string;
   adminContactUsername: string;
+  maxChatLength: number;
+  welcomeText: string;
   vipEntrySoundsAllowed: string[];
   vipEntryFxEnabled: boolean;
 }
@@ -63,7 +65,7 @@ export const VIP_BANNER_STYLES = ['royal', 'neon', 'fire', 'ocean', 'galaxy'] as
 export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
 export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice', 'aurora', 'midnight', 'sakura'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
-export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow', 'aurora', 'inferno', 'prism', 'sakura'] as const;
+export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow', 'aurora', 'inferno', 'prism', 'sakura', 'nebula', 'phoenix', 'crystal'] as const;
 export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle', 'drums', 'magic', 'anime', 'hero'] as const;
 export type VipEntrySound = (typeof VIP_ENTRY_SOUNDS)[number];
 export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
@@ -119,6 +121,8 @@ export const SYSTEM_DEFAULTS: SystemSettings = {
   guestPlayEnabled: true,
   supportContact: '',
   adminContactUsername: '',
+  maxChatLength: 140,
+  welcomeText: '',
   vipEntrySoundsAllowed: [...VIP_ENTRY_SOUNDS],
   vipEntryFxEnabled: true,
 };
@@ -175,6 +179,8 @@ export const SYSTEM_KEY_MAP: Record<keyof SystemSettings, string> = {
   guestPlayEnabled: 'guest_play_enabled',
   supportContact: 'support_contact',
   adminContactUsername: 'admin_contact_username',
+  maxChatLength: 'max_chat_length',
+  welcomeText: 'welcome_text',
   vipEntrySoundsAllowed: 'vip_entry_sounds_allowed',
   vipEntryFxEnabled: 'vip_entry_fx_enabled',
 };
@@ -197,6 +203,7 @@ const RANGES: Partial<Record<keyof SystemSettings, [number, number]>> = {
   inviteTtlMinutes: [1, 120],
   reportCooldownSeconds: [0, 3600],
   savedDrawingsMax: [1, 10],
+  maxChatLength: [40, 500],
   vipSavedDrawingsMax: [1, 30],
 };
 
@@ -223,7 +230,7 @@ const BOOL_KEYS: (keyof SystemSettings)[] = [
   'vipEntryFxEnabled',
 ];
 
-const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice', 'supportContact', 'adminContactUsername'];
+const STRING_KEYS: (keyof SystemSettings)[] = ['announcementText', 'maintenanceText', 'vipMonthlyPrice', 'vipYearlyPrice', 'vipLifetimePrice', 'supportContact', 'adminContactUsername', 'welcomeText'];
 
 /** Validate an admin-supplied partial settings object (camelCase keys). */
 export function sanitizeSystemSettings(input: unknown): Partial<SystemSettings> {

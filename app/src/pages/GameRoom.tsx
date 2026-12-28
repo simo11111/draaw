@@ -153,7 +153,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
   onGuess: (text: string) => void;
   onChat: (text: string) => void;
 }) {
-  const { tr } = useApp();
+  const { tr, systemSettings } = useApp();
   const [text, setText] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -205,7 +205,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
         <input
           value={text}
           onChange={(event) => setText(event.target.value)}
-          maxLength={140}
+          maxLength={systemSettings.maxChatLength}
           placeholder={canGuess ? tr('Type your guess...', 'Tapez votre réponse...', 'اكتب تخمينك...') : isDrawer ? tr('Chat with players...', 'Discutez avec les joueurs...', 'تحدث مع اللاعبين...') : tr('Say something...', 'Dites quelque chose...', 'قل شيئاً...')}
           className={`h-9 min-w-0 flex-1 rounded-lg border bg-ink-2 px-3 text-xs text-cream placeholder:text-muted/50 focus:outline-none ${canGuess ? 'border-accent/40 focus:border-accent' : 'border-line focus:border-accent/50'}`}
           aria-label={canGuess ? tr('Your guess', 'Votre réponse', 'تخمينك') : isDrawer ? tr('Drawer chat message', 'Message du dessinateur', 'رسالة الرسام') : tr('Chat message', 'Message', 'رسالة دردشة')}
@@ -945,6 +945,29 @@ export function GameRoom({ code }: { code: string }) {
     const timer = window.setTimeout(() => setVipBannerShow(null), 3500);
     return () => window.clearTimeout(timer);
   }, [vipBannerShow]);
+
+  // Visual entry trigger from player-list diffs: catches VIP joins whose
+  // chat event scrolled past the message loop (or arrived via snapshot
+  // only), which is why the effect sometimes never showed on phones.
+  const knownPlayersRef = useRef<Set<string> | null>(null);
+  const bannerTimesRef = useRef<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (!room) return;
+    const previous = knownPlayersRef.current;
+    if (previous) {
+      for (const player of room.players) {
+        if (player.id === session.myId || previous.has(player.id)) continue;
+        if (player.isVip && systemSettings.vipEnabled) {
+          const last = bannerTimesRef.current.get(player.id) ?? 0;
+          if (Date.now() - last > 4000) {
+            bannerTimesRef.current.set(player.id, Date.now());
+            setVipBannerShow({ name: player.name, style: player.vipBanner ?? 'royal', avatar: player.avatar, avatarUrl: player.avatarUrl, avatarConfig: player.avatarConfig, vipFrame: player.vipFrame });
+          }
+        }
+      }
+    }
+    knownPlayersRef.current = new Set(room.players.map((p) => p.id));
+  }, [room?.players, session.myId, systemSettings.vipEnabled]);
   const vipEntryFxEl = vipBannerShow && systemSettings.vipEntryFxEnabled ? (
     <div className="pointer-events-none fixed inset-0 z-[64] overflow-hidden" aria-hidden="true">
       <div className="vip-entry-sweep" />

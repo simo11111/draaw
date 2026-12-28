@@ -792,6 +792,7 @@ export function Admin() {
                 <Input label={tr('Draw events / 10s', 'Événements dessin/10s', 'أحداث الرسم/10ث')} type="number" min={30} max={1000} value={configValues.strokeRatePer10s} onChange={(e) => setConfigValues({ ...configValues, strokeRatePer10s: Number(e.target.value) })} />
                 <Input label={tr('Saved drawings per player', 'Dessins enregistrés par joueur', 'الرسومات المحفوظة لكل لاعب')} type="number" min={1} max={10} value={configValues.savedDrawingsMax} onChange={(e) => setConfigValues({ ...configValues, savedDrawingsMax: Number(e.target.value) })} />
                 <Input label={tr('Saved drawings for VIP', 'Dessins enregistrés VIP', 'الرسومات المحفوظة لـ VIP')} type="number" min={1} max={30} value={configValues.vipSavedDrawingsMax} onChange={(e) => setConfigValues({ ...configValues, vipSavedDrawingsMax: Number(e.target.value) })} />
+                <Input label={tr('Max chat message length', 'Longueur max des messages', 'الطول الأقصى لرسائل الشات')} type="number" min={40} max={500} value={configValues.maxChatLength} onChange={(e) => setConfigValues({ ...configValues, maxChatLength: Number(e.target.value) })} />
               </div>
             </Card>
           </div>
@@ -891,7 +892,7 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Avatar frames', "Cadres d'avatar", 'إطارات الصورة')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura'] as const).map((style) => {
+                      {(['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura','nebula','phoenix','crystal'] as const).map((style) => {
                         const on = configValues.vipFrameStyles.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {
@@ -912,6 +913,7 @@ export function Admin() {
                 <input type="checkbox" checked={configValues.announcementEnabled} onChange={(e) => setConfigValues({ ...configValues, announcementEnabled: e.target.checked })} className="h-4 w-4 shrink-0 accent-[#E54858]" />
               </label>
               <Input label={tr('Announcement text', 'Texte de l’annonce', 'نص الإعلان')} value={configValues.announcementText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, announcementText: e.target.value })} placeholder={tr('e.g. Weekend tournament at 8pm!', 'ex. Tournoi ce week-end à 20h !', 'مثال: بطولة نهاية الأسبوع الساعة 8 مساءً!')} />
+              <Input label={tr('Home welcome text (optional)', 'Texte d’accueil (optionnel)', 'نص ترحيب الرئيسية (اختياري)')} value={configValues.welcomeText} maxLength={300} onChange={(e) => setConfigValues({ ...configValues, welcomeText: e.target.value })} placeholder={tr('Shown on the home hero instead of the default text', 'Affiché sur l’accueil à la place du texte par défaut', 'يظهر في واجهة الرئيسية بدل النص الافتراضي')} />
             </Card>
             <Card className="p-5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{tr('Server health', 'Santé du serveur', 'صحة الخادم')}</h2>

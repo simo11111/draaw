@@ -512,7 +512,7 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
 
   if (body.vipFrame !== undefined) {
     const frame = readString(body.vipFrame, 32);
-    const allowed = ['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura'];
+    const allowed = ['ring','orbit','glow','sparkles','rainbow','aurora','inferno','prism','sakura','nebula','phoenix','crystal'];
     if (!allowed.includes(frame)) throw new HttpError(400, 'invalid_vip_frame', 'That frame style is not available.');
     patch.vip_frame = frame;
   }
@@ -648,7 +648,10 @@ async function handleDmSend(request: Request, env: SocialEnv): Promise<Response>
   if (await isBlockedEitherWay(env, identity.profileId, receiverId)) {
     throw new HttpError(403, 'blocked', 'You cannot message this player.');
   }
-  if (!(await areFriends(env, identity.profileId, receiverId))) {
+  const receiverIsAdmin = await sb(env, `profiles?select=role&id=eq.${filterValue(receiverId)}&limit=1`)
+    .then((r) => r.ok && Array.isArray(r.data) && (r.data[0] as { role?: string } | undefined)?.role === 'admin')
+    .catch(() => false);
+  if (!receiverIsAdmin && !(await areFriends(env, identity.profileId, receiverId))) {
     throw new HttpError(403, 'not_friends', 'You can only message friends. Add them first.');
   }
   const inserted = await sb(env, 'dm_messages', {
