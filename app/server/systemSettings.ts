@@ -66,7 +66,7 @@ export type VipBannerStyle = (typeof VIP_BANNER_STYLES)[number];
 export const VIP_ROOM_THEMES = ['royal', 'neon', 'fire', 'ocean', 'galaxy', 'candy', 'forest', 'ice', 'aurora', 'midnight', 'sakura'] as const;
 export type VipRoomTheme = (typeof VIP_ROOM_THEMES)[number];
 export const VIP_FRAME_STYLES = ['ring', 'orbit', 'glow', 'sparkles', 'rainbow', 'aurora', 'inferno', 'prism', 'sakura', 'nebula', 'phoenix', 'crystal', 'dragon', 'flamecore', 'storm'] as const;
-export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle', 'drums', 'magic', 'anime', 'hero'] as const;
+export const VIP_ENTRY_SOUNDS = ['chime', 'fanfare', 'sparkle', 'drums', 'magic', 'anime', 'hero', 'taiko', 'orchestra', 'phoenix'] as const;
 export type VipEntrySound = (typeof VIP_ENTRY_SOUNDS)[number];
 export type VipFrameStyle = (typeof VIP_FRAME_STYLES)[number];
 

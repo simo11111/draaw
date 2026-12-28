@@ -685,6 +685,20 @@ html[data-theme="sakura"] {
   --color-accent: #f472b6; --color-soft: #f9a8d4;
   --color-cream: #fff1f2; --color-muted: #e3b3c4; --color-success: #4ade80; --color-gold: #f5c66b;
 }
+html[data-theme="ocean"] {
+  --color-ink: #04121e; --color-ink-2: #082033; --color-ink-3: #0b2a42;
+  --color-card: #0d2f47; --color-card-2: #113a57; --color-line: #17557d; --color-line-soft: #134564;
+  --color-crimson: #075985; --color-crimson-2: #0284c7;
+  --color-accent: #38bdf8; --color-soft: #818cf8;
+  --color-cream: #f0f9ff; --color-muted: #a8c8dc; --color-success: #34d399; --color-gold: #f5c66b;
+}
+html[data-theme="forest"] {
+  --color-ink: #07130b; --color-ink-2: #0c2113; --color-ink-3: #10291a;
+  --color-card: #123221; --color-card-2: #173d28; --color-line: #1f5138; --color-line-soft: #1a422e;
+  --color-crimson: #14532d; --color-crimson-2: #16a34a;
+  --color-accent: #4ade80; --color-soft: #a3e635;
+  --color-cream: #f0fdf4; --color-muted: #a9c8ae; --color-success: #34d399; --color-gold: #facc15;
+}
 html[data-theme="rose"] {
   --color-accent: #f0a6ff;
   --color-soft: #d67be8;

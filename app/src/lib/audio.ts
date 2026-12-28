@@ -29,6 +29,9 @@ export type SoundName =
   | 'vipJoinMagic'
   | 'vipJoinAnime'
   | 'vipJoinHero'
+  | 'vipJoinTaiko'
+  | 'vipJoinOrchestra'
+  | 'vipJoinPhoenix'
   | 'vipInvite'
   | 'clear';
 
@@ -63,6 +66,9 @@ export const SOUND_GROUP: Record<SoundName, SoundGroup> = {
   vipJoinMagic: 'social',
   vipJoinAnime: 'social',
   vipJoinHero: 'social',
+  vipJoinTaiko: 'social',
+  vipJoinOrchestra: 'social',
+  vipJoinPhoenix: 'social',
   vipInvite: 'social',
   clear: 'tools',
 };
@@ -293,6 +299,37 @@ const SOUNDS: Record<SoundName, (ac: AudioContext, out: AudioNode) => void> = {
     [392, 523.25].forEach((freq) => tone(ac, out, { freq, start: 0.52, duration: 1.35, type: 'triangle', gain: 0.024 }));
     [1567.98, 2093, 2637].forEach((freq, i) => bell(ac, out, freq, 0.72 + i * 0.13, 0.8, 0.02));
   },
+  vipJoinTaiko: (ac, out) => {
+    // Festival taiko: accelerating deep hits, stick clicks, one huge final blow.
+    const hits: Array<[number, number, number]> = [[0, 82, 0.13], [0.16, 96, 0.13], [0.32, 82, 0.13], [0.48, 110, 0.16], [0.68, 82, 0.13], [0.84, 96, 0.13], [1.04, 72, 0.85]];
+    hits.forEach(([start, freq, dur], i) => {
+      tone(ac, out, { freq, start, duration: dur, type: 'sine', gain: i === hits.length - 1 ? 0.14 : 0.09, endFreq: 38 });
+      noiseBurst(ac, out, { start, duration: 0.07, gain: 0.022, freq: 1400, type: 'bandpass' });
+    });
+    [196, 261.63].forEach((freq) => brass(ac, out, freq, 1.04, 1.1, 0.018));
+  },
+  vipJoinOrchestra: (ac, out) => {
+    // Full orchestra swell: strings rising through a chord progression, timpani, brass crown.
+    const chords: number[][] = [[261.63, 329.63, 392], [220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66]];
+    chords.forEach((chord, ci) => {
+      chord.forEach((freq) => {
+        tone(ac, out, { freq, start: ci * 0.34, duration: 0.62, type: 'sawtooth', gain: 0.012, filterFreq: 2000 });
+        tone(ac, out, { freq: freq * 1.006, start: ci * 0.34, duration: 0.62, type: 'sawtooth', gain: 0.009, filterFreq: 2000 });
+      });
+    });
+    [0, 0.34, 0.68, 1.02].forEach((start) => tone(ac, out, { freq: 98, start, duration: 0.3, type: 'sine', gain: 0.055, endFreq: 44 }));
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => brass(ac, out, freq, 1.36, 1.5, 0.02));
+    noiseBurst(ac, out, { start: 1.36, duration: 0.5, gain: 0.007, freq: 6400 });
+  },
+  vipJoinPhoenix: (ac, out) => {
+    // Phoenix rising: octave sweep with fire noise into a blazing major chord.
+    tone(ac, out, { freq: 392, start: 0, duration: 0.7, type: 'sawtooth', gain: 0.018, endFreq: 1567.98, filterFreq: 3000 });
+    noiseBurst(ac, out, { start: 0.05, duration: 0.65, gain: 0.012, freq: 2600, type: 'bandpass' });
+    tone(ac, out, { freq: 65, start: 0.68, duration: 0.5, type: 'sine', gain: 0.08, endFreq: 36 });
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => brass(ac, out, freq, 0.68, 1.4, 0.021));
+    [261.63, 329.63, 392].forEach((freq) => tone(ac, out, { freq, start: 0.7, duration: 1.45, type: 'triangle', gain: 0.016 }));
+    [2093, 2637, 3135.96].forEach((freq, i) => bell(ac, out, freq, 0.95 + i * 0.14, 0.8, 0.016));
+  },
   vipInvite: (ac, out) => notes(ac, out, [1046.5, 1318.5, 1567.98, 2093, 2637], 0.08, 0.4, 'triangle', 0.04),
   fill: (ac, out) => tone(ac, out, { freq: 300, start: 0, duration: 0.16, type: 'sine', gain: 0.028, endFreq: 620 }),
   undo: (ac, out) => tone(ac, out, { freq: 520, start: 0, duration: 0.12, type: 'triangle', gain: 0.022, endFreq: 300 }),
@@ -307,7 +344,7 @@ let masterVolume = 1;
  * applied on top of each effect's own gain.
  */
 /** VIP room-entry sound choices (stored on the profile as `vip_entry_sound`). */
-export type VipJoinSoundId = 'chime' | 'fanfare' | 'sparkle' | 'drums' | 'magic' | 'anime' | 'hero';
+export type VipJoinSoundId = 'chime' | 'fanfare' | 'sparkle' | 'drums' | 'magic' | 'anime' | 'hero' | 'taiko' | 'orchestra' | 'phoenix';
 
 export const VIP_JOIN_SOUNDS: Record<VipJoinSoundId, SoundName> = {
   chime: 'vipJoin',
@@ -317,6 +354,9 @@ export const VIP_JOIN_SOUNDS: Record<VipJoinSoundId, SoundName> = {
   magic: 'vipJoinMagic',
   anime: 'vipJoinAnime',
   hero: 'vipJoinHero',
+  taiko: 'vipJoinTaiko',
+  orchestra: 'vipJoinOrchestra',
+  phoenix: 'vipJoinPhoenix',
 };
 
 /** Plays the entry sound a VIP player picked for their room arrivals. */

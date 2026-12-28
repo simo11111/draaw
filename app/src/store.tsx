@@ -112,7 +112,7 @@ export interface UserSettings {
   notifications: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
-  theme: 'crimson' | 'ember' | 'rose' | 'inferno' | 'frost' | 'aurora' | 'sakura';
+  theme: 'crimson' | 'ember' | 'rose' | 'ocean' | 'forest' | 'inferno' | 'frost' | 'aurora' | 'sakura';
 }
 
 export interface Friend {

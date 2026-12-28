@@ -878,7 +878,7 @@ export function Admin() {
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{tr('Room-entry sounds', 'Sons d’entrée au salon', 'أصوات دخول الغرفة')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {(['chime','fanfare','sparkle','drums','magic','anime','hero'] as const).map((style) => {
+                      {(['chime','fanfare','sparkle','drums','magic','anime','hero','taiko','orchestra','phoenix'] as const).map((style) => {
                         const on = configValues.vipEntrySoundsAllowed.includes(style);
                         return (
                           <button key={style} type="button" onClick={() => {

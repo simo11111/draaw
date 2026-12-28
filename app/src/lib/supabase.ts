@@ -250,7 +250,7 @@ export interface CloudSettings {
   notifications: boolean;
   reduced_motion: boolean;
   high_contrast: boolean;
-  theme: 'crimson' | 'ember' | 'rose' | 'inferno' | 'frost' | 'aurora' | 'sakura';
+  theme: 'crimson' | 'ember' | 'rose' | 'ocean' | 'forest' | 'inferno' | 'frost' | 'aurora' | 'sakura';
 }
 
 export async function fetchCloudSettings(userId: string): Promise<CloudSettings | null> {

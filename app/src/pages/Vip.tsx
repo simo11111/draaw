@@ -251,6 +251,9 @@ export function Vip() {
                     magic: ['Magic', 'Magie', 'سحر'],
                     anime: ['Anime OP', 'Anime OP', 'أنيمي'],
                     hero: ['Hero', 'Héros', 'بطل'],
+                    taiko: ['Taiko Festival', 'Festival taiko', 'مهرجان الطبول'],
+                    orchestra: ['Orchestra', 'Orchestre', 'أوركسترا'],
+                    phoenix: ['Phoenix', 'Phénix', 'عنقاء'],
                   };
                   return (
                     <div key={style} className={`rounded-2xl border p-3 transition ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/50' : 'border-line bg-white/[0.03]'} ${allowed ? '' : 'opacity-40'}`}>

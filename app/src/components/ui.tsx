@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { RANK_TIERS, rankForLevel, useApp, type RankTier } from '../store';
 import { avatarPalette, avatarSeedOrHash, resolveAvatarImage } from '../lib/avatar';
 import { AvatarFace } from './AvatarFace';
@@ -282,15 +283,17 @@ export function RankEmblem({ tier, size = 48 }: { tier?: RankTier; size?: number
   );
 }
 
-export type GameThemeId = 'crimson' | 'ember' | 'rose' | 'inferno' | 'frost' | 'aurora' | 'sakura';
+export type GameThemeId = 'crimson' | 'ember' | 'rose' | 'ocean' | 'forest' | 'inferno' | 'frost' | 'aurora' | 'sakura';
 export const GAME_THEMES: { id: GameThemeId; name: string; from: string; to: string; vip?: boolean }[] = [
   { id: 'crimson', name: 'Crimson', from: '#E54858', to: '#7A1020' },
   { id: 'ember', name: 'Ember', from: '#F59E5B', to: '#8A3A12' },
   { id: 'rose', name: 'Rose', from: '#F0A6FF', to: '#6F2C86' },
+  { id: 'ocean', name: 'Ocean', from: '#38BDF8', to: '#075985' },
+  { id: 'forest', name: 'Forest', from: '#4ADE80', to: '#14532D' },
   { id: 'inferno', name: 'Inferno', from: '#F97316', to: '#7F1D1D', vip: true },
-  { id: 'frost', name: 'Frost', from: '#22D3EE', to: '#155E75', vip: true },
+  { id: 'frost', name: 'Frost', from: '#22D3EE', to: '#155E75' },
   { id: 'aurora', name: 'Aurora', from: '#2DD4BF', to: '#6D28D9', vip: true },
-  { id: 'sakura', name: 'Sakura', from: '#F472B6', to: '#9D174D', vip: true },
+  { id: 'sakura', name: 'Sakura', from: '#F472B6', to: '#9D174D' },
 ];
 
 export function LevelBadge({ level, size = 'md' }: { level: number; size?: 'sm' | 'md' }) {
@@ -574,8 +577,10 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
   }, [open, onClose]);
   if (!open) return null;
   const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' };
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" onClick={onClose} role="presentation">
+  // Portal to <body>: a backdrop-filter ancestor (the sticky header) would
+  // otherwise become the containing block and clip the dialog to the header.
+  return createPortal(
+    <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" onClick={onClose} role="presentation">
       <div
         role="dialog"
         aria-modal="true"
@@ -593,7 +598,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
         {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line/70 bg-card/95 px-5 py-4 backdrop-blur">{footer}</div>}
       </div>
     </div>
-  );
+  , document.body);
 }
 
 export function EmptyState({ title, text, action, icon = 'pencil' }: { title: string; text?: string; action?: ReactNode; icon?: IconName }) {
