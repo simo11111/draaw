@@ -622,15 +622,14 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
           <button
             key={swatch}
             onClick={() => setColor(swatch)}
-            className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105"
+            className={`h-6 w-6 shrink-0 rounded-full border transition hover:scale-110 sm:h-7 sm:w-7 ${tool === 'pen' && color === swatch ? 'border-cream ring-2 ring-accent/50' : 'border-white/20'}`}
+            style={{ background: swatch }}
             aria-label={`Colour ${swatch}`}
             aria-pressed={tool === 'pen' && color === swatch}
-          >
-            <span className={`block h-6 w-6 rounded-full border sm:h-7 sm:w-7 ${tool === 'pen' && color === swatch ? 'border-cream ring-2 ring-accent/50' : 'border-white/20'}`} style={{ background: swatch }} />
-          </button>
+          />
         ))}
         <label
-          className="relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full border border-white/20"
+          className="relative grid h-6 w-6 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full border border-white/20 sm:h-7 sm:w-7"
           style={{ background: color }}
           aria-label="Custom colour"
           title="Custom colour"
@@ -1705,7 +1704,7 @@ export function GameRoom({ code }: { code: string }) {
                   <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} title={tr('Undo', 'Annuler', 'تراجع')} aria-label={tr('Undo', 'Annuler', 'تراجع')} className="grid h-10 w-10 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-[#A3162D]/50"><Icon name="undo" size={16} /></button>
                   <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} title={tr('Clear', 'Effacer', 'مسح')} aria-label={tr('Clear', 'Effacer', 'مسح')} className="grid h-10 w-10 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-red-400 hover:text-red-600"><Icon name="trash" size={16} /></button>
                 </div>
-                <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+                <div className="mt-2 flex flex-wrap items-center gap-1">
                   {COLORS.map((c) => {
                     const selected = color === c && tool !== 'eraser';
                     const rgb = /^#?([0-9a-f]{6})$/i.exec(c);
@@ -1715,21 +1714,21 @@ export function GameRoom({ code }: { code: string }) {
                         key={c}
                         type="button"
                         onClick={() => { setColor(c); if (tool === 'eraser') setTool('pen'); }}
-                        className={`relative grid h-10 w-10 place-items-center rounded-full transition ${selected ? 'z-10 scale-105' : 'hover:scale-105'}`}
+                        className={`relative grid h-6 w-6 shrink-0 place-items-center rounded-full transition hover:scale-110 ${selected ? 'z-10' : ''}`}
+                        style={{ backgroundColor: c, boxShadow: selected ? '0 0 0 2px #ffffff, 0 0 0 4px #A3162D, 0 2px 6px rgba(64,32,43,0.35)' : 'inset 0 0 0 1.5px rgba(64,32,43,0.28), 0 1px 2px rgba(64,32,43,0.18)' }}
                         aria-label={`Colour ${c}`}
                         aria-pressed={selected}
                       >
-                        <span className="block h-6 w-6 rounded-full" style={{ backgroundColor: c, boxShadow: selected ? '0 0 0 2px #ffffff, 0 0 0 4.5px #A3162D, 0 2px 6px rgba(64,32,43,0.35)' : 'inset 0 0 0 1.5px rgba(64,32,43,0.28), 0 1px 2px rgba(64,32,43,0.18)' }} />
                         {selected && (
                           <span className="absolute inset-0 grid place-items-center">
-                            <Icon name="check" size={13} className={lum > 0.62 ? 'text-[#40202B]' : 'text-white'} />
+                            <Icon name="check" size={11} className={lum > 0.62 ? 'text-[#40202B]' : 'text-white'} />
                           </span>
                         )}
                       </button>
                     );
                   })}
                   <label
-                    className="relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full"
+                    className="relative grid h-6 w-6 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full"
                     style={{ background: 'conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)', boxShadow: 'inset 0 0 0 1.5px rgba(64,32,43,0.28)' }}
                     title={tr('Custom colour', 'Couleur personnalisée', 'لون مخصص')}
                     aria-label={tr('Custom colour', 'Couleur personnalisée', 'لون مخصص')}
