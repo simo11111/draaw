@@ -260,7 +260,6 @@ begin
             where mp.user_id = v_user and m.status = 'finished'
           ) >= 3)
         )
-        )
         and not exists (
           select 1 from public.player_achievements pa
           where pa.user_id = v_user and pa.achievement_id = a.id
