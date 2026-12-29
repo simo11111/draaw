@@ -1458,7 +1458,7 @@ export function GameRoom({ code }: { code: string }) {
               <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
             </div>
 
-            <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10" ref={canvasWrapRef} style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
+            <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10 sm:aspect-[16/10]" ref={canvasWrapRef} style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
               {isDrawer && room.phase === 'drawing' && (
                 <button
                   type="button"
@@ -1611,8 +1611,8 @@ export function GameRoom({ code }: { code: string }) {
         <div ref={focusWrapRef} className="fixed inset-0 z-[90] bg-[#f7f3ef]">
           {vipEntryFxEl}
           {vipBannerEl}
-          <div className="relative flex h-full w-full items-center justify-center">
-            <div className="canvas-paper relative aspect-[4/3] overflow-hidden" style={{ width: 'min(100vw, calc(100dvh * 4 / 3))', ...(ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : {}) }}>
+          <div className="relative h-full w-full">
+            <div className="canvas-paper absolute inset-0 overflow-hidden" style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
               <MemoDrawingCanvas
                 strokes={session.strokes}
                 canDraw={isDrawer && room.phase === 'drawing'}
