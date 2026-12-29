@@ -219,7 +219,7 @@ export function Avatar({ seed, imageUrl, bg, name, size = 44, frame = 'none', co
     )}
     <span
       className="relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full"
-      style={{ width: size, height: size, containerType: 'inline-size', boxShadow: frameStyle[frame] }}
+      style={{ width: size, height: size, boxShadow: frameStyle[frame] }}
       role={name ? 'img' : undefined}
       aria-label={name}
       title={name}
