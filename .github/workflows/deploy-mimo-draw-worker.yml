@@ -1,19 +1,10 @@
 name: Deploy MIMO DRAW realtime server
 
 on:
+  # Manual only: pushing to main must never deploy production automatically.
+  # Run this workflow explicitly (Actions -> Deploy -> Run workflow) after
+  # reviewing CI and applying any required Supabase migrations.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'app/server/**'
-      - 'app/src/game/**'
-      - 'app/src/lib/text.ts'
-      - 'app/package.json'
-      - 'app/package-lock.json'
-      - 'app/vite.config.ts'
-      - 'app/tsconfig*.json'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/deploy-mimo-draw-worker.yml'
 
 permissions:
   contents: read
