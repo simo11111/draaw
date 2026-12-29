@@ -41,6 +41,6 @@
     "ws": "^8.18.0"
   },
   "optionalDependencies": {
-    "wrangler": "^4.20.0"
+    "wrangler": "^4.177.0"
   }
 }
