@@ -1,0 +1,17 @@
+# REFERENCE ONLY - compare with live dashboard Auth settings before adopting.
+# Excerpt for local `supabase start` parity; contains no secrets.
+project_id = "mimo-draw"
+
+[auth]
+site_url = "https://mimo-draw.pages.dev"
+additional_redirect_urls = ["https://mimo-draw.pages.dev/#/confirm"]
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enable_confirmations = true
+double_confirm_changes = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your MIMO DRAW account"
+content_path = "./templates/confirmation.html"
