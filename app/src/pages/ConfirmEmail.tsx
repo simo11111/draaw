@@ -1,41 +1,92 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { resendConfirmationEmail, supabase } from '../lib/supabase';
 import { PageShell } from '../components/Layout';
-import { Card, Icon } from '../components/ui';
+import { Button, Card, Icon, Input } from '../components/ui';
 import { navigate } from '../router';
 
+/**
+ * MD-05: handle every confirmation-link shape Supabase can produce —
+ * `token_hash`+`type` (custom email template), PKCE `code` (default
+ * template), or a session already established by detectSessionInUrl —
+ * instead of declaring valid links invalid. Tokens are stripped from the
+ * URL once consumed, and a resend form replaces the old dead end.
+ */
 export function ConfirmEmail() {
   const [state, setState] = useState<'checking' | 'success' | 'error'>('checking');
   const [message, setMessage] = useState('Verifying your email address…');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    const query = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
-    const token_hash = query.get('token_hash');
-    const rawType = query.get('type');
-    const allowed = ['signup', 'email', 'email_change'] as const;
-    const type = allowed.find((value) => value === rawType);
-
-    if (!supabase || !token_hash || !type) {
-      setState('error');
-      setMessage('This confirmation link is invalid or has expired. Request a new email and try again.');
-      return;
-    }
-
-    void supabase.auth.verifyOtp({ token_hash, type }).then(({ error }) => {
+    const succeed = () => {
       if (!active) return;
-      if (error) {
-        setState('error');
-        setMessage('This confirmation link is invalid or has expired. Request a new email and try again.');
-        return;
-      }
       setState('success');
       setMessage('Your email is confirmed. Your MIMO DRAW account is ready.');
-      window.setTimeout(() => navigate('/settings'), 1800);
-    });
+      window.setTimeout(() => navigate('/'), 1800);
+    };
+    const fail = () => {
+      if (!active) return;
+      setState('error');
+      setMessage('This confirmation link is invalid or has expired. Request a new email below and try again.');
+    };
 
-    return () => { active = false; };
+    void (async () => {
+      if (!supabase) return fail();
+      const hashQuery = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+      const searchQuery = new URLSearchParams(window.location.search);
+      const tokenHash = hashQuery.get('token_hash') ?? searchQuery.get('token_hash');
+      const rawType = hashQuery.get('type') ?? searchQuery.get('type');
+      const code = hashQuery.get('code') ?? searchQuery.get('code');
+      const allowed = ['signup', 'email', 'email_change'] as const;
+      const type = allowed.find((value) => value === rawType);
+      const clearUrl = () => {
+        try {
+          window.history.replaceState(null, '', `${window.location.pathname}#/confirm`);
+        } catch {
+          /* history unavailable */
+        }
+      };
+      try {
+        if (tokenHash && type) {
+          const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+          clearUrl();
+          return error ? fail() : succeed();
+        }
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          clearUrl();
+          if (!error) return succeed();
+        }
+        const { data } = await supabase.auth.getSession();
+        clearUrl();
+        if (data.session) return succeed();
+        return fail();
+      } catch {
+        clearUrl();
+        return fail();
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const resend = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setResent(null);
+    const result = await resendConfirmationEmail(email);
+    setBusy(false);
+    setResent(
+      result.error
+        ? result.error
+        : 'Confirmation email sent. Check your inbox (and spam folder), then open the newest link.',
+    );
+  };
 
   return (
     <PageShell className="max-w-xl">
@@ -48,9 +99,28 @@ export function ConfirmEmail() {
         </h1>
         <p className="mt-2 text-sm text-muted">{message}</p>
         {state === 'error' && (
-          <button onClick={() => navigate('/settings')} className="mt-5 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-cream hover:border-accent/50">
-            Back to account
-          </button>
+          <form onSubmit={resend} className="mx-auto mt-5 grid max-w-sm gap-3 text-start">
+            <Input
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+            <Button type="submit" size="lg" className="w-full" icon="mail" disabled={busy}>
+              {busy ? 'Sending…' : 'Resend confirmation email'}
+            </Button>
+            {resent && <p className="text-center text-[11px] text-muted">{resent}</p>}
+            <button
+              type="button"
+              onClick={() => navigate('/settings')}
+              className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-cream hover:border-accent/50"
+            >
+              Back to account
+            </button>
+          </form>
         )}
       </Card>
     </PageShell>

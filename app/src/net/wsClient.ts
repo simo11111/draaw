@@ -2,6 +2,43 @@ import type { RoomSettings, ServerMessage, StrokeEvent } from '../game/types';
 
 export type ConnStatus = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'error';
 
+/** MD-12: exponential backoff with jitter, capped. Attempt starts at 1. */
+export function reconnectDelay(attempt: number, rand: () => number = Math.random): number {
+  const base = Math.min(15_000, 500 * 2 ** Math.min(Math.max(attempt, 1), 5));
+  return Math.round(base * (0.5 + rand() / 2));
+}
+
+export interface QueuedMessage {
+  text: string;
+  at: number;
+  /** chat/guess/reaction are expendable; stroke starts are protected. */
+  kind: 'expendable' | 'stroke-start' | 'other';
+}
+
+export const QUEUE_CAP = 60;
+export const QUEUE_TTL_MS = 10_000;
+
+/**
+ * MD-12: bounded, expiring outbound queue. Stale actions (>10s) are dropped
+ * instead of replaying into a later turn; at the cap, expendable messages
+ * go first and a stroke `start` is only dropped when nothing else can be.
+ */
+export function enqueueQueued(queue: QueuedMessage[], item: QueuedMessage): QueuedMessage[] {
+  const fresh = queue.filter((entry) => item.at - entry.at <= QUEUE_TTL_MS);
+  fresh.push(item);
+  while (fresh.length > QUEUE_CAP) {
+    let index = fresh.findIndex((entry) => entry.kind === 'expendable');
+    if (index === -1) index = fresh.findIndex((entry) => entry.kind !== 'stroke-start');
+    if (index === -1) index = 0;
+    fresh.splice(index, 1);
+  }
+  return fresh;
+}
+
+export function freshQueued(queue: QueuedMessage[], now: number): QueuedMessage[] {
+  return queue.filter((entry) => now - entry.at <= QUEUE_TTL_MS);
+}
+
 interface JoinInfo {
   code: string;
   playerId: string;
@@ -42,7 +79,8 @@ export class RoomSocket {
   private reconnectTimer: number | null = null;
   private pingTimer: number | null = null;
   private joined = false;
-  private queue: string[] = [];
+  private queue: QueuedMessage[] = [];
+  private socketGen = 0;
   private msgSeq = 0;
   private token?: string;
   private lastPong = Date.now();
@@ -65,11 +103,14 @@ export class RoomSocket {
       return;
     }
     this.ws = ws;
+    const gen = ++this.socketGen;
     ws.onopen = () => {
-      this.attempts = 0;
+      if (this.ws !== ws) return;
+      // MD-12: attempts reset on `welcome` (join success), not on open —
+      // a server that accepts then rejects must still back off.
       this.joined = false;
       this.lastPong = Date.now();
-      void this.sendJoin();
+      void this.sendJoin(gen, ws);
       this.startPing();
     };
     ws.onmessage = (event) => {
@@ -81,6 +122,7 @@ export class RoomSocket {
       }
       if (!message || typeof message.t !== 'string') return;
       if (message.t === 'welcome') {
+        this.attempts = 0;
         this.joined = true;
         this.token = message.reconnectToken;
         this.handlers.onPlayerId?.(message.playerId);
@@ -104,6 +146,7 @@ export class RoomSocket {
       this.handlers.onMessage(message);
     };
     ws.onclose = (event) => {
+      if (this.ws !== ws) return;
       this.ws = null;
       this.joined = false;
       this.stopPing();
@@ -119,8 +162,8 @@ export class RoomSocket {
     };
   }
 
-  private async sendJoin(): Promise<void> {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+  private async sendJoin(gen = this.socketGen, socket: WebSocket | null = this.ws): Promise<void> {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
     let accessToken: string | undefined;
     try {
       const provider = this.join.accessToken;
@@ -139,8 +182,10 @@ export class RoomSocket {
     } catch {
       accessToken = undefined;
     }
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(
+    // MD-12: the token fetch is async — only send on the same socket
+    // generation that started this join, never a replacement socket.
+    if (gen !== this.socketGen || this.ws !== socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(
       JSON.stringify({
         t: 'join',
         msgId: this.msgId(),
@@ -170,7 +215,7 @@ export class RoomSocket {
     if (this.closedByUser) return;
     this.attempts++;
     this.handlers.onStatus('reconnecting');
-    const delay = Math.min(8000, 500 * 2 ** Math.min(this.attempts, 4));
+    const delay = reconnectDelay(this.attempts);
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
       this.connect();
@@ -218,15 +263,24 @@ export class RoomSocket {
     const text = JSON.stringify({ ...payload, msgId: payload.msgId ?? this.msgId() });
     if (this.ws && this.ws.readyState === WebSocket.OPEN && this.joined) {
       this.ws.send(text);
-    } else {
-      this.queue.push(text);
-      if (this.queue.length > 60) this.queue.shift();
+      return;
     }
+    if (payload.t === 'ping') return; // pings are never queued
+    const event = payload.event as { op?: string } | undefined;
+    const kind: QueuedMessage['kind'] =
+      payload.t === 'chat' || payload.t === 'guess' || payload.t === 'reaction'
+        ? 'expendable'
+        : payload.t === 'stroke' && event?.op === 'start'
+          ? 'stroke-start'
+          : 'other';
+    this.queue = enqueueQueued(this.queue, { text, at: Date.now(), kind });
   }
 
   private flush(): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    for (const text of this.queue.splice(0)) this.ws.send(text);
+    const pending = freshQueued(this.queue, Date.now());
+    this.queue = [];
+    for (const entry of pending) this.ws.send(entry.text);
   }
 
   start(): void { this.raw({ t: 'start' }); }
@@ -243,7 +297,16 @@ export class RoomSocket {
   /** Retries the join handshake, for example with the password the player just typed. */
   retryJoin(password?: string): void {
     if (password !== undefined) this.join = { ...this.join, password };
-    void this.sendJoin();
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      void this.sendJoin();
+      return;
+    }
+    // MD-12: retrying on a dead socket must actually reconnect.
+    this.closedByUser = false;
+    if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.ws = null;
+    this.connect();
   }
   leave(): void {
     this.raw({ t: 'leave' });

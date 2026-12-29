@@ -995,7 +995,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    // MD-24: generation guard — overlapping getSession / SIGNED_IN /
+    // TOKEN_REFRESHED applications must not let an older profile fetch
+    // overwrite newer session state.
+    let sessionGeneration = 0;
     const applySession = async (session: { user: { id: string; email?: string; app_metadata?: Record<string, unknown>; user_metadata?: Record<string, unknown> } } | null) => {
+      const generation = ++sessionGeneration;
+      const stale = () => cancelled || generation !== sessionGeneration;
       if (cancelled) return;
       if (!session) {
         setCloudUser(null);
@@ -1032,16 +1038,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
         fetchCloudSettings(session.user.id),
         fetchCloudMatches(session.user.id),
       ]);
-      if (cancelled) return;
-      if (cloud && (cloud.status === 'banned' || cloud.status === 'suspended')) {
+      if (stale()) return;
+      if (cloud && (cloud.status === 'banned' || cloud.status === 'suspended' || cloud.status === 'deleted')) {
         await signOutCloud();
         setCloudUser(null);
         setSessionNotice(
           tri(
             dataRef.current.settings.language,
-            cloud.status === 'banned' ? 'This account has been banned by a moderator.' : 'This account is suspended by a moderator.',
-            cloud.status === 'banned' ? 'Ce compte a été banni par un modérateur.' : 'Ce compte est suspendu par un modérateur.',
-            cloud.status === 'banned' ? 'تم حظر هذا الحساب من المشرفين.' : 'هذا الحساب موقوف من المشرفين.',
+            cloud.status === 'suspended' ? 'This account is suspended by a moderator.' : 'This account has been banned by a moderator.',
+            cloud.status === 'suspended' ? 'Ce compte est suspendu par un modérateur.' : 'Ce compte a été banni par un modérateur.',
+            cloud.status === 'suspended' ? 'هذا الحساب موقوف من المشرفين.' : 'تم حظر هذا الحساب من المشرفين.',
+          ),
+        );
+        return;
+      }
+      if (!cloud) {
+        // MD-24: signed in but no profile row (trigger lag/failure or fetch
+        // error). Say so and hold on profile setup instead of silently
+        // onboarding with the local guest profile as if it were the account.
+        setNeedsProfileSetup(true);
+        setSessionNotice(
+          tri(
+            dataRef.current.settings.language,
+            'Your account profile is still being created. Finish profile setup, or sign in again in a moment.',
+            'Le profil de votre compte est en cours de création. Terminez la configuration ou reconnectez-vous dans un instant.',
+            'ملف حسابك ما زال قيد الإنشاء. أكمل إعداد الملف أو سجّل الدخول بعد لحظة.',
           ),
         );
         return;

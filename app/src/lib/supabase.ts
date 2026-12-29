@@ -336,8 +336,15 @@ export async function signInWithEmail(email: string, password: string) {
   return { error: error?.message ?? null };
 }
 
+export const MIN_PASSWORD_LENGTH = 8;
+
 export async function signUpWithEmail(email: string, password: string, username: string) {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
+  // MD-25: client-side floor; the authoritative policy lives in Supabase
+  // Auth settings / database enforcement.
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { error: `Use at least ${MIN_PASSWORD_LENGTH} characters for your password.` };
+  }
   const clean = username.trim().toLowerCase();
   if (!/^[a-z0-9_]{3,16}$/.test(clean)) {
     return { error: 'Usernames are 3-16 characters: lowercase letters, numbers and underscores.' };
@@ -367,6 +374,19 @@ export async function signInWithOAuth(provider: 'google' | 'facebook') {
   return { error: error?.message ?? null };
 }
 
+/** MD-05: resend the signup confirmation email. */
+export async function resendConfirmationEmail(email: string) {
+  if (!supabase) return { error: 'Supabase is not configured yet.' };
+  const clean = email.trim();
+  if (!clean) return { error: 'Enter your email address first.' };
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: clean,
+    options: { emailRedirectTo: `${window.location.origin}/#/confirm` },
+  });
+  return { error: error?.message ?? null };
+}
+
 export async function requestPasswordReset(email: string) {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
   // No hash here: the PKCE code must land in the query string. Once the
@@ -378,7 +398,7 @@ export async function requestPasswordReset(email: string) {
 
 export async function updatePassword(password: string) {
   if (!supabase) return { error: 'Supabase is not configured yet.' };
-  if (password.length < 6) return { error: 'Use at least 6 characters.' };
+  if (password.length < MIN_PASSWORD_LENGTH) return { error: `Use at least ${MIN_PASSWORD_LENGTH} characters.` };
   const { error } = await supabase.auth.updateUser({ password });
   return { error: error?.message ?? null };
 }
@@ -487,41 +507,56 @@ export async function fetchCloudSocial(userId: string): Promise<CloudSocial | nu
  */
 export function subscribeToSocial(userId: string, onChange: () => void): (() => void) | null {
   if (!supabase) return null;
+  const client = supabase;
   let timer: number | null = null;
-  let channel: ReturnType<typeof supabase.channel> | null = null;
-  let received = false;
+  let channel: ReturnType<typeof client.channel> | null = null;
+  let fellBack = false;
+  let closed = false;
   const debounced = () => {
-    received = true;
     if (timer) window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       timer = null;
       onChange();
     }, 250);
   };
-  channel = supabase
-    .channel(`mimo-social-${userId}-${Date.now()}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, debounced)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, debounced)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'room_invites' }, debounced)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_invites' }, debounced)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'presence' }, debounced)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_blocks' }, debounced);
-  // A table missing from the realtime publication makes the whole channel
-  // fail. Retry once with only the core tables if nothing ever arrived.
-  const retryTimer = window.setTimeout(() => {
-    if (received || !channel || !supabase) return;
-    void supabase.removeChannel(channel);
-    channel = supabase
-      .channel(`mimo-social-core-${userId}-${Date.now()}`)
+  const build = (coreOnly: boolean) => {
+    let next = client
+      .channel(`mimo-social-${coreOnly ? 'core-' : ''}${userId}-${Date.now()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, debounced)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, debounced)
-      .subscribe();
-  }, 4000);
-  void channel.subscribe();
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, debounced);
+    if (!coreOnly) {
+      next = next
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'room_invites' }, debounced)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_invites' }, debounced)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'presence' }, debounced)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_blocks' }, debounced)
+        // dm_messages is in the realtime publication (0014) with own-row RLS.
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_messages' }, debounced);
+    }
+    return next;
+  };
+  const subscribe = (coreOnly: boolean) => {
+    channel = build(coreOnly);
+    channel.subscribe((status) => {
+      // MD-16: judge the channel by its subscription status, not by whether
+      // a data event happened to arrive. A quiet-but-healthy channel stays
+      // fully subscribed; only a real channel failure falls back (once) to
+      // the core tables, in case a table is missing from the publication.
+      if (closed || coreOnly || fellBack) return;
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        fellBack = true;
+        const failed = channel;
+        channel = null;
+        if (failed) void client.removeChannel(failed);
+        subscribe(true);
+      }
+    });
+  };
+  subscribe(false);
   return () => {
+    closed = true;
     if (timer) window.clearTimeout(timer);
-    window.clearTimeout(retryTimer);
-    if (channel) void supabase?.removeChannel(channel);
+    if (channel) void client.removeChannel(channel);
   };
 }
 

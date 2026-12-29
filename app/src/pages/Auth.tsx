@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../store';
 import { Button, Card, Icon, Input, Logo, LogoMark } from '../components/ui';
 import { DoodleScene } from '../components/Art';
-import { requestPasswordReset, signInWithEmail, signInWithOAuth, signUpWithEmail } from '../lib/supabase';
+import { MIN_PASSWORD_LENGTH, requestPasswordReset, resendConfirmationEmail, signInWithEmail, signInWithOAuth, signUpWithEmail } from '../lib/supabase';
 import { UI_LANGUAGES, type UiLanguage } from '../i18n';
 
 type Mode = 'signin' | 'signup' | 'reset';
@@ -62,6 +62,10 @@ export function Auth() {
     if (busy) return;
     if (mode === 'signup' && !systemSettings.registrationsOpen) {
       setError(tr('New accounts are temporarily closed by the administrator. You can still play as a guest.', 'Les inscriptions sont temporairement fermées par l’administrateur. Vous pouvez jouer en invité.', 'التسجيلات مغلقة مؤقتاً من المشرف. يمكنك اللعب كضيف.'));
+      return;
+    }
+    if (mode === 'signup' && password.length < MIN_PASSWORD_LENGTH) {
+      setError(tr(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`, `Utilisez au moins ${MIN_PASSWORD_LENGTH} caractères pour votre mot de passe.`, `استخدم ${MIN_PASSWORD_LENGTH} أحرف على الأقل لكلمة المرور.`));
       return;
     }
     if (mode === 'signup' && !/^[a-z0-9_]{3,16}$/.test(username)) {
@@ -204,8 +208,9 @@ export function Auth() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="••••••••"
-                  minLength={6}
+                  minLength={mode === 'signup' ? MIN_PASSWORD_LENGTH : undefined}
                   required
+                  hint={mode === 'signup' ? tr(`At least ${MIN_PASSWORD_LENGTH} characters`, `Au moins ${MIN_PASSWORD_LENGTH} caractères`, `${MIN_PASSWORD_LENGTH} أحرف على الأقل`) : undefined}
                 />
               )}
 
@@ -220,9 +225,24 @@ export function Auth() {
                 </p>
               )}
               {message && (
-                <p className="flex items-start gap-1.5 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-[11px] text-success">
-                  <Icon name="check" size={12} className="mt-0.5 shrink-0" /> {message}
-                </p>
+                <div className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-[11px] text-success">
+                  <p className="flex items-start gap-1.5">
+                    <Icon name="check" size={12} className="mt-0.5 shrink-0" /> {message}
+                  </p>
+                  {mode === 'signup' && (
+                    <button
+                      type="button"
+                      className="mt-1.5 font-semibold underline"
+                      onClick={async () => {
+                        const result = await resendConfirmationEmail(email);
+                        if (result.error) setError(friendlyAuthError(result.error));
+                        else setMessage(tr('Confirmation email resent. Open the newest link in your inbox.', 'E-mail de confirmation renvoyé. Ouvrez le lien le plus récent.', 'أُعيد إرسال بريد التأكيد. افتح أحدث رابط في بريدك.'));
+                      }}
+                    >
+                      {tr('Resend confirmation email', 'Renvoyer l’e-mail de confirmation', 'إعادة إرسال بريد التأكيد')}
+                    </button>
+                  )}
+                </div>
               )}
 
               {mode === 'signup' && !systemSettings.registrationsOpen && (

@@ -91,7 +91,21 @@ export class RoomDO {
   private matchStartedAt: number | null = null;
   private code = 'ROOM';
   private queue: Promise<void> = Promise.resolve();
+  private loadPromise: Promise<RoomEngine | null> | null = null;
+  private lastLobbySyncAt = 0;
   private rate = new Map<WebSocket, { at: number; kind: string }[]>();
+
+  /**
+   * MD-08: every state-mutating entry point (message, close, alarm) runs
+   * through this one queue, so a close/alarm can never race an in-flight
+   * join. Internal helpers must call each other directly, never re-enqueue.
+   */
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    this.queue = this.queue.then(task).catch((error: unknown) => {
+      console.error('room operation failed', error);
+    });
+    return this.queue;
+  }
 
   constructor(ctx: DurableObjectState, env: Env) {
     this.ctx = ctx;
@@ -132,16 +146,21 @@ export class RoomDO {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const raw = typeof message === 'string' ? message : new TextDecoder().decode(message);
-    this.queue = this.queue
-      .then(() => this.process(ws, raw))
-      .catch((error: unknown) => {
+    await this.enqueue(async () => {
+      try {
+        await this.process(ws, raw);
+      } catch (error) {
         console.error('room message failed', error);
         this.send(ws, { t: 'error', code: 'server_error', message: 'Something went wrong. Try again.' });
-      });
-    await this.queue;
+      }
+    });
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.enqueue(() => this.handleSocketClose(ws));
+  }
+
+  private async handleSocketClose(ws: WebSocket): Promise<void> {
     const att = this.attachment(ws);
     this.rate.delete(ws);
     if (att?.joined) {
@@ -170,6 +189,8 @@ export class RoomDO {
   private async afterSocketClosed(): Promise<void> {
     if (this.ctx.getWebSockets().length > 0) {
       await this.syncLobby();
+      // MD-07: wake at host-grace expiry even in the lobby.
+      await this.scheduleAlarm();
       return;
     }
     await this.syncLobby(true);
@@ -187,6 +208,7 @@ export class RoomDO {
     await this.ctx.storage.deleteAll();
     this.engine = null;
     this.loaded = true;
+    this.loadPromise = null;
     this.tokens.clear();
     this.identities.clear();
     this.persistedMatches.clear();
@@ -200,6 +222,10 @@ export class RoomDO {
   private alarmTick = 0;
 
   async alarm(): Promise<void> {
+    await this.enqueue(() => this.handleAlarm());
+  }
+
+  private async handleAlarm(): Promise<void> {
     const sockets = this.ctx.getWebSockets();
     if (sockets.length === 0) {
       // The reconnect grace period is over: nobody came back.
@@ -209,11 +235,24 @@ export class RoomDO {
     const engine = await this.loadEngine();
     if (!engine) return;
     const phaseBefore = engine.phase;
+    const hostBefore = engine.hostId;
     const events = engine.tick(Date.now());
     const gameEnded = events.some((event) => event.type === 'gameEnd');
     this.dispatch(events);
+    // MD-07: tick() may migrate the host after grace expiry without events.
+    if (engine.hostId !== hostBefore) {
+      this.broadcastState();
+      await this.persist();
+      await this.syncLobby();
+    }
     if (gameEnded) await this.persistMatch(engine);
     if (events.length && engine.phase !== phaseBefore) await this.syncLobby();
+    // MD-18: heartbeat re-register so occupied public rooms never go stale
+    // in the directory during long/idle phases (stale window is 2 minutes).
+    const connected = [...engine.players.values()].filter((player) => player.connected).length;
+    if (engine.settings.isPublic && connected > 0 && Date.now() - this.lastLobbySyncAt >= 45_000) {
+      await this.syncLobby();
+    }
     // Persisting the whole engine every second is the hot path: deadlines
     // are absolute, so a few seconds of lag is recovered by tick() on wake.
     // Persist on any event, otherwise every 5th tick.
@@ -224,9 +263,19 @@ export class RoomDO {
 
   // -------------------------------------------------------------- storage
 
-  private async loadEngine(): Promise<RoomEngine | null> {
-    if (this.loaded) return this.engine;
-    this.loaded = true;
+  private loadEngine(): Promise<RoomEngine | null> {
+    if (this.loaded) return Promise.resolve(this.engine);
+    // MD-08: concurrent callers share one load; nobody sees a half-loaded
+    // engine=null and mistakes it for "room does not exist".
+    if (!this.loadPromise) {
+      this.loadPromise = this.doLoadEngine().finally(() => {
+        this.loaded = true;
+      });
+    }
+    return this.loadPromise;
+  }
+
+  private async doLoadEngine(): Promise<RoomEngine | null> {
     const raw = await this.ctx.storage.get<string>('engine');
     if (raw) {
       try {
@@ -275,8 +324,21 @@ export class RoomDO {
       return;
     }
     if (!this.engine) return;
+    const now = Date.now();
+    const wakes: number[] = [];
     const active = this.engine.phase === 'choosing' || this.engine.phase === 'drawing' || this.engine.phase === 'roundEnd';
-    if (active) await this.ctx.storage.setAlarm(Date.now() + 1000);
+    if (active) wakes.push(now + 1000);
+    // MD-07: host grace expiry must wake the room in every phase (incl.
+    // lobby), otherwise a disconnected host deadlocks the room.
+    if (this.engine.formerHostId && this.engine.hostGraceUntil > now) {
+      wakes.push(this.engine.hostGraceUntil + 50);
+    }
+    // MD-18: directory heartbeat while occupied and public.
+    const connected = [...this.engine.players.values()].filter((player) => player.connected).length;
+    if (this.engine.settings.isPublic && connected > 0) {
+      wakes.push(this.lastLobbySyncAt ? Math.max(now + 1000, this.lastLobbySyncAt + 45_000) : now + 45_000);
+    }
+    if (wakes.length) await this.ctx.storage.setAlarm(Math.min(...wakes));
   }
 
   // -------------------------------------------------------------- helpers
@@ -477,7 +539,10 @@ export class RoomDO {
     if (!engine) return;
 
     if (message.t === 'ping') {
-      this.send(ws, { t: 'pong', ts: Number(message.ts) || Date.now() });
+      // MD-09: ping is rate-limited too; excess pings are dropped silently.
+      if (this.allowed(ws, 'ping', 30, 10_000)) {
+        this.send(ws, { t: 'pong', ts: Number(message.ts) || Date.now() });
+      }
       return;
     }
 
@@ -670,6 +735,7 @@ export class RoomDO {
     // ever read for a verified identity, never for a claimed profile id.
     const statusId = authId ?? verifiedGuestId ?? null;
     if (statusId && this.env.SUPABASE_URL && this.env.SUPABASE_SERVICE_ROLE_KEY) {
+      let lookupOk = false;
       try {
         const profBase = this.env.SUPABASE_URL.replace(/\/+$/, '');
         const profHeaders = {
@@ -690,6 +756,7 @@ export class RoomDO {
           );
         }
         if (res.ok) {
+          lookupOk = true;
           const rows = (await res.json()) as { status: string; role?: string; is_vip?: boolean; vip_until?: string | null; vip_banner?: string | null; vip_frame?: string | null; vip_room_theme?: string | null; vip_entry_sound?: string | null }[];
           const status = rows?.[0]?.status;
           requesterIsAdmin = rows?.[0]?.role === 'admin';
@@ -713,7 +780,14 @@ export class RoomDO {
           }
         }
       } catch {
-        /* status lookup is best-effort; social routes still enforce */
+        lookupOk = false;
+      }
+      if (!lookupOk) {
+        // MD-20: moderation/VIP status is unknown while the service is
+        // configured — fail closed with a retryable error instead of
+        // admitting a possibly banned account.
+        this.send(ws, { t: 'error', code: 'temporarily_unavailable', message: 'Account check is temporarily unavailable. Try again in a moment.' });
+        return;
       }
     }
     if (sys.maintenanceMode && !requesterIsAdmin) {
@@ -848,6 +922,7 @@ export class RoomDO {
         return;
       }
       const host = engine.players.get(engine.hostId);
+      this.lastLobbySyncAt = Date.now();
       await stub.fetch('https://lobby/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
