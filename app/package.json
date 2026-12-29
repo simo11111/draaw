@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "description": "MIMO DRAW - a multilingual multiplayer drawing and guessing game.",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

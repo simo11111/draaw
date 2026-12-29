@@ -140,10 +140,22 @@ function intParam(value: unknown, fallback: number, min: number, max: number): n
   return Math.min(max, Math.max(min, Math.floor(parsed)));
 }
 
+const MAX_ADMIN_BODY_BYTES = 262_144;
+
 async function readBody(request: Request): Promise<Record<string, unknown>> {
   if (!request.headers.get('content-type')?.includes('application/json')) return {};
+  // MD-21: cap before parsing so an oversized body is never materialised
+  // as JSON. Admin payloads are small settings/word records.
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_ADMIN_BODY_BYTES) {
+    throw new HttpError(413, 'The request body is too large.');
+  }
+  const text = await request.text();
+  if (text.length > MAX_ADMIN_BODY_BYTES) {
+    throw new HttpError(413, 'The request body is too large.');
+  }
   try {
-    const body = await request.json();
+    const body = text ? JSON.parse(text) : {};
     return body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   } catch {
     throw new HttpError(400, 'The request body is not valid JSON.');

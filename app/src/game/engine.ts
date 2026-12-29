@@ -30,6 +30,38 @@ export const DEFAULT_SETTINGS: RoomSettings = {
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 50;
 
+// MD-17: hard per-turn drawing budgets. A normal 80s turn uses far less;
+// these only stop runaway/hostile clients bloating snapshots, persistence
+// and every other player's render loop.
+export const MAX_STROKES_PER_TURN = 600;
+export const MAX_POINTS_PER_STROKE = 4000;
+export const MAX_POINTS_PER_TURN = 20000;
+
+// MD-22: ranked scoring caps. Defaults are 300/200/150/100/50, +15, +30;
+// hosts/admins may tune within these bounds but cannot inflate a persisted
+// match into a farming exercise.
+export const MAX_GUESS_POINTS = 500;
+export const MAX_DRAWER_PER_GUESS = 50;
+export const MAX_DRAWER_ALL_BONUS = 100;
+
+export function clampScoringSettings(settings: RoomSettings): RoomSettings {
+  const out = { ...settings };
+  if (Array.isArray(out.guessPoints)) {
+    out.guessPoints = out.guessPoints
+      .filter((n) => typeof n === 'number' && Number.isFinite(n))
+      .map((n) => Math.min(MAX_GUESS_POINTS, Math.max(0, Math.floor(n))))
+      .slice(0, 8);
+    if (!out.guessPoints.length) delete out.guessPoints;
+  }
+  if (typeof out.drawerPerGuess === 'number' && Number.isFinite(out.drawerPerGuess)) {
+    out.drawerPerGuess = Math.min(MAX_DRAWER_PER_GUESS, Math.max(0, Math.floor(out.drawerPerGuess)));
+  }
+  if (typeof out.drawerAllBonus === 'number' && Number.isFinite(out.drawerAllBonus)) {
+    out.drawerAllBonus = Math.min(MAX_DRAWER_ALL_BONUS, Math.max(0, Math.floor(out.drawerAllBonus)));
+  }
+  return out;
+}
+
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function makeRoomCode(rng: () => number = Math.random): string {
@@ -184,6 +216,7 @@ export class RoomEngine {
   wordChoices: string[] = [];
   revealed = new Set<number>();
   strokes: Stroke[] = [];
+  private strokeIds = new Set<string>();
   messages: ChatMessage[] = [];
   lastRound: RoundResult | null = null;
   /** Achievements earned in the just-finished match, by player id. */
@@ -210,7 +243,7 @@ export class RoomEngine {
 
   constructor(code: string, settings: RoomSettings = DEFAULT_SETTINGS, rng: () => number = Math.random) {
     this.code = code;
-    this.settings = { ...DEFAULT_SETTINGS, ...settings };
+    this.settings = clampScoringSettings({ ...DEFAULT_SETTINGS, ...settings });
     this.rng = rng;
   }
 
@@ -419,6 +452,17 @@ export class RoomEngine {
     }
     if (Array.isArray(patch.customWords)) {
       next.customWords = patch.customWords.map((word) => cleanText(word, 30).trim()).filter(Boolean).slice(0, 100);
+    }
+    if (Array.isArray(patch.guessPoints) || patch.drawerPerGuess !== undefined || patch.drawerAllBonus !== undefined) {
+      const clamped = clampScoringSettings({
+        ...next,
+        guessPoints: Array.isArray(patch.guessPoints) ? patch.guessPoints : next.guessPoints,
+        drawerPerGuess: patch.drawerPerGuess ?? next.drawerPerGuess,
+        drawerAllBonus: patch.drawerAllBonus ?? next.drawerAllBonus,
+      });
+      next.guessPoints = clamped.guessPoints;
+      next.drawerPerGuess = clamped.drawerPerGuess;
+      next.drawerAllBonus = clamped.drawerAllBonus;
     }
     // An empty password clears the lock instead of silently keeping the old one.
     if (patch.password !== undefined) {
@@ -844,8 +888,10 @@ export class RoomEngine {
     data: { id: string; tool: 'pen' | 'eraser' | 'fill'; color: string; width: number; point: [number, number] },
   ): EngineEvent[] {
     if (!this.canDraw(playerId)) return [];
+    if (this.strokes.length >= MAX_STROKES_PER_TURN) return [];
     const id = String(data.id).slice(0, 40);
-    if (!/^[a-zA-Z0-9_-]{6,40}$/.test(id) || this.strokes.some((s) => s.id === id)) return [];
+    this.syncStrokeIds();
+    if (!/^[a-zA-Z0-9_-]{6,40}$/.test(id) || this.strokeIds.has(id)) return [];
     // Never trust the client: an unknown tool falls back to a pen, and a
     // malformed colour is rejected rather than silently replaced.
     const tool: Stroke['tool'] = data.tool === 'eraser' ? 'eraser' : data.tool === 'fill' ? 'fill' : 'pen';
@@ -863,7 +909,20 @@ export class RoomEngine {
       points: [x, y],
     };
     this.strokes.push(stroke);
+    this.strokeIds.add(id);
     return [{ type: 'stroke', event: { op: 'start', stroke } }];
+  }
+
+  private syncStrokeIds(): void {
+    if (this.strokeIds.size !== this.strokes.length) {
+      this.strokeIds = new Set(this.strokes.map((s) => s.id));
+    }
+  }
+
+  private totalStrokePoints(): number {
+    let total = 0;
+    for (const stroke of this.strokes) total += stroke.points.length / 2;
+    return total;
   }
 
   addStrokePoints(playerId: string, strokeId: string, points: number[]): EngineEvent[] {
@@ -877,6 +936,14 @@ export class RoomEngine {
       clean.push(x, y);
     }
     if (!clean.length) return [];
+    // MD-17: truncate at the per-stroke / per-turn point budgets instead of
+    // accepting unbounded geometry.
+    const room = Math.min(
+      MAX_POINTS_PER_STROKE - stroke.points.length / 2,
+      MAX_POINTS_PER_TURN - this.totalStrokePoints(),
+    );
+    if (room <= 0) return [];
+    if (clean.length > room * 2) clean.length = room * 2;
     stroke.points.push(...clean);
     return [{ type: 'stroke', event: { op: 'points', strokeId, points: clean } }];
   }
@@ -891,6 +958,7 @@ export class RoomEngine {
     if (!this.canDraw(playerId)) return [];
     for (let i = this.strokes.length - 1; i >= 0; i--) {
       if (this.strokes[i].playerId === playerId) {
+        this.strokeIds.delete(this.strokes[i].id);
         this.strokes.splice(i, 1);
         break;
       }
@@ -901,6 +969,7 @@ export class RoomEngine {
   clearCanvas(playerId: string): EngineEvent[] {
     if (!this.canDraw(playerId)) return [];
     this.strokes = [];
+    this.strokeIds.clear();
     return [{ type: 'stroke', event: { op: 'reset', strokes: [] } }];
   }
 

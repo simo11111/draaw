@@ -109,6 +109,7 @@ describe('social Worker: guest registration', () => {
   it('creates a real profile row, hashes the token, and never stores the raw token', async () => {
     const { calls } = mockRest((call, index) => {
       if (call.url.includes('/rest/v1/guest_accounts?token_hash=eq.') && call.method === 'GET') return jsonResponse([]);
+      if (call.url.includes('/rest/v1/guest_accounts?select=profile_id&created_at=gte.')) return jsonResponse([]);
       if (call.url.includes('/rest/v1/profiles?username=eq.newbie') && call.method === 'GET') return jsonResponse([]);
       if (call.url.endsWith('/rest/v1/profiles') && call.method === 'POST') return jsonResponse(null, 201);
       if (call.url.endsWith('/rest/v1/guest_accounts') && call.method === 'POST') return jsonResponse(null, 201);
@@ -175,6 +176,7 @@ describe('social Worker: guest registration', () => {
     let profileChecks = 0;
     mockRest((call) => {
       if (call.url.includes('/rest/v1/guest_accounts?token_hash=eq.') && call.method === 'GET') return jsonResponse([]);
+      if (call.url.includes('/rest/v1/guest_accounts?select=profile_id&created_at=gte.')) return jsonResponse([]);
       if (call.url.includes('/rest/v1/profiles?username=eq.') && call.method === 'GET') {
         profileChecks += 1;
         return jsonResponse(profileChecks === 1 ? [{ id: 'taken' }] : []);

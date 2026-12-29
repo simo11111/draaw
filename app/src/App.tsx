@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
 import { AppProvider, useApp } from './store';
 import { matchRoute, useRoute } from './router';
 import { Footer, Header, MobileNav } from './components/Layout';
@@ -7,21 +7,29 @@ import { DmPanel } from './components/DmPanel';
 import { AchievementCelebration, Avatar, Button, Icon, ToastViewport, VipBadge } from './components/ui';
 import { getMusicStatus, onMusicFailure, playSound, setMasterVolume, setMusic } from './lib/audio';
 import { Landing } from './pages/Landing';
-import { Lobby } from './pages/Lobby';
-import { GameRoom } from './pages/GameRoom';
-import { Profile } from './pages/Profile';
-import { Rankings } from './pages/Rankings';
-import { Achievements } from './pages/Achievements';
-import { Friends } from './pages/Friends';
-import { Settings } from './pages/Settings';
-import { Vip } from './pages/Vip';
-import { Admin } from './pages/Admin';
-import { HowToPlay, Legal, NotFound, Support } from './pages/Info';
-import { Blocked } from './pages/Blocked';
-import { ConfirmEmail } from './pages/ConfirmEmail';
-import { Auth } from './pages/Auth';
-import { Onboarding } from './pages/Onboarding';
-import { ProfileSetup } from './pages/ProfileSetup';
+
+// MD-15: only the landing page ships in the initial bundle. Every other
+// route (incl. Admin/GameRoom/social) is a lazy chunk loaded on first visit.
+const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K) =>
+  lazy(async () => ({ default: (await load())[name] }));
+const Lobby = lazyPage(() => import('./pages/Lobby'), 'Lobby');
+const GameRoom = lazyPage(() => import('./pages/GameRoom'), 'GameRoom');
+const Profile = lazyPage(() => import('./pages/Profile'), 'Profile');
+const Rankings = lazyPage(() => import('./pages/Rankings'), 'Rankings');
+const Achievements = lazyPage(() => import('./pages/Achievements'), 'Achievements');
+const Friends = lazyPage(() => import('./pages/Friends'), 'Friends');
+const Settings = lazyPage(() => import('./pages/Settings'), 'Settings');
+const Vip = lazyPage(() => import('./pages/Vip'), 'Vip');
+const Admin = lazyPage(() => import('./pages/Admin'), 'Admin');
+const HowToPlay = lazyPage(() => import('./pages/Info'), 'HowToPlay');
+const Legal = lazyPage(() => import('./pages/Info'), 'Legal');
+const Support = lazyPage(() => import('./pages/Info'), 'Support');
+const NotFound = lazyPage(() => import('./pages/Info'), 'NotFound');
+const Blocked = lazyPage(() => import('./pages/Blocked'), 'Blocked');
+const ConfirmEmail = lazyPage(() => import('./pages/ConfirmEmail'), 'ConfirmEmail');
+const Auth = lazyPage(() => import('./pages/Auth'), 'Auth');
+const Onboarding = lazyPage(() => import('./pages/Onboarding'), 'Onboarding');
+const ProfileSetup = lazyPage(() => import('./pages/ProfileSetup'), 'ProfileSetup');
 import { isSupabaseConfigured, config } from './config';
 
 function CreateRoomRedirect() {
@@ -261,7 +269,18 @@ function Screens() {
 export default function App() {
   return (
     <AppProvider>
-      <Screens />
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-ink px-6">
+            <div className="text-center">
+              <div className="h-12 w-12 mx-auto rounded-2xl bg-accent/15 animate-pulse-soft" />
+              <p className="mt-4 text-xs uppercase tracking-[0.28em] text-muted">MIMO DRAW</p>
+            </div>
+          </div>
+        }
+      >
+        <Screens />
+      </Suspense>
     </AppProvider>
   );
 }

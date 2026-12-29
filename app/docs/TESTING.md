@@ -1,22 +1,25 @@
-# Testing report
+# Testing
 
-Date: 2026-12-22
+Automated checks (run from `app/`, Node >= 22):
 
-## What was run
+| Check | Command |
+| --- | --- |
+| TypeScript (frontend + server) | `npm run typecheck` |
+| Unit + integration tests (Vitest, node environment) | `npm test` |
+| Frontend production build | `npm run build` |
+| Worker bundle | `npm run worker:bundle` |
 
-| Check | Command | Result |
-| --- | --- | --- |
-| TypeScript project check (frontend + server) | `npm run typecheck` (part of build) | Pass - no errors |
-| Production build | `npm run build` | Pass - `dist/` generated |
-| Unit tests - game engine (including order scoring, word-choice timeout, drawer skip) | `npm test` | 21 / 21 pass |
-| Integration tests - two independent WebSocket clients, skip, live room directory + room lifecycle | `npm test` | 7 / 7 pass |
-| Security tests - Supabase JWT verification | `npm test` | 7 / 7 pass |
-| Unit tests - public room directory | `npm test` | 3 / 3 pass |
-| Unit tests - cloud profile and settings mapping | `npm test` | 4 / 4 pass |
-| Unit tests - canvas state / fill helpers | `npm test` | 10 / 10 pass |
-| Unit tests - country code validation | `npm test` | 3 / 3 pass |
+CI (`.github/workflows/ci.yml`) runs all four on every pull request and on
+pushes to `main`; the production Worker deploy depends on it. Test counts
+change as suites grow — trust the `npm test` output, not a number in this
+file. There is no Playwright/E2E suite in this repository; browser checks
+are manual (two contexts in one room, mobile viewport, guest + signed-in
+entry) and should be recorded with date and build when performed.
 
-The final test run: **58 tests passed, 0 failed** (`9` test files).
+Coverage notes: game engine, identity/lobby gates, social Worker handlers,
+JWT verification, lobby directory, canvas/fill helpers and multiplayer
+WebSocket integration (local dev server) are covered. Component/canvas
+rendering and the Durable Object runtime are not covered by automated tests.
 
 ## Engine tests
 
@@ -72,26 +75,4 @@ The tests start a real WebSocket room server on a random port and connect two in
 - A password room rejects a wrong password but accepts the right one.
 - Leaving the last seat deletes the room immediately instead of waiting for a cleanup timer.
 
-## Browser end-to-end checks (Playwright, production build, this pass)
-
-- **Two isolated browser contexts** joined the same live room through the local WebSocket server (the Cloudflare Durable Object contract). The drawer's strokes appeared on the watcher's canvas, a correct guess was scored, the turn rotated, and a page reload reconnected the drawer to the same seat and word.
-- The drawer exercised the fill bucket (canvas pixel turned into the chosen colour), undo (pixel cleared) and clear (stroke removed); chat was sent and displayed.
-- **Mobile room page at 390x844 and 360x740**: the colour palette wraps into rows, the toolbar stays inside its card, the canvas is usable, and the document has no horizontal overflow (`scrollWidth` 380 <= 390 and 350 <= 360).
-- The login-first screen was checked at 390: sign-in, create-account and guest entries all render, and the guest entry opens the app.
-- Earlier passes (not repeated here): a full match to the podium with saved profile statistics; all eight admin tabs; every page at 1440, 768 and 390 with Arabic RTL.
-
-## What could not be verified in this environment
-
-- **Deployment to Cloudflare** (Pages / Workers / Durable Objects): requires your account and credentials. Configuration and instructions are prepared in `docs/DEPLOYMENT.md`.
-- **Migration 0005 against the live database**: `0001`-`0004` are applied, but `0005_room_invites.sql` needs the owner's SQL editor. Until then the live check reports `room_invites` missing and online friend invitations cannot be exercised.
-- **Signed-in Supabase flows**: registration, login, password reset, cloud profile/settings, live rankings, friend search/requests, match history and player reports need a confirmed account. Email confirmation is on and no test account exists here; the login gate and guest mode were tested, not a real session.
-- **Friend invitation between two real accounts**: the UI and SQL are complete, but it needs 0005 plus two confirmed accounts.
-- **Admin API against a live Supabase**: code and server-side authorisation are implemented; no live project was available to exercise them.
-- **WebSocket join with a real Supabase session**: the verifier is unit-tested, but the end-to-end token handshake needs your project.
-- **Cross-device play**: verified at the protocol level with two WebSocket clients; not with two physical phones.
-- **20-50 player load**: capacity is configurable and validated server-side, but no load test has been run.
-- **Visual likeness to gartic.io**: the reference capture contains only a Cloudflare "you have been blocked" page, so there was no reference interface to compare against. MIMO DRAW is an original design built from the written specification.
-- **Lighthouse performance audit**: not run.
-- **ESLint**: the project has no ESLint configuration; TypeScript in strict mode is the available static check.
-
-Never assume zero errors beyond what is listed: the build and the tests above were actually executed and passed.
+Report only checks that were actually executed, with their real output.
