@@ -288,17 +288,48 @@ export interface SystemEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
-/** Reads every row and merges over the defaults. Never throws. */
-export async function fetchSystemSettings(env: SystemEnv): Promise<SystemSettings> {
+/**
+ * MD-20 fail-safe defaults: when settings cannot be read and no last-known
+ * copy exists, moderation-sensitive switches close instead of silently
+ * re-opening (maintenance on, registrations/DM/reports/invites off).
+ */
+export const FAIL_SAFE_SETTINGS: SystemSettings = {
+  ...SYSTEM_DEFAULTS,
+  maintenanceMode: true,
+  maintenanceText: 'MIMO DRAW is temporarily unavailable. Please come back soon.',
+  registrationsOpen: false,
+  guestPlayEnabled: false,
+  dmEnabled: false,
+  reportsEnabled: false,
+  roomInvitesEnabled: false,
+  profileLikesEnabled: false,
+};
+
+let lastKnownSettings: SystemSettings | null = null;
+
+/** Test hook: forget the last-known settings copy. */
+export function resetSystemSettingsCache(): void {
+  lastKnownSettings = null;
+}
+
+/**
+ * Reads every row and merges over the defaults. Never throws.
+ * Unconfigured (local dev): plain defaults. Configured but unreadable:
+ * last-known copy if we have one, otherwise FAIL_SAFE_SETTINGS (MD-20).
+ */
+export async function fetchSystemSettings(
+  env: SystemEnv,
+  fetchFn: typeof fetch = fetch,
+): Promise<SystemSettings> {
   const url = env.SUPABASE_URL?.replace(/\/+$/, '');
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return { ...SYSTEM_DEFAULTS };
   try {
-    const response = await fetch(`${url}/rest/v1/system_settings?select=key,value`, {
+    const response = await fetchFn(`${url}/rest/v1/system_settings?select=key,value`, {
       headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' },
       signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) return { ...SYSTEM_DEFAULTS };
+    if (!response.ok) return lastKnownSettings ?? { ...FAIL_SAFE_SETTINGS };
     const rows = (await response.json()) as { key: string; value: unknown }[];
     const reverse: Record<string, keyof SystemSettings> = {};
     for (const [camel, snake] of Object.entries(SYSTEM_KEY_MAP)) reverse[snake] = camel as keyof SystemSettings;
@@ -307,8 +338,9 @@ export async function fetchSystemSettings(env: SystemEnv): Promise<SystemSetting
       const camel = reverse[row.key];
       if (camel) partial[camel] = row.value;
     }
-    return { ...SYSTEM_DEFAULTS, ...sanitizeSystemSettings(partial) };
+    lastKnownSettings = { ...SYSTEM_DEFAULTS, ...sanitizeSystemSettings(partial) };
+    return lastKnownSettings;
   } catch {
-    return { ...SYSTEM_DEFAULTS };
+    return lastKnownSettings ?? { ...FAIL_SAFE_SETTINGS };
   }
 }

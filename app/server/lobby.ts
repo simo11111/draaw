@@ -72,6 +72,15 @@ function json(data: unknown, status = 200): Response {
 
 export class LobbyDO {
   private ctx: DurableObjectState;
+  // MD-18: register/unregister are serialized so concurrent rooms cannot
+  // lose each other's directory updates (single-key read-modify-write).
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task, task);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
 
   constructor(ctx: DurableObjectState) {
     this.ctx = ctx;
@@ -95,11 +104,19 @@ export class LobbyDO {
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    const rooms = await this.rooms();
-
     if (request.method === 'GET' && url.pathname === '/rooms') {
-      return json({ rooms: liveRooms(rooms) });
+      return json({ rooms: liveRooms(await this.rooms()) });
     }
+
+    if (request.method === 'POST' && (url.pathname === '/register' || url.pathname === '/unregister')) {
+      return this.enqueue(() => this.mutate(request, url));
+    }
+
+    return json({ error: 'not_found' }, 404);
+  }
+
+  private async mutate(request: Request, url: URL): Promise<Response> {
+    const rooms = await this.rooms();
 
     if (request.method === 'POST' && url.pathname === '/register') {
       let body: unknown;

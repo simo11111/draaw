@@ -95,6 +95,14 @@ npx wrangler deploy --env production --config server/wrangler.jsonc
 
 Each environment has its own URL and secrets (`npx wrangler secret put NAME --env production ...`). Durable Objects are created per environment automatically.
 
+> **MD-32 — staging must never share the production database.** The `staging`
+> environment in `server/wrangler.jsonc` intentionally ships with a blank
+> `SUPABASE_URL`. Before deploying staging, create a **separate Supabase
+> project** for staging, apply the migrations there, and set its URL plus
+> staging-only secrets (`SUPABASE_SERVICE_ROLE_KEY`, etc. with
+> `--env staging`). Pointing staging at the production project would let
+> staging tests write real user data.
+
 ### Local Worker development
 
 ```bash
