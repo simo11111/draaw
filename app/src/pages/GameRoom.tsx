@@ -614,7 +614,7 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
   onSkip: () => void;
 }) {
   const toolClass = (active: boolean) =>
-    `grid h-10 w-10 place-items-center rounded-lg border transition ${active ? 'border-accent/60 bg-accent/20 text-accent shadow-[inset_0_0_0_1px_rgba(229,72,88,0.25)]' : 'border-transparent text-muted hover:bg-white/5 hover:text-cream'}`;
+    `grid h-8 w-8 place-items-center rounded-lg border transition ${active ? 'border-accent/60 bg-accent/20 text-accent shadow-[inset_0_0_0_1px_rgba(229,72,88,0.25)]' : 'border-transparent text-muted hover:bg-white/5 hover:text-cream'}`;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-line/60 bg-card/60 px-2 py-2 sm:px-2.5">
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
@@ -645,7 +645,7 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
       <div className="mx-1 h-6 w-px bg-line" />
       <div className="flex items-center gap-1">
         {BRUSHES.map((size) => (
-          <button key={size} onClick={() => setWidth(size)} className={`grid h-10 w-10 place-items-center rounded-lg border transition ${width === size ? 'border-accent/50 bg-accent/15' : 'border-transparent hover:bg-white/5'}`} aria-label={`Brush ${size}`} aria-pressed={width === size}>
+          <button key={size} onClick={() => setWidth(size)} className={`grid h-7 w-7 place-items-center rounded-lg border transition ${width === size ? 'border-accent/50 bg-accent/15' : 'border-transparent hover:bg-white/5'}`} aria-label={`Brush ${size}`} aria-pressed={width === size}>
             <span className="rounded-full bg-cream" style={{ width: Math.max(3, size / 2.4), height: Math.max(3, size / 2.4) }} />
           </button>
         ))}
@@ -655,9 +655,9 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
         <button onClick={() => setTool('pen')} className={toolClass(tool === 'pen')} aria-label="Pen" aria-pressed={tool === 'pen'} title="Pen"><Icon name="pencil" size={15} /></button>
         <button onClick={() => setTool('fill')} className={toolClass(tool === 'fill')} aria-label="Fill bucket" aria-pressed={tool === 'fill'} title="Fill bucket"><Icon name="bucket" size={15} /></button>
         <button onClick={() => setTool('eraser')} className={toolClass(tool === 'eraser')} aria-label="Eraser" aria-pressed={tool === 'eraser'} title="Eraser"><Icon name="eraser" size={15} /></button>
-        <button onClick={onUndo} className="grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
-        <button onClick={onClear} className="grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger" aria-label="Clear canvas"><Icon name="trash" size={15} /></button>
-        <button onClick={onSkip} className="ms-1 inline-flex h-10 items-center gap-1 rounded-lg border border-line bg-ink-2/70 px-2.5 text-[10px] font-semibold text-muted transition hover:border-danger/40 hover:text-danger" aria-label="Skip this turn" title="Skip this turn">
+        <button onClick={onUndo} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
+        <button onClick={onClear} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger" aria-label="Clear canvas"><Icon name="trash" size={15} /></button>
+        <button onClick={onSkip} className="ms-1 inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-ink-2/70 px-2.5 text-[10px] font-semibold text-muted transition hover:border-danger/40 hover:text-danger" aria-label="Skip this turn" title="Skip this turn">
           <Icon name="door" size={12} /> Skip
         </button>
       </div>
@@ -1696,13 +1696,13 @@ export function GameRoom({ code }: { code: string }) {
                       title={label}
                       aria-label={label}
                       aria-pressed={tool === id}
-                      className={`grid h-10 w-10 place-items-center rounded-lg border transition ${tool === id ? 'border-[#A3162D] bg-[#A3162D] text-white shadow-sm' : 'border-[#40202B]/15 bg-white text-[#40202B] hover:border-[#A3162D]/50'}`}
+                      className={`grid h-8 w-8 place-items-center rounded-lg border transition ${tool === id ? 'border-[#A3162D] bg-[#A3162D] text-white shadow-sm' : 'border-[#40202B]/15 bg-white text-[#40202B] hover:border-[#A3162D]/50'}`}
                     >
-                      <Icon name={icon} size={16} />
+                      <Icon name={icon} size={15} />
                     </button>
                   ))}
-                  <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} title={tr('Undo', 'Annuler', 'تراجع')} aria-label={tr('Undo', 'Annuler', 'تراجع')} className="grid h-10 w-10 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-[#A3162D]/50"><Icon name="undo" size={16} /></button>
-                  <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} title={tr('Clear', 'Effacer', 'مسح')} aria-label={tr('Clear', 'Effacer', 'مسح')} className="grid h-10 w-10 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-red-400 hover:text-red-600"><Icon name="trash" size={16} /></button>
+                  <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} title={tr('Undo', 'Annuler', 'تراجع')} aria-label={tr('Undo', 'Annuler', 'تراجع')} className="grid h-8 w-8 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-[#A3162D]/50"><Icon name="undo" size={15} /></button>
+                  <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} title={tr('Clear', 'Effacer', 'مسح')} aria-label={tr('Clear', 'Effacer', 'مسح')} className="grid h-8 w-8 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-red-400 hover:text-red-600"><Icon name="trash" size={15} /></button>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1">
                   {COLORS.map((c) => {
@@ -1741,9 +1741,9 @@ export function GameRoom({ code }: { code: string }) {
                     />
                   </label>
                 </div>
-                <div className="mt-2.5 flex items-center gap-1.5">
+                <div className="mt-2 flex items-center gap-1.5">
                   {BRUSHES.map((s) => (
-                    <button key={s} type="button" onClick={() => setWidth(s)} aria-label={`size ${s}`} aria-pressed={width === s} className={`grid h-10 flex-1 place-items-center rounded-lg border transition ${width === s ? 'border-[#A3162D] bg-[#A3162D]/10 ring-1 ring-[#A3162D]/40' : 'border-[#40202B]/15 bg-white hover:border-[#A3162D]/40'}`}>
+                    <button key={s} type="button" onClick={() => setWidth(s)} aria-label={`size ${s}`} aria-pressed={width === s} className={`grid h-7 w-7 place-items-center rounded-lg border transition ${width === s ? 'border-[#A3162D] bg-[#A3162D]/10 ring-1 ring-[#A3162D]/40' : 'border-[#40202B]/15 bg-white hover:border-[#A3162D]/40'}`}>
                       <span className="rounded-full border border-black/15" style={{ width: Math.max(3, s / 1.6), height: Math.max(3, s / 1.6), backgroundColor: tool === 'eraser' ? '#ffffff' : color }} />
                     </button>
                   ))}
