@@ -94,6 +94,8 @@ export class RoomDO {
   private loadPromise: Promise<RoomEngine | null> | null = null;
   private lastLobbySyncAt = 0;
   private rate = new Map<WebSocket, { at: number; kind: string }[]>();
+  private persistDirty = false;
+  private lastPersistAt = 0;
 
   /**
    * MD-08: every state-mutating entry point (message, close, alarm) runs
@@ -257,7 +259,7 @@ export class RoomDO {
     // are absolute, so a few seconds of lag is recovered by tick() on wake.
     // Persist on any event, otherwise every 5th tick.
     this.alarmTick += 1;
-    if (events.length || this.alarmTick % 5 === 0) await this.persist();
+    if (events.length || this.persistDirty || this.alarmTick % 5 === 0) await this.persist();
     await this.scheduleAlarm();
   }
 
@@ -295,7 +297,17 @@ export class RoomDO {
     return this.engine;
   }
 
+  /** MD-17: coalesce high-frequency stroke/chat persistence; the 1s alarm
+   * (and any structural event) flushes the dirty state. Deadlines are
+   * absolute, so a couple of seconds of lag is recovered by tick() on wake. */
+  private async persistSoon(): Promise<void> {
+    if (Date.now() - this.lastPersistAt >= 2000) return this.persist();
+    this.persistDirty = true;
+  }
+
   private async persist(): Promise<void> {
+    this.persistDirty = false;
+    this.lastPersistAt = Date.now();
     if (this.engine) await this.ctx.storage.put('engine', this.engine.serialize());
     await this.ctx.storage.put('tokens', Object.fromEntries(this.tokens));
     await this.ctx.storage.put('identities', Object.fromEntries(this.identities));
@@ -651,7 +663,8 @@ export class RoomDO {
       if (phaseBefore === 'lobby' && engine.phase !== 'lobby') this.matchStartedAt = Date.now();
       if (engine.phase === 'lobby' && phaseBefore !== 'lobby') this.matchStartedAt = null;
       if (events.some((event) => event.type === 'gameEnd')) await this.persistMatch(engine);
-      await this.persist();
+      if (message.t === 'stroke' || message.t === 'chat' || message.t === 'reaction') await this.persistSoon();
+      else await this.persist();
       await this.scheduleAlarm();
       // The directory entry only changes when membership/phase changes.
       // Chat/guesses/reactions must not wait on a lobby round-trip — that

@@ -108,6 +108,7 @@ describe('social Worker: configuration and routing', () => {
 describe('social Worker: guest registration', () => {
   it('creates a real profile row, hashes the token, and never stores the raw token', async () => {
     const { calls } = mockRest((call, index) => {
+      if (call.url.includes('/rest/v1/system_settings')) return jsonResponse([]);
       if (call.url.includes('/rest/v1/guest_accounts?token_hash=eq.') && call.method === 'GET') return jsonResponse([]);
       if (call.url.includes('/rest/v1/guest_accounts?select=profile_id&created_at=gte.')) return jsonResponse([]);
       if (call.url.includes('/rest/v1/profiles?username=eq.newbie') && call.method === 'GET') return jsonResponse([]);

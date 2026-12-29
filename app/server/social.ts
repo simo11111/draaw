@@ -745,7 +745,7 @@ async function handleDmConversation(request: Request, env: SocialEnv, url: URL):
   const partnerId = (url.searchParams.get('with') ?? '').trim();
   if (!UUID_RE.test(partnerId)) throw new HttpError(400, 'invalid_receiver', 'Choose a player to message.');
   const filter = `or=(and(sender_id.eq.${identity.profileId},receiver_id.eq.${partnerId}),and(sender_id.eq.${partnerId},receiver_id.eq.${identity.profileId}))`;
-  const rows = await sb(env, `dm_messages?select=*&${filter}&order=created_at.asc&limit=100`);
+  const rows = await sb(env, `dm_messages?select=*&${filter}&order=created_at.desc&limit=100`); // MD-40: latest 100, reversed below
   if (!rows.ok) throw dbError(rows, 'dm_messages');
   // Opening the conversation marks the partner's messages as read.
   await sb(env, `dm_messages?sender_id=eq.${partnerId}&receiver_id=eq.${identity.profileId}&read_at=is.null`, {
@@ -753,7 +753,7 @@ async function handleDmConversation(request: Request, env: SocialEnv, url: URL):
     body: { read_at: new Date().toISOString() },
     prefer: 'return=minimal',
   });
-  return json({ messages: ((rows.data ?? []) as DmRow[]).map(toDmMessage) });
+  return json({ messages: ((rows.data ?? []) as DmRow[]).slice().reverse().map(toDmMessage) });
 }
 
 async function handleDmRead(request: Request, env: SocialEnv): Promise<Response> {

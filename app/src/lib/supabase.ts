@@ -155,6 +155,18 @@ export interface LadderRow {
   } | null;
 }
 
+/** Calendar key for a rankings board, matching migration 0036 (UTC). */
+export function periodKeyFor(period: string, now = new Date()): string {
+  if (period === 'monthly') return now.toISOString().slice(0, 7);
+  if (period !== 'weekly') return 'all';
+  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day);
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((date.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
 /** One board of the server-maintained rankings. Returns null when Supabase is not configured. */
 export async function fetchLeaderboard(
   period = 'global',
@@ -163,16 +175,23 @@ export async function fetchLeaderboard(
 ): Promise<LadderRow[] | null> {
   if (!supabase) return null;
   if (options.userIds && options.userIds.length === 0) return [];
-  let query = supabase
-    .from('rankings')
-    .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,avatar_url,avatar_config,level,xp,country,status,is_vip,vip_until,vip_frame,role)')
-    .eq('period', period)
-    .order('points', { ascending: false })
-    .order('wins', { ascending: false })
-    .limit(limit);
-  if (options.country) query = query.eq('country', options.country);
-  if (options.userIds) query = query.in('user_id', options.userIds);
-  const { data, error } = await query;
+  const run = async (withPeriodKey: boolean) => {
+    let query = supabase
+      .from('rankings')
+      .select('id,user_id,period,points,wins,rank,previous_rank,country,profiles(username,display_name,avatar_seed,avatar_url,avatar_config,level,xp,country,status,is_vip,vip_until,vip_frame,role)')
+      .eq('period', period)
+      .order('points', { ascending: false })
+      .order('wins', { ascending: false })
+      .limit(limit);
+    // MD-22/0036: weekly/monthly boards are keyed by calendar period so a
+    // new week/month starts empty instead of accumulating forever.
+    if (withPeriodKey) query = query.eq('period_key', periodKeyFor(period));
+    if (options.country) query = query.eq('country', options.country);
+    if (options.userIds) query = query.in('user_id', options.userIds);
+    return query;
+  };
+  let { data, error } = await run(true);
+  if (error) ({ data, error } = await run(false)); // pre-0036 database
   if (error) return null;
   return (data ?? []) as unknown as LadderRow[];
 }

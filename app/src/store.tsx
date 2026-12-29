@@ -1417,7 +1417,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void loadSocial();
     };
     run();
-    const interval = window.setInterval(run, cloudUser ? 15000 : 3000);
+    const interval = window.setInterval(run, cloudUser ? 15000 : 10000); // MD-40: guests poll gently; realtime covers signed-in
     const onVisibility = () => {
       if (document.visibilityState === 'visible') run();
     };
