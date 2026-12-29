@@ -41,7 +41,8 @@ const RASTER_W = FILL_RASTER_WIDTH;
 const RASTER_H = FILL_RASTER_HEIGHT;
 /** Colour distance that still counts as the same region (anti-aliased edges). */
 const FILL_TOLERANCE = 48;
-const FILL_CACHE_LIMIT = 6;
+// Each mask is 1024x768x4 = 3 MB; cap the cache at ~48 MB (MD-27).
+const FILL_CACHE_LIMIT = 16;
 
 function makeStrokeId(): string {
   return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`;
@@ -192,6 +193,11 @@ function renderScene(
       if (!raster || !rasterCtx) return;
       const key = fillCacheKey(strokes, index, stroke);
       let mask = fillCache.get(key);
+      if (mask) {
+        // LRU refresh so hot fills survive eviction.
+        fillCache.delete(key);
+        fillCache.set(key, mask);
+      }
       if (!mask) {
         mask = computeFillMask(raster as HTMLCanvasElement, stroke) ?? undefined;
         if (mask) {
@@ -219,7 +225,18 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
   const [size, setSize] = useState({ w: 0, h: 0 });
   const cacheRef = useRef<DrawCache>({ strokes: [], lastLength: 0, width: 0, height: 0 });
   const fillCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
-  const drawingRef = useRef<{ id: string; pending: number[]; lastSent: number; total: number } | null>(null);
+  const drawingRef = useRef<{
+    id: string;
+    pending: number[];
+    lastSent: number;
+    total: number;
+    pointerId: number;
+    pointerType: string;
+    lastPoint: [number, number];
+    lastRawPoint: [number, number];
+    startedAt: number;
+    flushTimer: number | null;
+  } | null>(null);
 
   // keep the canvas bitmap in sync with its container
   useEffect(() => {
@@ -295,53 +312,124 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
   const flush = useCallback((force = false) => {
     const drawing = drawingRef.current;
     if (!drawing) return;
-    if (drawing.pending.length && (force || performance.now() - drawing.lastSent > 55)) {
-      onPoints(drawing.id, drawing.pending);
-      drawing.pending = [];
-      drawing.lastSent = performance.now();
+    if (!force && performance.now() - drawing.lastSent <= 55) return;
+    // MD-27: never send more than 64 points (128 numbers) per message, the
+    // engine cap; chunk instead of letting the tail be truncated.
+    while (drawing.pending.length) {
+      onPoints(drawing.id, drawing.pending.splice(0, 128));
     }
+    drawing.lastSent = performance.now();
   }, [onPoints]);
 
+  const scheduleFlush = useCallback(() => {
+    const drawing = drawingRef.current;
+    if (!drawing || drawing.flushTimer !== null) return;
+    // MD-27: flush the tail on a timer even if the pointer stops moving.
+    drawing.flushTimer = window.setTimeout(() => {
+      if (drawingRef.current) drawingRef.current.flushTimer = null;
+      flush(true);
+    }, 60);
+  }, [flush]);
+
+  const cancelActiveStroke = useCallback((finalize: boolean) => {
+    const drawing = drawingRef.current;
+    if (!drawing) return;
+    if (drawing.flushTimer !== null) window.clearTimeout(drawing.flushTimer);
+    if (finalize) {
+      flush(true);
+      onEnd(drawing.id);
+    }
+    drawingRef.current = null;
+  }, [flush, onEnd]);
+
+  // MD-28: turn/phase change or undo/clear removing the active stroke must
+  // not strand the pointer sending points for a dead stroke id.
+  useEffect(() => {
+    if (!canDraw) cancelActiveStroke(true);
+  }, [canDraw, cancelActiveStroke]);
+  useEffect(() => {
+    const drawing = drawingRef.current;
+    if (drawing && Date.now() - drawing.startedAt > 300 && !strokes.some((stroke) => stroke.id === drawing.id)) {
+      cancelActiveStroke(false);
+    }
+  }, [strokes, cancelActiveStroke]);
+  useEffect(() => () => cancelActiveStroke(false), [cancelActiveStroke]);
+
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!canDraw || drawingRef.current) return;
+    if (!canDraw) return;
+    // MD-28: primary pointer only; a pen takes over from a resting palm,
+    // touch never interrupts an active pen/mouse stroke.
+    if (!event.isPrimary && event.pointerType !== 'pen') return;
+    if (drawingRef.current) {
+      if (event.pointerType === 'pen' && drawingRef.current.pointerType !== 'pen') {
+        cancelActiveStroke(true);
+      } else {
+        return;
+      }
+    }
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const point = normalize(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
     if (tool === 'fill') {
-      // One seed point; the server validates it and every client recomputes
-      // the same region on the fixed raster.
       onBegin({ id: makeStrokeId(), tool: 'fill', color, width: 0, point });
       event.preventDefault();
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
     const id = makeStrokeId();
-    drawingRef.current = { id, pending: [], lastSent: performance.now(), total: 1 };
+    drawingRef.current = {
+      id,
+      pending: [],
+      lastSent: performance.now(),
+      total: 1,
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      lastPoint: point,
+      lastRawPoint: point,
+      startedAt: Date.now(),
+      flushTimer: null,
+    };
     onBegin({ id, tool, color, width, point });
     event.preventDefault();
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const drawing = drawingRef.current;
-    if (!drawing) return;
+    if (!drawing || event.pointerId !== drawing.pointerId) return;
+    if (!canDraw) {
+      cancelActiveStroke(true);
+      return;
+    }
     const rect = event.currentTarget.getBoundingClientRect();
     const native = event.nativeEvent;
     const coalesced = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : [];
     const samples = coalesced.length ? coalesced : [native];
     for (const sample of samples) {
       const point = normalize(sample.clientX, sample.clientY, rect);
+      drawing.lastRawPoint = point;
+      // MD-27: min-distance simplification (~2px on the 900-wide stage).
+      const dx = point[0] - drawing.lastPoint[0];
+      const dy = (point[1] - drawing.lastPoint[1]) * 0.75;
+      if (Math.hypot(dx, dy) < 0.0022) continue;
+      drawing.lastPoint = point;
       drawing.pending.push(point[0], point[1]);
       drawing.total++;
     }
-    flush();
+    if (drawing.pending.length >= 128) flush(true);
+    else {
+      flush();
+      scheduleFlush();
+    }
     event.preventDefault();
   };
 
   const finish = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const drawing = drawingRef.current;
-    if (!drawing) return;
-    flush(true);
-    onEnd(drawing.id);
-    drawingRef.current = null;
+    if (!drawing || event.pointerId !== drawing.pointerId) return;
+    // Keep the exact final point even if simplification skipped it.
+    if (drawing.lastRawPoint[0] !== drawing.lastPoint[0] || drawing.lastRawPoint[1] !== drawing.lastPoint[1]) {
+      drawing.pending.push(drawing.lastRawPoint[0], drawing.lastRawPoint[1]);
+    }
+    cancelActiveStroke(true);
     try {
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {
@@ -358,6 +446,7 @@ export function DrawingCanvas({ strokes, canDraw, tool, color, width, onBegin, o
         onPointerUp={finish}
         onPointerCancel={finish}
         onLostPointerCapture={finish}
+        onContextMenu={(event) => event.preventDefault()}
         onPointerLeave={(event) => {
           if (drawingRef.current && event.buttons === 0) finish(event);
         }}

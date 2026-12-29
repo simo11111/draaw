@@ -92,7 +92,8 @@ function audioContext(): AudioContext | null {
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   if (!context) context = new Ctor();
-  if (context.state === 'suspended') void context.resume();
+  // iOS Safari uses the non-standard 'interrupted' state after calls/lock.
+  if (context.state === 'suspended' || (context.state as string) === 'interrupted') void context.resume();
   return context;
 }
 
@@ -104,7 +105,7 @@ export function unlockAudio(): void {
   try {
     const ac = audioContext();
     if (!ac) return;
-    const resumed = ac.state === 'suspended' ? ac.resume() : Promise.resolve();
+    const resumed = ac.state === 'suspended' || (ac.state as string) === 'interrupted' ? ac.resume() : Promise.resolve();
     // One silent sample is enough to satisfy iOS Safari.
     const buffer = ac.createBuffer(1, 1, 22_050);
     const source = ac.createBufferSource();
@@ -135,10 +136,11 @@ export function installAudioUnlock(): () => void {
   if (typeof window === 'undefined') return () => {};
   const events = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
   const handler = () => {
+    // MD-29: keep listening for the page lifetime (passive, cheap). A track
+    // can fail long after the first unlock removed these listeners, and the
+    // "tap anywhere to retry" toast must actually reach retryBlockedMusic.
+    if (context?.state === 'running' && !musicWantsRetry()) return;
     unlockAudio();
-    if (context?.state === 'running' && !musicWantsRetry()) {
-      for (const event of events) window.removeEventListener(event, handler);
-    }
   };
   for (const event of events) window.addEventListener(event, handler, { passive: true });
   return () => {
@@ -642,7 +644,9 @@ function startFileMusic(src: string, volume: number): void {
   musicCurrent = { src, volume };
   const audio = new Audio();
   audio.loop = true;
-  audio.preload = 'auto';
+  // MD-15/29: metadata only until play() actually starts, so a blocked
+  // autoplay does not download the whole track on mobile data.
+  audio.preload = 'metadata';
   audio.volume = Math.max(0, Math.min(1, volume * masterVolume));
   audio.src = src;
   musicAudio = audio;
@@ -682,6 +686,9 @@ export function setMusic(enabled: boolean, volumes: SoundVolumes = DEFAULT_SOUND
       musicCurrent.volume = rawVolume;
       if (musicAudio) musicAudio.volume = volume;
       if (musicPending) musicPending.volume = rawVolume;
+      // MD-29: same-source setMusic must revive a failed/paused element,
+      // not early-return leaving music dead until reload.
+      if (musicFailed || (musicAudio?.paused && !musicPending)) retryBlockedMusic();
     }
     if (ambientRequest) setAmbient(true, volumes);
     return;
@@ -723,4 +730,5 @@ export function retryBlockedMusic(): void {
     musicPending = { src: current.src, volume: current.volume };
   }
   if (musicPending) requestPlay(audio, musicPending.src, musicPending.volume * masterVolume);
+  else if (audio.paused) requestPlay(audio, current.src, current.volume * masterVolume);
 }

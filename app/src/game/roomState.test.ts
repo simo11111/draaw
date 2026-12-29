@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyStroke, shouldClearStrokes } from './roomState';
+import { applyStroke, consumeOptimisticEcho, isRoomView, shouldClearStrokes } from './roomState';
 import type { RoomView, Stroke } from './types';
 
 const pen: Stroke = { id: 's1', playerId: 'a', tool: 'pen', color: '#E54858', width: 8, points: [0.1, 0.1] };
@@ -70,5 +70,43 @@ describe('when the live canvas is cleared', () => {
     expect(shouldClearStrokes(before, room({ phase: 'gameEnd' }))).toBe(true);
     expect(shouldClearStrokes(before, room({ phase: 'roundEnd' }))).toBe(false);
     expect(shouldClearStrokes(null, before)).toBe(false);
+  });
+});
+
+describe('MD-11 optimistic echo de-duplication', () => {
+  it('swallows start/points echoes already applied locally', () => {
+    const pending = new Map<string, number>([['s1', 0]]);
+    expect(consumeOptimisticEcho(pending, { op: 'start', stroke: pen })).toBeNull();
+    pending.set('s1', 2);
+    expect(consumeOptimisticEcho(pending, { op: 'points', strokeId: 's1', points: [0.2, 0.2, 0.3, 0.3] })).toBeNull();
+    expect(pending.has('s1')).toBe(false);
+  });
+
+  it('passes through points beyond the optimistic count and other strokes', () => {
+    const pending = new Map<string, number>([['s1', 1]]);
+    expect(
+      consumeOptimisticEcho(pending, { op: 'points', strokeId: 's1', points: [0.2, 0.2, 0.3, 0.3] }),
+    ).toEqual({ op: 'points', strokeId: 's1', points: [0.3, 0.3] });
+    expect(consumeOptimisticEcho(pending, { op: 'points', strokeId: 'other', points: [0.1, 0.1] })).toEqual({
+      op: 'points',
+      strokeId: 'other',
+      points: [0.1, 0.1],
+    });
+  });
+
+  it('reset/clear is authoritative and drops pending echoes', () => {
+    const pending = new Map<string, number>([['s1', 5]]);
+    expect(consumeOptimisticEcho(pending, { op: 'reset', strokes: [] })).toEqual({ op: 'reset', strokes: [] });
+    expect(pending.size).toBe(0);
+  });
+});
+
+describe('MD-31 room snapshot guard', () => {
+  it('accepts a real snapshot and rejects malformed payloads', () => {
+    expect(isRoomView(room())).toBe(true);
+    expect(isRoomView(null)).toBe(false);
+    expect(isRoomView({ code: 'X' })).toBe(false);
+    expect(isRoomView(room({ players: undefined as never }))).toBe(false);
+    expect(isRoomView(room({ messages: 'nope' as never }))).toBe(false);
   });
 });

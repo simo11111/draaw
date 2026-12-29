@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { PracticeRoom } from './practice';
 import type { EngineEvent, Language, RoomSettings, RoomView, ServerMessage, Stroke, WordCategory } from './types';
-import { applyStroke, shouldClearStrokes } from './roomState';
+import { applyStroke, consumeOptimisticEcho, isRoomView, shouldClearStrokes } from './roomState';
 import { RoomSocket, type ConnStatus } from '../net/wsClient';
 import { config, isRealtimeConfigured } from '../config';
 import { supabase } from '../lib/supabase';
@@ -43,6 +43,16 @@ function saveReconnect(code: string, playerId: string, token: string): void {
     sessionStorage.setItem(RECONNECT_PREFIX + code, JSON.stringify({ playerId, token }));
   } catch {
     /* ignore */
+  }
+}
+
+/** MD-40: only https avatar URLs are sent to / accepted from the room. */
+export function safeAvatarUrl(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    return new URL(value).protocol === 'https:' ? value : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -89,6 +99,7 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
   const [joinError, setJoinError] = useState<JoinError | null>(null);
   const practiceRef = useRef<PracticeRoom | null>(null);
   const socketRef = useRef<RoomSocket | null>(null);
+  const pendingEchoRef = useRef<Map<string, number>>(new Map());
   const accessTokenRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!supabase) return;
@@ -155,13 +166,18 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
 
   // ------------------------------------------------------------ online room
   const handleServerMessage = useCallback((message: ServerMessage) => {
+    // MD-31: ignore malformed/version-skewed payloads instead of crashing.
+    if (!message || typeof message.t !== 'string') return;
     switch (message.t) {
       case 'welcome':
+        if (!isRoomView(message.room)) return;
+        pendingEchoRef.current.clear();
         setJoinError(null);
         commitRoom(message.room);
-        setStrokes(message.room.strokes ?? []);
+        setStrokes(Array.isArray(message.room.strokes) ? message.room.strokes : []);
         break;
       case 'state':
+        if (!isRoomView(message.room)) return;
         {
           const previous = roomRef.current;
           const next = previous
@@ -171,14 +187,21 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
           setRoomState(next);
           // Room snapshots intentionally omit the large stroke payload. Keep the
           // live canvas on ordinary timer/chat/guess updates, and clear only at a turn boundary.
-          if (shouldClearStrokes(previous ?? null, next)) setStrokes([]);
+          if (shouldClearStrokes(previous ?? null, next)) {
+            pendingEchoRef.current.clear();
+            setStrokes([]);
+          }
         }
 
         break;
-      case 'stroke':
-        setStrokes((prev) => applyStroke(prev, message.event));
+      case 'stroke': {
+        if (!message.event || typeof message.event.op !== 'string') return;
+        const event = consumeOptimisticEcho(pendingEchoRef.current, message.event);
+        if (event) setStrokes((prev) => applyStroke(prev, event));
         break;
+      }
       case 'chat': {
+        if (!message.message || typeof message.message.id !== 'string') return;
         const previous = roomRef.current;
         if (previous) {
           const next = { ...previous, messages: mergeMessages(previous.messages, [message.message]) };
@@ -218,7 +241,7 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
         playerId: saved?.playerId ?? initialProfile.id,
         name: initialProfile.displayName,
         avatar: initialProfile.avatar,
-        avatarUrl: initialProfile.avatarUrl ?? undefined,
+        avatarUrl: safeAvatarUrl(initialProfile.avatarUrl),
         avatarConfig: initialProfile.avatarConfig,
         password: initialPending?.password,
         intent: initialPending?.intent ?? 'join',
@@ -420,6 +443,9 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
       if (practice) applyPracticeEvents(practice.engine.beginStroke(myId, stroke));
     } else {
       const { point, ...rest } = stroke;
+      // MD-11: draw locally at once; the server echo is de-duplicated.
+      pendingEchoRef.current.set(stroke.id, 0);
+      setStrokes((prev) => applyStroke(prev, { op: 'start', stroke: { ...rest, playerId: myId, points: [...point] } }));
       socketRef.current?.sendStroke({ op: 'start', stroke: { ...rest, playerId: myId, points: point } });
     }
   }, [isPractice, applyPracticeEvents, myId]);
@@ -429,6 +455,11 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
       const practice = practiceRef.current;
       if (practice) applyPracticeEvents(practice.engine.addStrokePoints(myId, strokeId, points));
     } else {
+      const pairs = Math.floor(points.length / 2);
+      if (pairs > 0 && pendingEchoRef.current.has(strokeId)) {
+        pendingEchoRef.current.set(strokeId, (pendingEchoRef.current.get(strokeId) ?? 0) + pairs);
+        setStrokes((prev) => applyStroke(prev, { op: 'points', strokeId, points }));
+      }
       socketRef.current?.sendStroke({ op: 'points', strokeId, points });
     }
   }, [isPractice, applyPracticeEvents, myId]);
@@ -447,6 +478,8 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
       const practice = practiceRef.current;
       if (practice) applyPracticeEvents(practice.engine.undoStroke(myId));
     } else {
+      pendingEchoRef.current.clear();
+      setStrokes((prev) => applyStroke(prev, { op: 'undo' }));
       socketRef.current?.sendStroke({ op: 'undo' });
     }
   }, [isPractice, applyPracticeEvents, myId]);
@@ -456,6 +489,8 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
       const practice = practiceRef.current;
       if (practice) applyPracticeEvents(practice.engine.clearCanvas(myId));
     } else {
+      pendingEchoRef.current.clear();
+      setStrokes([]);
       socketRef.current?.sendStroke({ op: 'clear' });
     }
   }, [isPractice, applyPracticeEvents, myId]);
