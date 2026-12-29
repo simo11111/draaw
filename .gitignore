@@ -1,0 +1,15 @@
+# Root-level guardrails (MD-38): build/test artefacts and local captures
+# must not be committed. App-specific rules live in app/.gitignore.
+node_modules/
+dist/
+dist-worker/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+checks/
+capture/
+inbox/
+investigation.cany/

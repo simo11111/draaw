@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, RoomEngine, levenshtein, maskSecret, maskWord, normalizeAnswer } from './engine';
+import { DEFAULT_SETTINGS, MAX_POINTS_PER_STROKE, MAX_STROKES_PER_TURN, RoomEngine, clampScoringSettings, levenshtein, maskSecret, maskWord, normalizeAnswer } from './engine';
 import type { RoomSettings } from './types';
 
 function makeEngine(overrides: Partial<RoomSettings> = {}) {
@@ -554,5 +554,56 @@ describe('permanent leave', () => {
     engine.removePlayer(drawer, Date.now());
     expect(engine.players.has(drawer)).toBe(true);
     expect(engine.players.get(drawer)?.connected).toBe(false);
+  });
+});
+
+
+describe('MD-17/MD-22 drawing budgets and scoring caps', () => {
+  it('caps strokes per turn and rejects duplicate stroke ids', () => {
+    const engine = makeEngine();
+    const { drawer } = startTurn(engine);
+    const begin = (id: string) =>
+      engine.beginStroke(drawer, { id, tool: 'pen', color: '#000000', width: 6, point: [0.1, 0.1] });
+    expect(begin('stroke_000001')).toHaveLength(1);
+    expect(begin('stroke_000001')).toHaveLength(0);
+    for (let i = 2; i <= MAX_STROKES_PER_TURN; i++) begin(`stroke_${String(i).padStart(6, '0')}`);
+    expect(engine.strokes).toHaveLength(MAX_STROKES_PER_TURN);
+    expect(begin('stroke_overflow')).toHaveLength(0);
+    // Undo frees budget again.
+    engine.undoStroke(drawer);
+    expect(begin('stroke_overflow')).toHaveLength(1);
+  });
+
+  it('truncates points at the per-stroke budget', () => {
+    const engine = makeEngine();
+    const { drawer } = startTurn(engine);
+    engine.beginStroke(drawer, { id: 'stroke_points', tool: 'pen', color: '#000000', width: 6, point: [0, 0] });
+    const batch = Array.from({ length: 128 }, () => 0.5);
+    for (let i = 0; i < 200; i++) engine.addStrokePoints(drawer, 'stroke_points', batch);
+    const stroke = engine.strokes.find((s) => s.id === 'stroke_points');
+    expect(stroke).toBeDefined();
+    expect((stroke?.points.length ?? 0) / 2).toBeLessThanOrEqual(MAX_POINTS_PER_STROKE);
+    expect(engine.addStrokePoints(drawer, 'stroke_points', batch)).toHaveLength(0);
+  });
+
+  it('clamps host scoring settings to ranked caps', () => {
+    const clamped = clampScoringSettings({
+      ...DEFAULT_SETTINGS,
+      guessPoints: [5000, 4000, -5, 300],
+      drawerPerGuess: 500,
+      drawerAllBonus: 1000,
+    });
+    expect(clamped.guessPoints).toEqual([500, 500, 0, 300]);
+    expect(clamped.drawerPerGuess).toBe(50);
+    expect(clamped.drawerAllBonus).toBe(100);
+
+    const engine = makeEngine({ guessPoints: [9999], drawerPerGuess: 999, drawerAllBonus: 999 });
+    expect(engine.settings.guessPoints).toEqual([500]);
+    expect(engine.settings.drawerPerGuess).toBe(50);
+    engine.setSettings('a', { guessPoints: [5000, 5000], drawerAllBonus: 5000 });
+    expect(engine.settings.guessPoints).toEqual([500, 500]);
+    expect(engine.settings.drawerAllBonus).toBe(100);
+    // Defaults stay untouched.
+    expect(makeEngine().settings.guessPoints).toBeUndefined();
   });
 });

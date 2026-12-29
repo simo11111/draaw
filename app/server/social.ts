@@ -339,13 +339,32 @@ function effectivePresence(
   return row.status;
 }
 
-async function readBody(request: Request): Promise<Record<string, unknown>> {
+// MD-21: largest legitimate body is a saved drawing (2.5M-char data URL).
+export const MAX_SOCIAL_BODY_BYTES = 2_800_000;
+
+export async function readBodyWithCap(
+  request: Request,
+  maxBytes: number,
+): Promise<Record<string, unknown>> {
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new HttpError(413, 'body_too_large', 'That request is too large.');
+  }
+  const text = await request.text();
+  if (text.length > maxBytes) {
+    throw new HttpError(413, 'body_too_large', 'That request is too large.');
+  }
+  if (!text) return {};
   try {
-    const parsed = (await request.json()) as unknown;
+    const parsed = JSON.parse(text) as unknown;
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
   } catch {
     return {};
   }
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+  return readBodyWithCap(request, MAX_SOCIAL_BODY_BYTES);
 }
 
 // ---------------------------------------------------------------- handlers
@@ -387,8 +406,12 @@ async function handleRegisterGuest(request: Request, env: SocialEnv): Promise<Re
   // Flood cap: at most ~300 brand-new guest profiles per hour across the
   // whole service (registration spam / bot farming guard).
   const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
-  const recentGuests = await sb(env, `profiles?select=id&created_at=gte.${hourAgo}&limit=301`);
-  if (recentGuests.ok && Array.isArray(recentGuests.data) && recentGuests.data.length >= 300) {
+  // Count guest registrations specifically (not OAuth sign-ups), and fail
+  // closed if the check itself cannot run. The count-then-insert race is
+  // bounded by this cap; a hard guarantee needs a DB-side constraint.
+  const recentGuests = await sb(env, `guest_accounts?select=profile_id&created_at=gte.${hourAgo}&limit=301`);
+  if (!recentGuests.ok) throw dbError(recentGuests, 'guest_accounts');
+  if (Array.isArray(recentGuests.data) && recentGuests.data.length >= 300) {
     throw new HttpError(429, 'guest_rate_limited', 'Too many new guest accounts right now. Try again later.');
   }
   const requested = readString(body.username, 40).toLowerCase();
@@ -508,6 +531,29 @@ async function handleProfile(request: Request, env: SocialEnv): Promise<Response
       throw new HttpError(400, 'invalid_avatar_config', 'Avatar character must be an object.');
     }
   }
+  // MD-21: VIP cosmetics require an active VIP entitlement (or admin).
+  // Resetting a field to its free default is always allowed, so expired
+  // VIPs can clean up their profile.
+  const vipFields: [string, string][] = [
+    ['vipBanner', 'royal'],
+    ['vipFrame', 'ring'],
+    ['vipEntrySound', 'chime'],
+    ['vipRoomTheme', 'royal'],
+  ];
+  const wantsVipCosmetic = vipFields.some(
+    ([field, freeDefault]) => body[field] !== undefined && readString(body[field], 32) !== freeDefault,
+  );
+  if (wantsVipCosmetic) {
+    const meRow = await sb(env, `profiles?select=is_vip,vip_until,role&id=eq.${identity.profileId}&limit=1`);
+    if (!meRow.ok) throw dbError(meRow, 'profiles');
+    const me = (Array.isArray(meRow.data) ? meRow.data[0] : undefined) as
+      | { is_vip?: boolean | null; vip_until?: string | null; role?: string | null }
+      | undefined;
+    const entitled = Boolean(
+      me && (me.role === 'admin' || (me.is_vip && (!me.vip_until || Date.parse(me.vip_until) > Date.now()))),
+    );
+    if (!entitled) throw new HttpError(403, 'vip_required', 'That style is a VIP perk.');
+  }
   if (body.vipBanner !== undefined) {
     const style = readString(body.vipBanner, 32);
     const sys = await fetchSystemSettings(env);
@@ -608,6 +654,23 @@ function toDmMessage(row: DmRow) {
 
 const reportHits = new Map<string, number>();
 
+/** MD-21: keep the in-isolate report limiter bounded and self-pruning. */
+export function pruneReportHits(
+  hits: Map<string, number>,
+  now: number,
+  cooldownMs: number,
+  maxEntries = 10_000,
+): void {
+  for (const [id, at] of hits) {
+    if (now - at >= cooldownMs) hits.delete(id);
+  }
+  while (hits.size > maxEntries) {
+    const oldest = hits.keys().next().value as string | undefined;
+    if (!oldest) break;
+    hits.delete(oldest);
+  }
+}
+
 /** Files a moderation report for signed-in players and guests alike. */
 async function handleReport(request: Request, env: SocialEnv): Promise<Response> {
   const identity = await resolveIdentity(request, env);
@@ -616,6 +679,7 @@ async function handleReport(request: Request, env: SocialEnv): Promise<Response>
     throw new HttpError(403, 'reports_disabled', 'Reports are turned off by the administrator.');
   }
   const now = Date.now();
+  pruneReportHits(reportHits, now, sys.reportCooldownSeconds * 1000);
   if (now - (reportHits.get(identity.profileId) ?? 0) < sys.reportCooldownSeconds * 1000) {
     throw new HttpError(429, 'rate_limited', 'Please wait a few seconds between reports.');
   }
@@ -1206,6 +1270,19 @@ async function handleListDrawings(env: SocialEnv, request: Request, url: URL): P
   const me = identity.profileId;
   const requested = (url.searchParams.get('profileId') ?? '').trim();
   const target = UUID_RE.test(requested) ? requested : me;
+  // MD-21: saved drawings follow the owner's profile privacy.
+  if (target !== me) {
+    if (await isBlockedEitherWay(env, me, target)) {
+      throw new HttpError(403, 'profile_private', 'Those drawings are private.');
+    }
+    const ownerRow = await sb(env, `profiles?select=privacy&id=eq.${filterValue(target)}&limit=1`);
+    if (!ownerRow.ok) throw dbError(ownerRow, 'profiles');
+    const privacy = (Array.isArray(ownerRow.data) ? ownerRow.data[0]?.privacy : undefined) as string | undefined;
+    if (!privacy) throw new HttpError(404, 'not_found', 'That player could not be found.');
+    if (privacy === 'private' || (privacy === 'friends' && !(await areFriends(env, me, target)))) {
+      throw new HttpError(403, 'profile_private', 'Those drawings are private.');
+    }
+  }
   const result = await sb(env, `profile_drawings?select=id,data_url,saved_at&profile_id=eq.${filterValue(target)}&order=saved_at.desc&limit=${(await fetchSystemSettings(env)).vipSavedDrawingsMax}`);
   if (!result.ok) throw dbError(result, 'profile_drawings');
   const rows = (result.data ?? []) as ProfileDrawingRow[];

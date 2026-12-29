@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { useRoomSession, type SessionStatus } from '../game/useRoomSession';
 import { DrawingCanvas, type StrokeStart } from '../components/DrawingCanvas';
@@ -13,6 +13,25 @@ import type { ChatMessage, Language, PlayerView, RoomSettings, RoomView, WordCat
 import { submitReport, supabase } from '../lib/supabase';
 import { listDrawings, saveDrawing } from '../lib/social';
 import { playSound, playVipJoinSound } from '../lib/audio';
+
+// MD-13: memoised so unrelated room re-renders (timer, chat) do not
+// re-render the canvas when strokes/props are unchanged.
+const MemoDrawingCanvas = memo(DrawingCanvas);
+
+/** True at the lg breakpoint where the desktop side panels are shown. */
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setIsDesktop(query.matches);
+    onChange();
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return isDesktop;
+}
 
 const COLORS = [
   '#000000', '#211219', '#404040', '#808080', '#C0C0C0', '#FFFFFF',
@@ -876,6 +895,7 @@ export function GameRoom({ code }: { code: string }) {
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [mobileTab, setMobileTab] = useState<'chat' | 'players'>('chat');
+  const isDesktop = useIsDesktop();
   const [focusMode, setFocusMode] = useState(false);
   const [focusToolsOpen, setFocusToolsOpen] = useState(false);
   const focusWrapRef = useRef<HTMLDivElement>(null);
@@ -1162,10 +1182,11 @@ export function GameRoom({ code }: { code: string }) {
     if (await copyText(invite)) toast('Invite link copied', 'success');
   };
 
-  const handleBegin = (stroke: StrokeStart) => {
+  const beginStroke = session.beginStroke;
+  const handleBegin = useCallback((stroke: StrokeStart) => {
     if (stroke.tool === 'fill') playSound('fill', settings.sound, volumes);
-    session.beginStroke(stroke);
-  };
+    beginStroke(stroke);
+  }, [beginStroke, settings.sound, volumes]);
 
   const submitPlayerReport = async () => {
     if (!reportTarget) return;
@@ -1448,8 +1469,8 @@ export function GameRoom({ code }: { code: string }) {
                   <Icon name={focusMode ? 'minimize' : 'maximize'} size={19} />
                 </button>
               )}
-              {(room.phase === 'drawing' || room.phase === 'roundEnd') ? (
-                <DrawingCanvas
+              {!focusMode && (room.phase === 'drawing' || room.phase === 'roundEnd') ? (
+                <MemoDrawingCanvas
                   strokes={session.strokes}
                   canDraw={isDrawer && room.phase === 'drawing'}
                   tool={tool}
@@ -1554,8 +1575,8 @@ export function GameRoom({ code }: { code: string }) {
           </div>
 
           {/* mobile panels */}
-          {!focusMode && (
-          <div className="lg:hidden">
+          {!focusMode && !isDesktop && (
+          <div>
             <Card className="flex h-[300px] flex-col overflow-hidden">
               <div className="flex border-b border-line/60">
                 {(['chat', 'players'] as const).map((tab) => (
@@ -1570,7 +1591,8 @@ export function GameRoom({ code }: { code: string }) {
           )}
         </div>
 
-        <aside className="hidden min-h-0 flex-col gap-3 lg:flex">
+        {isDesktop && (
+        <aside className="flex min-h-0 flex-col gap-3">
           <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <ChatPanel room={room} myId={session.myId} onGuess={session.guess} onChat={session.chat} />
           </Card>
@@ -1578,6 +1600,7 @@ export function GameRoom({ code }: { code: string }) {
             {playersPanel}
           </Card>
         </aside>
+        )}
       </div>
 
 
@@ -1589,7 +1612,7 @@ export function GameRoom({ code }: { code: string }) {
           {vipBannerEl}
           <div className="relative h-full w-full">
             <div className="absolute inset-0">
-              <DrawingCanvas
+              <MemoDrawingCanvas
                 strokes={session.strokes}
                 canDraw={isDrawer && room.phase === 'drawing'}
                 tool={tool}
