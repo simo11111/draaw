@@ -193,7 +193,7 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
           const list = listRef.current;
           if (list) stickToBottomRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
         }}
-        className="min-h-0 flex-1 space-y-1.5 overscroll-contain overflow-y-auto px-3 py-2" aria-label="Chat messages"
+        className="min-h-0 flex-1 space-y-1.5 overscroll-contain overflow-y-auto px-3 py-2" role="log" aria-live="polite" aria-label="Chat messages"
       >
         {room.messages.length === 0 && <p className="py-6 text-center text-[11px] text-muted">{drawing ? (isDrawer ? tr('Chat with your guessers while you draw.', 'Discutez avec les joueurs pendant que vous dessinez.', 'تحدث مع اللاعبين أثناء الرسم.') : tr('Be the first to guess!', 'Soyez le premier à deviner !', 'كن أول من يخمن!')) : tr('Say hi to the room.', 'Dites bonjour au salon.', 'قل مرحباً للغرفة.')}</p>}
         {room.messages.slice(-60).map((message) => (
@@ -207,11 +207,11 @@ function ChatPanel({ room, myId, onGuess, onChat }: {
           onChange={(event) => setText(event.target.value)}
           maxLength={systemSettings.maxChatLength}
           placeholder={canGuess ? tr('Type your guess...', 'Tapez votre réponse...', 'اكتب تخمينك...') : isDrawer ? tr('Chat with players...', 'Discutez avec les joueurs...', 'تحدث مع اللاعبين...') : tr('Say something...', 'Dites quelque chose...', 'قل شيئاً...')}
-          className={`h-9 min-w-0 flex-1 rounded-lg border bg-ink-2 px-3 text-xs text-cream placeholder:text-muted/50 focus:outline-none ${canGuess ? 'border-accent/40 focus:border-accent' : 'border-line focus:border-accent/50'}`}
+          className={`h-11 min-w-0 flex-1 rounded-lg border bg-ink-2 px-3 text-base text-cream placeholder:text-muted/50 focus:outline-none ${canGuess ? 'border-accent/40 focus:border-accent' : 'border-line focus:border-accent/50'}`}
           aria-label={canGuess ? tr('Your guess', 'Votre réponse', 'تخمينك') : isDrawer ? tr('Drawer chat message', 'Message du dessinateur', 'رسالة الرسام') : tr('Chat message', 'Message', 'رسالة دردشة')}
           disabled={room.phase === 'gameEnd'}
         />
-        <button type="submit" className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label={tr('Send', 'Envoyer', 'إرسال')}>
+        <button type="submit" className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg transition ${canGuess ? 'bg-accent text-white hover:brightness-110' : 'border border-line bg-card text-muted hover:text-cream'}`} aria-label={tr('Send', 'Envoyer', 'إرسال')}>
           <Icon name={canGuess ? 'check' : 'send'} size={15} />
         </button>
       </form>
@@ -250,7 +250,7 @@ function PlayersPanel({ room, myId, onOpenActions }: { room: RoomView; myId: str
 function TimerBubble({ timeLeft, total }: { timeLeft: number; total: number }) {
   const danger = timeLeft <= 15;
   return (
-    <div className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${danger ? 'border-danger/50 bg-danger/10 text-danger' : 'border-line bg-ink-2/70 text-cream'}`}>
+    <div role="timer" aria-label={`${timeLeft} seconds left`} className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${danger ? 'border-danger/50 bg-danger/10 text-danger' : 'border-line bg-ink-2/70 text-cream'}`}>
       <Icon name="clock" size={14} className={danger ? 'animate-pulse' : 'text-muted'} />
       <span className="font-display text-sm font-bold tabular-nums">{Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}</span>
       <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-white/10 sm:block">
@@ -595,7 +595,7 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
   onSkip: () => void;
 }) {
   const toolClass = (active: boolean) =>
-    `grid h-8 w-8 place-items-center rounded-lg border transition ${active ? 'border-accent/60 bg-accent/20 text-accent shadow-[inset_0_0_0_1px_rgba(229,72,88,0.25)]' : 'border-transparent text-muted hover:bg-white/5 hover:text-cream'}`;
+    `grid h-10 w-10 place-items-center rounded-lg border transition ${active ? 'border-accent/60 bg-accent/20 text-accent shadow-[inset_0_0_0_1px_rgba(229,72,88,0.25)]' : 'border-transparent text-muted hover:bg-white/5 hover:text-cream'}`;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-line/60 bg-card/60 px-2 py-2 sm:px-2.5">
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
@@ -603,13 +603,15 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
           <button
             key={swatch}
             onClick={() => setColor(swatch)}
-            className={`h-6 w-6 rounded-full border transition hover:scale-110 sm:h-7 sm:w-7 ${tool === 'pen' && color === swatch ? 'border-cream ring-2 ring-accent/50' : 'border-white/20'}`}
-            style={{ background: swatch }}
+            className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-105"
             aria-label={`Colour ${swatch}`}
-          />
+            aria-pressed={tool === 'pen' && color === swatch}
+          >
+            <span className={`block h-6 w-6 rounded-full border sm:h-7 sm:w-7 ${tool === 'pen' && color === swatch ? 'border-cream ring-2 ring-accent/50' : 'border-white/20'}`} style={{ background: swatch }} />
+          </button>
         ))}
         <label
-          className="relative grid h-6 w-6 cursor-pointer place-items-center overflow-hidden rounded-full border border-white/20 sm:h-7 sm:w-7"
+          className="relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full border border-white/20"
           style={{ background: color }}
           aria-label="Custom colour"
           title="Custom colour"
@@ -625,7 +627,7 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
       <div className="mx-1 h-6 w-px bg-line" />
       <div className="flex items-center gap-1">
         {BRUSHES.map((size) => (
-          <button key={size} onClick={() => setWidth(size)} className={`grid h-7 w-7 place-items-center rounded-lg border transition ${width === size ? 'border-accent/50 bg-accent/15' : 'border-transparent hover:bg-white/5'}`} aria-label={`Brush ${size}`}>
+          <button key={size} onClick={() => setWidth(size)} className={`grid h-10 w-10 place-items-center rounded-lg border transition ${width === size ? 'border-accent/50 bg-accent/15' : 'border-transparent hover:bg-white/5'}`} aria-label={`Brush ${size}`} aria-pressed={width === size}>
             <span className="rounded-full bg-cream" style={{ width: Math.max(3, size / 2.4), height: Math.max(3, size / 2.4) }} />
           </button>
         ))}
@@ -635,9 +637,9 @@ function DrawToolbar({ tool, setTool, color, setColor, width, setWidth, onUndo, 
         <button onClick={() => setTool('pen')} className={toolClass(tool === 'pen')} aria-label="Pen" aria-pressed={tool === 'pen'} title="Pen"><Icon name="pencil" size={15} /></button>
         <button onClick={() => setTool('fill')} className={toolClass(tool === 'fill')} aria-label="Fill bucket" aria-pressed={tool === 'fill'} title="Fill bucket"><Icon name="bucket" size={15} /></button>
         <button onClick={() => setTool('eraser')} className={toolClass(tool === 'eraser')} aria-label="Eraser" aria-pressed={tool === 'eraser'} title="Eraser"><Icon name="eraser" size={15} /></button>
-        <button onClick={onUndo} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
-        <button onClick={onClear} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger" aria-label="Clear canvas"><Icon name="trash" size={15} /></button>
-        <button onClick={onSkip} className="ms-1 inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-ink-2/70 px-2.5 text-[10px] font-semibold text-muted transition hover:border-danger/40 hover:text-danger" aria-label="Skip this turn" title="Skip this turn">
+        <button onClick={onUndo} className="grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-white/5 hover:text-cream" aria-label="Undo"><Icon name="undo" size={15} /></button>
+        <button onClick={onClear} className="grid h-10 w-10 place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger" aria-label="Clear canvas"><Icon name="trash" size={15} /></button>
+        <button onClick={onSkip} className="ms-1 inline-flex h-10 items-center gap-1 rounded-lg border border-line bg-ink-2/70 px-2.5 text-[10px] font-semibold text-muted transition hover:border-danger/40 hover:text-danger" aria-label="Skip this turn" title="Skip this turn">
           <Icon name="door" size={12} /> Skip
         </button>
       </div>
@@ -1399,7 +1401,7 @@ export function GameRoom({ code }: { code: string }) {
 
   return (
     <div
-      className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden"
+      className="flex min-h-[100dvh] flex-col pb-[env(safe-area-inset-bottom)] lg:h-[100dvh] lg:overflow-hidden"
       style={ROOM_THEME_BG[roomTheme] ? { backgroundImage: ROOM_THEME_BG[roomTheme] } : undefined}
     >
       {(['aurora', 'midnight', 'galaxy', 'sakura'] as const).includes(roomTheme as never) && (
@@ -1436,7 +1438,7 @@ export function GameRoom({ code }: { code: string }) {
               <TimerBubble timeLeft={room.timeLeft} total={room.settings.roundSeconds} />
             </div>
 
-            <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10 sm:aspect-[16/10]" ref={canvasWrapRef} style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
+            <div className="canvas-paper relative aspect-[4/3] w-full overflow-hidden rounded-xl ring-1 ring-black/10" ref={canvasWrapRef} style={ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : undefined}>
               {isDrawer && room.phase === 'drawing' && (
                 <button
                   type="button"
@@ -1587,8 +1589,8 @@ export function GameRoom({ code }: { code: string }) {
         <div ref={focusWrapRef} className="fixed inset-0 z-[90] bg-[#f7f3ef]">
           {vipEntryFxEl}
           {vipBannerEl}
-          <div className="relative h-full w-full">
-            <div className="absolute inset-0">
+          <div className="relative flex h-full w-full items-center justify-center">
+            <div className="canvas-paper relative aspect-[4/3] overflow-hidden" style={{ width: 'min(100vw, calc(100dvh * 4 / 3))', ...(ROOM_THEME_TINT[roomTheme] ? { backgroundColor: ROOM_THEME_TINT[roomTheme] } : {}) }}>
               <DrawingCanvas
                 strokes={session.strokes}
                 canDraw={isDrawer && room.phase === 'drawing'}
@@ -1638,7 +1640,7 @@ export function GameRoom({ code }: { code: string }) {
 
             {/* compact side tools */}
             {isDrawer && room.phase === 'drawing' && focusToolsOpen && (
-              <div className="absolute start-2 top-14 z-30 w-[204px] max-w-[calc(100vw-16px)] rounded-2xl border border-[#40202B]/15 bg-white/95 p-2.5 shadow-xl backdrop-blur">
+              <div className="absolute start-2 top-14 z-30 w-[336px] max-w-[calc(100vw-16px)] rounded-2xl border border-[#40202B]/15 bg-white/95 p-2.5 shadow-xl backdrop-blur">
                 <div className="mb-2 flex items-center gap-2 rounded-xl bg-[#40202B]/5 px-2 py-1.5">
                   <span
                     className="shrink-0 rounded-full border border-black/20"
@@ -1672,13 +1674,13 @@ export function GameRoom({ code }: { code: string }) {
                       title={label}
                       aria-label={label}
                       aria-pressed={tool === id}
-                      className={`grid h-9 w-9 place-items-center rounded-lg border transition ${tool === id ? 'border-[#A3162D] bg-[#A3162D] text-white shadow-sm' : 'border-[#40202B]/15 bg-white text-[#40202B] hover:border-[#A3162D]/50'}`}
+                      className={`grid h-10 w-10 place-items-center rounded-lg border transition ${tool === id ? 'border-[#A3162D] bg-[#A3162D] text-white shadow-sm' : 'border-[#40202B]/15 bg-white text-[#40202B] hover:border-[#A3162D]/50'}`}
                     >
                       <Icon name={icon} size={16} />
                     </button>
                   ))}
-                  <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} title={tr('Undo', 'Annuler', 'تراجع')} aria-label={tr('Undo', 'Annuler', 'تراجع')} className="grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-[#A3162D]/50"><Icon name="undo" size={16} /></button>
-                  <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} title={tr('Clear', 'Effacer', 'مسح')} aria-label={tr('Clear', 'Effacer', 'مسح')} className="grid h-9 w-9 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-red-400 hover:text-red-600"><Icon name="trash" size={16} /></button>
+                  <button type="button" onClick={() => { playSound('undo', settings.sound, volumes); session.undo(); }} title={tr('Undo', 'Annuler', 'تراجع')} aria-label={tr('Undo', 'Annuler', 'تراجع')} className="grid h-10 w-10 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-[#A3162D]/50"><Icon name="undo" size={16} /></button>
+                  <button type="button" onClick={() => { playSound('clear', settings.sound, volumes); session.clear(); }} title={tr('Clear', 'Effacer', 'مسح')} aria-label={tr('Clear', 'Effacer', 'مسح')} className="grid h-10 w-10 place-items-center rounded-lg border border-[#40202B]/15 bg-white text-[#40202B] transition hover:border-red-400 hover:text-red-600"><Icon name="trash" size={16} /></button>
                 </div>
                 <div className="mt-2.5 grid grid-cols-7 gap-1.5">
                   {COLORS.map((c) => {
@@ -1690,16 +1692,11 @@ export function GameRoom({ code }: { code: string }) {
                         key={c}
                         type="button"
                         onClick={() => { setColor(c); if (tool === 'eraser') setTool('pen'); }}
-                        className={`relative h-6 w-6 rounded-full transition ${selected ? 'z-10 scale-110' : 'hover:scale-110'}`}
-                        style={{
-                          backgroundColor: c,
-                          boxShadow: selected
-                            ? '0 0 0 2px #ffffff, 0 0 0 4.5px #A3162D, 0 2px 6px rgba(64,32,43,0.35)'
-                            : 'inset 0 0 0 1.5px rgba(64,32,43,0.28), 0 1px 2px rgba(64,32,43,0.18)',
-                        }}
+                        className={`relative grid h-10 w-10 place-items-center rounded-full transition ${selected ? 'z-10 scale-105' : 'hover:scale-105'}`}
                         aria-label={`Colour ${c}`}
                         aria-pressed={selected}
                       >
+                        <span className="block h-6 w-6 rounded-full" style={{ backgroundColor: c, boxShadow: selected ? '0 0 0 2px #ffffff, 0 0 0 4.5px #A3162D, 0 2px 6px rgba(64,32,43,0.35)' : 'inset 0 0 0 1.5px rgba(64,32,43,0.28), 0 1px 2px rgba(64,32,43,0.18)' }} />
                         {selected && (
                           <span className="absolute inset-0 grid place-items-center">
                             <Icon name="check" size={13} className={lum > 0.62 ? 'text-[#40202B]' : 'text-white'} />
@@ -1709,7 +1706,7 @@ export function GameRoom({ code }: { code: string }) {
                     );
                   })}
                   <label
-                    className="relative grid h-6 w-6 cursor-pointer place-items-center overflow-hidden rounded-full"
+                    className="relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full"
                     style={{ background: 'conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)', boxShadow: 'inset 0 0 0 1.5px rgba(64,32,43,0.28)' }}
                     title={tr('Custom colour', 'Couleur personnalisée', 'لون مخصص')}
                     aria-label={tr('Custom colour', 'Couleur personnalisée', 'لون مخصص')}
@@ -1724,7 +1721,7 @@ export function GameRoom({ code }: { code: string }) {
                 </div>
                 <div className="mt-2.5 flex items-center gap-1.5">
                   {BRUSHES.map((s) => (
-                    <button key={s} type="button" onClick={() => setWidth(s)} aria-label={`size ${s}`} aria-pressed={width === s} className={`grid h-8 flex-1 place-items-center rounded-lg border transition ${width === s ? 'border-[#A3162D] bg-[#A3162D]/10 ring-1 ring-[#A3162D]/40' : 'border-[#40202B]/15 bg-white hover:border-[#A3162D]/40'}`}>
+                    <button key={s} type="button" onClick={() => setWidth(s)} aria-label={`size ${s}`} aria-pressed={width === s} className={`grid h-10 flex-1 place-items-center rounded-lg border transition ${width === s ? 'border-[#A3162D] bg-[#A3162D]/10 ring-1 ring-[#A3162D]/40' : 'border-[#40202B]/15 bg-white hover:border-[#A3162D]/40'}`}>
                       <span className="rounded-full border border-black/15" style={{ width: Math.max(3, s / 1.6), height: Math.max(3, s / 1.6), backgroundColor: tool === 'eraser' ? '#ffffff' : color }} />
                     </button>
                   ))}

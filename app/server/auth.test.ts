@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHmac, generateKeyPairSync, randomUUID, sign as cryptoSign } from 'node:crypto';
 import { verifySupabaseJwt } from './auth';
+import { timingSafeEqualString } from './admin';
 
 function b64url(input: string | Buffer): string {
   return Buffer.from(input).toString('base64url');
@@ -37,7 +38,7 @@ function rs256Token(payload: Record<string, unknown>): string {
 
 describe('verifySupabaseJwt', () => {
   it('accepts a valid HS256 token and returns the user', async () => {
-    const payload = basePayload({ iss: undefined, aud: undefined });
+    const payload = basePayload({ iss: undefined });
     const result = await verifySupabaseJwt(hs256Token(payload, 'test-secret'), { SUPABASE_JWT_SECRET: 'test-secret' });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -88,5 +89,43 @@ describe('verifySupabaseJwt', () => {
   it('rejects a garbage token', async () => {
     const result = await verifySupabaseJwt('not-a-jwt', { SUPABASE_JWT_SECRET: 'test-secret' });
     expect(result).toMatchObject({ ok: false, code: 'invalid_token' });
+  });
+
+  it('MD-39: requires aud and the authenticated role', async () => {
+    const env = { SUPABASE_JWT_SECRET: 'test-secret' };
+    expect((await verifySupabaseJwt(hs256Token(basePayload({ aud: undefined }), 'test-secret'), env)).ok).toBe(false);
+    expect((await verifySupabaseJwt(hs256Token(basePayload({ role: undefined }), 'test-secret'), env)).ok).toBe(false);
+    expect((await verifySupabaseJwt(hs256Token(basePayload({ role: 'anon' }), 'test-secret'), env)).ok).toBe(false);
+    expect((await verifySupabaseJwt(hs256Token(basePayload({ role: 'service_role' }), 'test-secret'), env)).ok).toBe(false);
+  });
+
+  it('MD-39: malformed signature returns invalid_token instead of throwing', async () => {
+    const good = hs256Token(basePayload(), 'test-secret');
+    const bad = `${good.split('.').slice(0, 2).join('.')}.%%%not-base64%%%`;
+    await expect(verifySupabaseJwt(bad, { SUPABASE_JWT_SECRET: 'test-secret' })).resolves.toMatchObject({
+      ok: false,
+      code: 'invalid_token',
+    });
+  });
+
+  it('MD-39: refreshes JWKS once on unknown kid (key rotation)', async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      const keys = calls === 1 ? [{ ...rsaJwk, kid: 'old-key' }] : [rsaJwk];
+      return new Response(JSON.stringify({ keys }), { headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    // Distinct issuer host so the earlier cache test cannot satisfy this.
+    const env = { SUPABASE_URL: 'https://rotation.supabase.co' };
+    const token = rs256Token(basePayload({ iss: 'https://rotation.supabase.co/auth/v1' }));
+    const result = await verifySupabaseJwt(token, env, { fetchImpl });
+    expect(result.ok).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  it('MD-39: timing-safe token comparison', async () => {
+    await expect(timingSafeEqualString('secret-token', 'secret-token')).resolves.toBe(true);
+    await expect(timingSafeEqualString('secret-token', 'secret-tokem')).resolves.toBe(false);
+    await expect(timingSafeEqualString('short', 'a-much-longer-token')).resolves.toBe(false);
   });
 });

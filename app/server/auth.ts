@@ -86,9 +86,9 @@ function audienceMatches(aud: JwtPayload['aud'], expected: string): boolean {
   return aud === expected;
 }
 
-async function fetchJwks(url: string, fetchImpl: typeof fetch): Promise<Jwk[] | null> {
+async function fetchJwks(url: string, fetchImpl: typeof fetch, forceRefresh = false): Promise<Jwk[] | null> {
   const cached = jwksCache.get(url);
-  if (cached && Date.now() - cached.at < JWKS_TTL_MS) return cached.keys;
+  if (!forceRefresh && cached && Date.now() - cached.at < JWKS_TTL_MS) return cached.keys;
   try {
     const response = await fetchImpl(url, { headers: { accept: 'application/json' } });
     if (!response.ok) return null;
@@ -162,7 +162,12 @@ export async function verifySupabaseJwt(
     return { ok: false, code: 'invalid_token', message: 'That sign-in token is malformed.' };
   }
 
-  const signature = base64UrlToBytes(parts[2]);
+  let signature: Uint8Array;
+  try {
+    signature = base64UrlToBytes(parts[2]);
+  } catch {
+    return { ok: false, code: 'invalid_token', message: 'That sign-in token is malformed.' };
+  }
   const signedData = encoder.encode(`${parts[0]}.${parts[1]}`);
   let valid = false;
 
@@ -184,9 +189,15 @@ export async function verifySupabaseJwt(
         message: 'Sign-in is not configured on this server yet (missing Supabase URL).',
       };
     }
-    const keys = await fetchJwks(`${base}/auth/v1/.well-known/jwks.json`, fetchImpl);
+    const jwksUrl = `${base}/auth/v1/.well-known/jwks.json`;
+    let keys = await fetchJwks(jwksUrl, fetchImpl);
     if (!keys) {
       return { ok: false, code: 'auth_unavailable', message: 'Could not load the sign-in keys. Try again.' };
+    }
+    // MD-39: unknown kid likely means key rotation; refresh once instead of
+    // rejecting valid logins until the 10-minute cache expires.
+    if (header.kid && !keys.some((key) => key.kid === header.kid)) {
+      keys = (await fetchJwks(jwksUrl, fetchImpl, true)) ?? keys;
     }
     const candidates = keys.filter(
       (key) =>
@@ -217,8 +228,11 @@ export async function verifySupabaseJwt(
   }
 
   const audience = env.SUPABASE_JWT_AUDIENCE ?? 'authenticated';
-  if (payload.aud !== undefined && !audienceMatches(payload.aud, audience)) {
+  if (!audienceMatches(payload.aud, audience)) {
     return { ok: false, code: 'invalid_token', message: 'That sign-in token is for another audience.' };
+  }
+  if (payload.role !== 'authenticated') {
+    return { ok: false, code: 'invalid_token', message: 'That sign-in token is not a user session.' };
   }
 
   const base = env.SUPABASE_URL?.replace(/\/+$/, '');
@@ -233,6 +247,6 @@ export async function verifySupabaseJwt(
 
   return {
     ok: true,
-    user: { id: payload.sub.toLowerCase(), role: payload.role ?? 'authenticated', email: payload.email },
+    user: { id: payload.sub.toLowerCase(), role: payload.role, email: payload.email },
   };
 }

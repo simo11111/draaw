@@ -99,12 +99,26 @@ async function countRows(env: AdminEnv, table: string, filter = ''): Promise<num
   return Number.isFinite(total) ? total : 0;
 }
 
+/** MD-39: constant-time token comparison (hash both sides first). */
+export async function timingSafeEqualString(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [digestA, digestB] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(a)),
+    crypto.subtle.digest('SHA-256', encoder.encode(b)),
+  ]);
+  const bytesA = new Uint8Array(digestA);
+  const bytesB = new Uint8Array(digestB);
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i++) diff |= bytesA[i] ^ bytesB[i];
+  return diff === 0;
+}
+
 async function authenticate(request: Request, env: AdminEnv): Promise<Actor> {
   const header = request.headers.get('authorization') ?? '';
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
   if (!token) throw new HttpError(401, 'Sign in as an administrator first.');
 
-  if (env.ADMIN_TOKEN && token === env.ADMIN_TOKEN) {
+  if (env.ADMIN_TOKEN && (await timingSafeEqualString(token, env.ADMIN_TOKEN))) {
     return { id: null, via: 'token' };
   }
 
