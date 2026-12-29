@@ -454,6 +454,38 @@ describe('chat guards', () => {
     const message = events[0]?.type === 'chat' ? events[0].message : null;
     expect(message?.kind).toBe('system');
   });
+
+  it('MD-04: masks the answer when an already-guessed player chats it', () => {
+    const engine = makeEngine();
+    const { drawer, word } = startTurn(engine);
+    const [guesser, other] = ['a', 'b', 'c'].filter((id) => id !== drawer);
+    engine.guess(guesser, word);
+    expect(engine.players.get(guesser)?.guessed).toBe(true);
+    expect(engine.players.get(other)?.guessed).toBe(false);
+    const events = engine.chat(guesser, `psst, it is ${word}`);
+    const message = events[0]?.type === 'chat' ? events[0].message : null;
+    expect(message).not.toBeNull();
+    expect(normalizeAnswer(message?.text ?? '')).not.toContain(normalizeAnswer(word));
+    expect(message?.text).toContain('•');
+    // Ordinary chat from a guessed player stays readable.
+    const plain = engine.chat(guesser, 'nice drawing');
+    const plainMessage = plain[0]?.type === 'chat' ? plain[0].message : null;
+    expect(plainMessage?.text).toBe('nice drawing');
+  });
+
+  it('MD-04: never exposes custom words or the password in snapshots', () => {
+    const engine = makeEngine({ customWords: ['secretcustomword'], password: 'roompass' });
+    const { drawer } = startTurn(engine);
+    for (const viewer of ['a', 'b', 'c', drawer, null]) {
+      const snapshot = engine.snapshot(viewer);
+      expect(snapshot.settings.customWords).toBeUndefined();
+      expect(JSON.stringify(snapshot.settings)).not.toContain('secretcustomword');
+      expect(JSON.stringify(snapshot.settings)).not.toContain('roompass');
+    }
+    // The pool itself is retained server-side for word selection/persistence.
+    expect(engine.settings.customWords).toEqual(['secretcustomword']);
+    expect(RoomEngine.deserialize(engine.serialize()).settings.customWords).toEqual(['secretcustomword']);
+  });
 });
 
 describe('a room that empties ends its match', () => {

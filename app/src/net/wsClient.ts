@@ -15,6 +15,8 @@ interface JoinInfo {
   reconnectToken?: string;
   /** A Supabase access token, or a provider returning the current one. */
   accessToken?: string | (() => string | undefined | Promise<string | undefined>);
+  /** Persistent guest credential proving ownership of a guest profile. */
+  guestToken?: string | (() => string | undefined);
 }
 
 interface Handlers {
@@ -153,6 +155,13 @@ export class RoomSocket {
         settings: this.join.settings,
         reconnectToken: this.token,
         accessToken,
+        // Only guests send the guest credential; a signed-in join is proven
+        // by its JWT and must not also claim a guest profile.
+        guestToken: accessToken
+          ? undefined
+          : typeof this.join.guestToken === 'function'
+            ? this.join.guestToken()
+            : this.join.guestToken,
       }),
     );
   }

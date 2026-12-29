@@ -6,6 +6,7 @@ import { applyStroke, shouldClearStrokes } from './roomState';
 import { RoomSocket, type ConnStatus } from '../net/wsClient';
 import { config, isRealtimeConfigured } from '../config';
 import { supabase } from '../lib/supabase';
+import { readGuestToken } from '../lib/social';
 import type { StrokeStart } from '../components/DrawingCanvas';
 
 export type SessionStatus = ConnStatus | 'local';
@@ -236,7 +237,14 @@ export function useRoomSession(code: string, opts?: { enabled?: boolean }): Room
             }
           : undefined,
         reconnectToken: saved?.token,
-        accessToken: () => accessTokenRef.current ?? undefined,
+        accessToken: async () => {
+          if (accessTokenRef.current) return accessTokenRef.current;
+          if (!supabase) return undefined;
+          const { data } = await supabase.auth.getSession();
+          accessTokenRef.current = data.session?.access_token;
+          return accessTokenRef.current;
+        },
+        guestToken: () => readGuestToken() ?? undefined,
       },
       {
         onMessage: handleServerMessage,

@@ -7,13 +7,31 @@ on:
     paths:
       - 'app/server/**'
       - 'app/src/game/**'
+      - 'app/src/lib/text.ts'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/vite.config.ts'
+      - 'app/tsconfig*.json'
+      - '.github/workflows/ci.yml'
       - '.github/workflows/deploy-mimo-draw-worker.yml'
 
 permissions:
   contents: read
 
+# Never run two production deploys at once; queue instead of cancelling a
+# deploy that may already have published a Worker version.
+concurrency:
+  group: deploy-mimo-draw-worker-production
+  cancel-in-progress: false
+
 jobs:
+  # MD-14: production deploy is gated on the same checks as pull requests.
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: verify
+    environment: production
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,12 +51,14 @@ jobs:
         run: npm ci
       - name: Bundle the Durable Objects Worker
         run: npm run worker:bundle
-      - name: Deploy Worker and Durable Objects
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx wrangler deploy --config server/wrangler.jsonc --env production
+      # Secret first: a freshly deployed Worker must never run, even
+      # briefly, with a missing or stale service-role key.
       - name: Install Supabase service-role secret
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config server/wrangler.jsonc --env production
+      - name: Deploy Worker and Durable Objects
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy --config server/wrangler.jsonc --env production

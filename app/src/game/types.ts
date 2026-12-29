@@ -190,7 +190,7 @@ export type EngineEvent =
 
 /** Messages a browser sends to a room. */
 export type ClientMessage =
-  | { t: 'join'; code: string; playerId: string; name: string; avatar: string; avatarUrl?: string; avatarConfig?: AvatarConfig; password?: string; reconnectToken?: string; settings?: Partial<RoomSettings>; intent?: 'create' | 'join'; accessToken?: string; msgId: string }
+  | { t: 'join'; code: string; playerId: string; name: string; avatar: string; avatarUrl?: string; avatarConfig?: AvatarConfig; password?: string; reconnectToken?: string; settings?: Partial<RoomSettings>; intent?: 'create' | 'join'; accessToken?: string; guestToken?: string; msgId: string }
   | { t: 'start'; msgId: string }
   | { t: 'again'; msgId: string }
   | { t: 'choose'; word: string; msgId: string }

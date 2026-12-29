@@ -603,8 +603,9 @@ export class RoomEngine {
     if (this.phase === 'drawing') {
       const answer = normalizeAnswer(this.word);
       if (answer) {
-        if (playerId === this.drawerId) {
-          // The drawer knows the word: never let it reach the other players.
+        if (playerId === this.drawerId || player.guessed) {
+          // MD-04: the drawer and anyone who already guessed know the word:
+          // never let it reach the players still guessing.
           const masked = maskSecret(clean, this.word);
           if (masked !== clean) {
             const message = this.pushMessage({ kind: 'chat', playerId, name: player.name, avatar: player.avatar, avatarUrl: player.avatarUrl, avatarConfig: player.avatarConfig, text: masked });
@@ -936,8 +937,11 @@ export class RoomEngine {
   snapshot(viewerId: string | null, now = Date.now()): RoomView {
     const drawer = this.drawerId ? this.players.get(this.drawerId) : undefined;
     void drawer;
-    const { password: _password, ...publicSettings } = this.settings;
+    // MD-04: password and the custom word pool are server-only. Snapshots go
+    // to every player, including guessers who must not see upcoming words.
+    const { password: _password, customWords: _customWords, ...publicSettings } = this.settings;
     void _password;
+    void _customWords;
     return {
       code: this.code,
       settings: publicSettings,

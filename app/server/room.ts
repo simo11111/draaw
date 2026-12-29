@@ -1,6 +1,7 @@
 import { RoomEngine, MAX_PLAYERS } from '../src/game/engine';
 import type { ClientMessage, EngineEvent, PlayerState, RoomSettings, ServerMessage, StrokeEvent } from '../src/game/types';
 import { verifySupabaseJwt, type AuthEnv } from './auth';
+import { canTakeOverSeat, isClaimedProfileId, shouldRegisterInLobby, verifyGuestProfileId } from './identity';
 import { fetchSystemSettings, type SystemSettings } from './systemSettings';
 import { cleanText } from '../src/lib/text';
 
@@ -621,11 +622,25 @@ export class RoomDO {
       authId = auth.user.id;
     }
     let playerId = String(message.playerId ?? '').slice(0, 64);
+    let verifiedGuestId: string | undefined;
     if (authId) {
       // Signed-in identity is assigned by the server, never chosen by the client.
       playerId = `u_${authId}`;
-    } else if (playerId.startsWith('u_')) {
-      this.send(ws, { t: 'error', code: 'bad_identity', message: 'That player id is reserved for signed-in accounts.' });
+    } else if (typeof message.guestToken === 'string' && message.guestToken) {
+      // MD-03: a guest profile identity is only honoured when the persistent
+      // guest token resolves to it server-side. The claimed playerId is ignored.
+      const resolved = await verifyGuestProfileId(this.env, message.guestToken.slice(0, 128));
+      if (!resolved) {
+        this.send(ws, { t: 'error', code: 'bad_identity', message: 'That guest credential is not recognized. Sign in or start a guest profile first.' });
+        return;
+      }
+      verifiedGuestId = resolved;
+      playerId = resolved;
+    } else if (isClaimedProfileId(playerId)) {
+      // Profile UUIDs are public identifiers (broadcast in snapshots), not
+      // credentials. Without a JWT or guest token they claim nothing: no
+      // seat, no VIP/admin attributes, no moderation-status inheritance.
+      this.send(ws, { t: 'error', code: 'bad_identity', message: 'That player id belongs to a profile. Sign in or use your guest profile to claim it.' });
       return;
     }
     const name = cleanText(message.name, 24).trim();
@@ -651,9 +666,9 @@ export class RoomDO {
     let requesterVipFrame = 'ring';
     let requesterVipEntrySound = 'chime';
     let requesterRoomTheme = 'royal';
-    const statusId =
-      authId ??
-      (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerId) ? playerId : null);
+    // Privileged attributes (VIP/admin/cosmetics) and ban status are only
+    // ever read for a verified identity, never for a claimed profile id.
+    const statusId = authId ?? verifiedGuestId ?? null;
     if (statusId && this.env.SUPABASE_URL && this.env.SUPABASE_SERVICE_ROLE_KEY) {
       try {
         const profBase = this.env.SUPABASE_URL.replace(/\/+$/, '');
@@ -764,11 +779,18 @@ export class RoomDO {
     const existing = engine.players.get(playerId);
     const token = String(message.reconnectToken ?? '');
     const canReconnect = Boolean(existing && token && this.tokens.get(token) === playerId);
-    if (existing && existing.connected && !canReconnect) {
-      this.send(ws, { t: 'error', code: 'already_connected', message: 'This player is already connected in another tab.' });
+    const verifiedOwner = Boolean(authId || verifiedGuestId);
+    if (!canTakeOverSeat({ existing: Boolean(existing), connected: Boolean(existing?.connected), canReconnect, verifiedOwner })) {
+      this.send(ws, {
+        t: 'error',
+        code: existing?.connected ? 'already_connected' : 'identity_in_use',
+        message: existing?.connected
+          ? 'This player is already connected in another tab.'
+          : 'That seat is reserved for its owner. Rejoin from the same browser or sign in.',
+      });
       return;
     }
-    if (engine.settings.password && engine.players.size > 0 && !canReconnect && message.password !== engine.settings.password) {
+    if (engine.settings.password && engine.players.size > 0 && !canReconnect && !(verifiedOwner && existing) && message.password !== engine.settings.password) {
       this.send(ws, { t: 'error', code: 'bad_password', message: 'That room password is not right.' });
       return;
     }
@@ -818,14 +840,10 @@ export class RoomDO {
       }
       const engine = this.engine;
       if (!engine) return;
-      if (engine.phase === 'gameEnd') {
-        // Finished matches leave the directory at once: quick play and the
-        // lobby must never offer an already-ended room again.
-        await this.syncLobby(true);
-        return;
-      }
       const connectedPlayers = [...engine.players.values()].filter((player) => player.connected).length;
-      if (connectedPlayers === 0) {
+      if (!shouldRegisterInLobby({ isPublic: engine.settings.isPublic, phase: engine.phase, connectedPlayers })) {
+        // MD-01: private rooms never enter the public directory, and a room
+        // switched public -> private (or finished/emptied) is unregistered.
         await this.syncLobby(true);
         return;
       }
